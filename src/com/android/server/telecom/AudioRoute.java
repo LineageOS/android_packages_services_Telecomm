@@ -410,6 +410,18 @@ public class AudioRoute {
         mIsScoManagedByAudio = isScoManagedByAudio;
     }
 
+    /**
+     * Copy constructor for AudioRoute.
+     */
+    public AudioRoute(AudioRoute other) {
+        this.mAudioRouteType = other.mAudioRouteType;
+        this.mBluetoothAddress = other.mBluetoothAddress;
+        this.mBluetoothHaPairDevice = other.mBluetoothHaPairDevice;
+        this.mInfo = other.mInfo;
+        this.mIsDestRouteForWatch = other.mIsDestRouteForWatch;
+        this.mIsScoManagedByAudio = other.mIsScoManagedByAudio;
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (obj == null) {
