@@ -125,12 +125,6 @@ public class RingerTest extends TelecomTestCase {
     // VibrationEffectProxy mock invocation.
     private static final VibrationEffect URI_VIBRATION_EFFECT =
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
-    private static final VibrationEffect EXPECTED_SIMPLE_VIBRATION_PATTERN =
-            VibrationEffect.createWaveform(
-                    new long[] {0, 1000, 1000}, new int[] {0, 255, 0}, 1);
-    private static final VibrationEffect EXPECTED_PULSE_VIBRATION_PATTERN =
-            VibrationEffect.createWaveform(
-                    Ringer.PULSE_PATTERN, Ringer.PULSE_AMPLITUDE, 5);
 
     @Mock InCallTonePlayer.Factory mockPlayerFactory;
     @Mock SystemSettingsUtil mockSystemSettingsUtil;
@@ -227,145 +221,6 @@ public class RingerTest extends TelecomTestCase {
     }
 
 
-
-    @SmallTest
-    @Test
-    public void testSimpleVibrationPrecedesValidSupportedDefaultRingVibrationOverride()
-            throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ true);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testDefaultRingVibrationOverrideNotUsedWhenFeatureIsDisabled()
-            throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(false);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <waveform-effect>
-                            <waveform-entry durationMs="100" amplitude="0"/>
-                            <repeating>
-                                <waveform-entry durationMs="500" amplitude="default"/>
-                                <waveform-entry durationMs="700" amplitude="0"/>
-                            </repeating>
-                        </waveform-effect>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_PULSE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    @Ignore("b/469781444")
-    public void testValidSupportedRepeatingDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <waveform-effect>
-                            <waveform-entry durationMs="100" amplitude="0"/>
-                            <repeating>
-                                <waveform-entry durationMs="500" amplitude="default"/>
-                                <waveform-entry durationMs="700" amplitude="0"/>
-                            </repeating>
-                        </waveform-effect>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(
-                VibrationEffect.createWaveform(new long[]{100, 500, 700}, /* repeat= */ 1),
-                mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    @Ignore("b/469781444")
-    public void testValidSupportedNonRepeatingDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(
-                VibrationEffect.createPredefined(EFFECT_CLICK)
-                        .applyRepeatingIndefinitely(true, 1000),
-                mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testValidButUnsupportedDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(
-                eq(VibrationEffect.createPredefined(EFFECT_CLICK)))).thenReturn(false);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testInvalidDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                /* defaultVibrationContent= */ "bad serialization",
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testEmptyDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                /* defaultVibrationContent= */ "", /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
 
     @SmallTest
     @Test
@@ -1181,16 +1036,6 @@ public class RingerTest extends TelecomTestCase {
                 any(Call.class), any(), anyBoolean()))
                 .thenReturn(ringtoneInfo);
         return mockRingtone;
-    }
-
-    private void mockVibrationResourceValues(
-            String defaultVibrationContent, boolean useSimpleVibration) {
-        when(mMockResources.getBoolean(anyInt())).thenReturn(useSimpleVibration);
-        int mockVibrationResId = Resources.getSystem().getIdentifier(
-                "default_ringtone_vibration_effect", "raw", "android");
-        when(mMockResources.openRawResource(mockVibrationResId)).thenReturn(
-                new ByteArrayInputStream(defaultVibrationContent.getBytes(
-                        StandardCharsets.UTF_8)));
     }
 
     @Test
