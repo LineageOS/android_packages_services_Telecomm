@@ -1070,8 +1070,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 .setHasActiveOrDialingCalls(mActiveDialingOrConnectingCalls.size() > 0)
                 .setHasRingingCalls(mRingingCalls.size() > 0)
                 .setHasHoldingCalls(mHoldingCalls.size() > 0)
-                .setHasAudioProcessingCalls(mAudioProcessingCalls.size() > 0
-                        || mLocalVoicemailCalls.size() > 0)
+                .setHasAudioProcessingCalls(mAudioProcessingCalls.size() > 0)
+                .setHasLocalVoicemailCalls(mLocalVoicemailCalls.size() > 0)
                 .setIsTonePlaying(mIsTonePlaying)
                 .setIsStreaming((mStreamingCall != null) && (!mStreamingCall.isDisconnected()))
                 .setForegroundCallIsVoip(
