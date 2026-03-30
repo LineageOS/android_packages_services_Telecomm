@@ -125,6 +125,8 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
                 .thenReturn(mCallsManagerCallSequencingAdapter);
         Mockito.when(mCallsManager.getCallStreamingController())
                 .thenReturn(mCallStreamingController);
+        Mockito.when(mTransactionManager.addTransaction(any(), any()))
+                .thenReturn(CompletableFuture.completedFuture(true));
 
         Mockito.doAnswer(invocation -> {
             Object[] args = invocation.getArguments();
