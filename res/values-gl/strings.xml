@@ -95,7 +95,7 @@
     <string name="notification_local_voicemail_details" msgid="8462904524686541516">"<xliff:g id="APP_NAME">%1$s</xliff:g> está gravando un correo de voz para a chamada de <xliff:g id="CALLER_NAME">%2$s</xliff:g>."</string>
     <string name="notification_local_voicemail_unknown_details" msgid="7688396653463660224">"<xliff:g id="APP_NAME">%1$s</xliff:g> está gravando o correo de voz para a chamada dun emisor descoñecido."</string>
     <string name="notification_local_voicemail_public_details" msgid="7881672203714928274">"<xliff:g id="APP_NAME">%1$s</xliff:g> está gravando un correo de voz para unha chamada."</string>
-    <string name="notification_send_to_voicemail_details" msgid="5864892579891906399">"Envía unha chamada de <xliff:g id="CALLER_NAME">%2$s</xliff:g> a <xliff:g id="APP_NAME">%1$s</xliff:g> para deixar unha mensaxe."</string>
+    <string name="notification_send_to_voicemail_details" msgid="5864892579891906399">"Envía a chamada de <xliff:g id="CALLER_NAME">%2$s</xliff:g> a <xliff:g id="APP_NAME">%1$s</xliff:g> para que colla o recado."</string>
     <string name="notification_send_to_voicemail_public_details" msgid="4874500727719949035">"Envía a chamada a <xliff:g id="APP_NAME">%1$s</xliff:g> para que colla o recado."</string>
     <string name="send_to_voicemail" msgid="7535268790380893835">"Enviar ao correo de voz"</string>
     <string name="notification_send_to_voicemail_unknown_details" msgid="2376840328981503932">"Envía o emisor de chamada descoñecido a <xliff:g id="APP_NAME">%1$s</xliff:g> para que lle tome nota da mensaxe."</string>
