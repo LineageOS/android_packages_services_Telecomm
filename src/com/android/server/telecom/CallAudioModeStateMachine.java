@@ -52,18 +52,21 @@ public class CallAudioModeStateMachine extends StateMachine {
         public boolean hasRingingCalls;
         public boolean hasHoldingCalls;
         public boolean hasAudioProcessingCalls;
+        public boolean hasLocalVoicemailCalls;
         public boolean isTonePlaying;
         public boolean foregroundCallIsVoip;
         public boolean isStreaming;
         public Session session;
 
         private MessageArgs(boolean hasActiveOrDialingCalls, boolean hasRingingCalls,
-                boolean hasHoldingCalls, boolean hasAudioProcessingCalls, boolean isTonePlaying,
+                boolean hasHoldingCalls, boolean hasAudioProcessingCalls,
+                boolean hasLocalVoicemailCalls, boolean isTonePlaying,
                 boolean foregroundCallIsVoip, boolean isStreaming, Session session) {
             this.hasActiveOrDialingCalls = hasActiveOrDialingCalls;
             this.hasRingingCalls = hasRingingCalls;
             this.hasHoldingCalls = hasHoldingCalls;
             this.hasAudioProcessingCalls = hasAudioProcessingCalls;
+            this.hasLocalVoicemailCalls = hasLocalVoicemailCalls;
             this.isTonePlaying = isTonePlaying;
             this.foregroundCallIsVoip = foregroundCallIsVoip;
             this.isStreaming = isStreaming;
@@ -77,6 +80,7 @@ public class CallAudioModeStateMachine extends StateMachine {
                     ", hasRingingCalls=" + hasRingingCalls +
                     ", hasHoldingCalls=" + hasHoldingCalls +
                     ", hasAudioProcessingCalls=" + hasAudioProcessingCalls +
+                    ", hasLocalVoicemailCalls=" + hasLocalVoicemailCalls +
                     ", isTonePlaying=" + isTonePlaying +
                     ", foregroundCallIsVoip=" + foregroundCallIsVoip +
                     ", isStreaming=" + isStreaming +
@@ -89,6 +93,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             private boolean mHasRingingCalls;
             private boolean mHasHoldingCalls;
             private boolean mHasAudioProcessingCalls;
+            private boolean mHasLocalVoicemailCalls;
             private boolean mIsTonePlaying;
             private boolean mForegroundCallIsVoip;
             private boolean mIsStreaming;
@@ -114,6 +119,11 @@ public class CallAudioModeStateMachine extends StateMachine {
                 return this;
             }
 
+            public Builder setHasLocalVoicemailCalls(boolean hasLocalVoicemailCalls) {
+                mHasLocalVoicemailCalls = hasLocalVoicemailCalls;
+                return this;
+            }
+
             public Builder setIsTonePlaying(boolean isTonePlaying) {
                 mIsTonePlaying = isTonePlaying;
                 return this;
@@ -136,8 +146,8 @@ public class CallAudioModeStateMachine extends StateMachine {
 
             public MessageArgs build() {
                 return new MessageArgs(mHasActiveOrDialingCalls, mHasRingingCalls, mHasHoldingCalls,
-                        mHasAudioProcessingCalls, mIsTonePlaying, mForegroundCallIsVoip,
-                        mIsStreaming, mSession);
+                        mHasAudioProcessingCalls, mHasLocalVoicemailCalls, mIsTonePlaying,
+                        mForegroundCallIsVoip, mIsStreaming, mSession);
             }
         }
     }
@@ -246,6 +256,8 @@ public class CallAudioModeStateMachine extends StateMachine {
     }};
 
     public static final String TONE_HOLD_STATE_NAME = OtherFocusState.class.getSimpleName();
+    public static final String LOCAL_VOICEMAIL_STATE_NAME =
+            LocalVoicemailFocusState.class.getSimpleName();
     public static final String UNFOCUSED_STATE_NAME = UnfocusedState.class.getSimpleName();
     public static final String AUDIO_PROCESSING_STATE_NAME =
             AudioProcessingFocusState.class.getSimpleName();
@@ -333,6 +345,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                 case NO_MORE_AUDIO_PROCESSING_CALLS:
                     // Do nothing.
                     return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    // Do nothing.
+                    return HANDLED;
                 case NEW_ACTIVE_OR_DIALING_CALL:
                     transitionTo(args.foregroundCallIsVoip
                             ? mVoipCallFocusState : mSimCallFocusState);
@@ -404,6 +419,13 @@ public class CallAudioModeStateMachine extends StateMachine {
                     BaseState destState = calculateProperStateFromArgs(args);
                     if (destState == this) {
                         Log.w(LOG_TAG, "Got spurious NO_MORE_AUDIO_PROCESSING_CALLS");
+                    }
+                    transitionTo(destState);
+                    return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    destState = calculateProperStateFromArgs(args);
+                    if (destState == this) {
+                        Log.w(LOG_TAG, "Got spurious NO_MORE_LOCAL_VOICEMAIL_CALLS");
                     }
                     transitionTo(destState);
                     return HANDLED;
@@ -526,6 +548,12 @@ public class CallAudioModeStateMachine extends StateMachine {
                         Log.w(LOG_TAG, "Got spurious NO_MORE_RINGING_CALLS");
                     }
                     transitionTo(destState);
+                    return HANDLED;
+                case NO_MORE_AUDIO_PROCESSING_CALLS:
+                    // Do nothing.
+                    return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    // Do nothing.
                     return HANDLED;
                 case NEW_ACTIVE_OR_DIALING_CALL:
                     // If a call becomes active suddenly, give it priority over ringing.
@@ -968,6 +996,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     Log.w(LOG_TAG, "Should not be seeing AUDIO_OPERATIONS_COMPLETE in a focused"
                             + " state");
                     return HANDLED;
+                case NEW_LOCAL_VOICEMAIL_CALL:
+                    transitionTo(mLocalVoicemailFocusState);
+                    return HANDLED;
                 default:
                     return NOT_HANDLED;
             }
@@ -1108,6 +1139,8 @@ public class CallAudioModeStateMachine extends StateMachine {
             return mRingingFocusState;
         } else if (args.isTonePlaying) {
             return mOtherFocusState;
+        } else if (args.hasLocalVoicemailCalls) {
+            return mLocalVoicemailFocusState;
         } else if (args.hasAudioProcessingCalls) {
             return mAudioProcessingFocusState;
         }

@@ -449,4 +449,31 @@ public class CallAudioModeStateMachineTest extends TelecomTestCase {
         verify(mCallAudioManager).stopRinging();
         verify(mAudioManager).setMode(AudioManager.MODE_IN_CALL);
     }
+
+    @SmallTest
+    @Test
+    public void testTransitionToLocalVoicemailFromOtherState() {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        // Transition to OtherFocusState (TONE_HOLD)
+        sm.sendMessage(CallAudioModeStateMachine.ENTER_TONE_OR_HOLD_FOCUS_FOR_TESTING, new Builder()
+                .setHasHoldingCalls(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+        assertEquals(CallAudioModeStateMachine.TONE_HOLD_STATE_NAME, sm.getCurrentStateName());
+
+        resetMocks();
+
+        // Send NEW_LOCAL_VOICEMAIL_CALL
+        sm.sendMessage(CallAudioModeStateMachine.NEW_LOCAL_VOICEMAIL_CALL, new Builder()
+                .setHasLocalVoicemailCalls(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        // Verify transition to LocalVoicemailFocusState
+        assertEquals(CallAudioModeStateMachine.LOCAL_VOICEMAIL_STATE_NAME,
+                sm.getCurrentStateName());
+    }
 }
