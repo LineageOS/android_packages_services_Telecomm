@@ -252,7 +252,7 @@ public class TelecomSystem {
         try {
             mPhoneAccountRegistrar = new PhoneAccountRegistrar(mContext, mLock, defaultDialerCache,
                     (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                            userHandle, packageName, mFeatureFlags), null, mFeatureFlags,
+                            userHandle, packageName), null, mFeatureFlags,
                     new AnomalyReporterAdapterImpl(mContext));
 
             mContactsAsyncHelper = contactsAsyncHelperFactory.create(
@@ -379,7 +379,7 @@ public class TelecomSystem {
             CallStreamingNotification callStreamingNotification =
                     new CallStreamingNotification(mContext,
                             (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                                    userHandle, packageName, mFeatureFlags), asyncTaskExecutor,
+                                    userHandle, packageName), asyncTaskExecutor,
                             mFeatureFlags);
 
             LowBatteryAlertListener lowBatteryAlertListener =
