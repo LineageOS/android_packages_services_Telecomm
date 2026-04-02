@@ -2320,6 +2320,64 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testEndCall_AssociatedUserMismatch_NoCrossUserPermission() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(USER_HANDLE_16);
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Deny cross-user permission
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        // Verifies that endCall returns false when user mismatch occurs without
+        // cross-user permission
+        assertFalse(mTSIBinder.endCall(TEST_PACKAGE));
+
+        // Verifies that the call is not disconnected or rejected
+        verify(mFakeCallsManager, never()).disconnectCall(any());
+        verify(mFakeCallsManager, never()).rejectCall(any(), anyBoolean(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testEndCall_AssociatedUserMismatch_WithCrossUserPermission() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(USER_HANDLE_16);
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Grant cross-user permission
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        // Verifies that endCall succeeds when user mismatch occurs but cross-user
+        // permission is granted
+        assertTrue(mTSIBinder.endCall(TEST_PACKAGE));
+
+        verify(mFakeCallsManager).disconnectCall(eq(call));
+    }
+
+    @SmallTest
+    @Test
+    public void testEndCall_AssociatedUserMatches() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(Binder.getCallingUserHandle());
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Deny cross-user permission to ensure it passes solely based on user match
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        // Verifies that endCall succeeds when the associated user matches the calling user
+        assertTrue(mTSIBinder.endCall(TEST_PACKAGE));
+
+        verify(mFakeCallsManager).disconnectCall(eq(call));
+    }
+
+    @SmallTest
+    @Test
     public void testAcceptRingingCall() throws Exception {
         Call call = mock(Call.class);
         when(mFakeCallsManager.getFirstCallWithState(anyInt(), anyInt())).thenReturn(call);
