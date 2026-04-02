@@ -933,7 +933,7 @@ public class CallsManager extends Call.ListenerBase
                     TelecomResourceId.getString(mContext, "local_voicemail_package_name"));
             mLocalVoicemailNotification = new LocalVoicemailNotification(mContext,
                     (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                    userHandle, packageName, mFeatureFlags), asyncTaskExecutor,
+                    userHandle, packageName), asyncTaskExecutor,
                     featureFlags, mLocalVoicemailController);
             mAudioModeTracker.addListener(mLocalVoicemailController);
             mListeners.add(mLocalVoicemailController);
@@ -1114,7 +1114,7 @@ public class CallsManager extends Call.ListenerBase
         String userChosenPackageName = getRoleManagerAdapter().
                 getDefaultCallScreeningApp(userHandle);
         AppLabelProxy appLabelProxy = (packageName, user) -> AppLabelProxy.Util.getAppLabel(
-                mContext, user, packageName, mFeatureFlags);
+                mContext, user, packageName);
         ParcelableCallUtils.Converter converter = new ParcelableCallUtils.Converter();
 
         IncomingCallFilterGraph graph = mIncomingCallFilterGraphProvider.createGraph(incomingCall,
@@ -2971,7 +2971,7 @@ public class CallsManager extends Call.ListenerBase
                 new AppLabelProxy() {
                     @Override
                     public CharSequence getAppLabel(String packageName, UserHandle userHandle) {
-                        return Util.getAppLabel(mContext, userHandle, packageName, mFeatureFlags);
+                        return Util.getAppLabel(mContext, userHandle, packageName);
                     }
                 }, mFeatureFlags).process();
         future.thenApply( v -> {
@@ -3676,7 +3676,7 @@ public class CallsManager extends Call.ListenerBase
         }
 
         CharSequence requestingAppName = AppLabelProxy.Util.getAppLabel(
-                mContext, call.getAssociatedUser(), requestingPackageName, mFeatureFlags);
+                mContext, call.getAssociatedUser(), requestingPackageName);
         if (requestingAppName == null) {
             requestingAppName = requestingPackageName;
         }
