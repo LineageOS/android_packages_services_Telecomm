@@ -126,6 +126,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatcher;
 import org.mockito.Mock;
 
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
@@ -140,6 +144,12 @@ import java.util.function.IntConsumer;
 
 @RunWith(JUnit4.class)
 public class TelecomServiceImplTest extends TelecomTestCase {
+
+    @org.junit.ClassRule
+    public static final SetFlagsRule.ClassRule mClassRule = new SetFlagsRule.ClassRule();
+
+    @org.junit.Rule
+    public final SetFlagsRule mSetFlagsRule = mClassRule.createSetFlagsRule();
 
     private static final String CALLING_PACKAGE = TelecomServiceImplTest.class.getPackageName();
     private static final String TEST_NAME = "Alan Turing";
@@ -2952,6 +2962,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    @DisableFlags(com.android.internal.telecom.flags.Flags.FLAG_OBTAIN_DEFAULT_ACCT_HANDLE_PIN_MMI)
     public void testHandlePinMmi() throws RemoteException {
         // GIVEN
         String dialString = "1234";
@@ -2964,6 +2975,32 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         // THEN
         assertTrue(result);
         verify(mockTelephonyManager).handlePinMmi(dialString);
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags.FLAG_OBTAIN_DEFAULT_ACCT_HANDLE_PIN_MMI)
+    public void testHandlePinMmi_withObtainDefaultAcctHandlePinMmi() throws RemoteException {
+        // GIVEN
+        String dialString = "1234";
+        int subId = 123;
+        TelephonyManager mockTelephonyManager = mComponentContextFixture.getTelephonyManager();
+        when(mFakePhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(
+                eq(PhoneAccount.SCHEME_TEL), eq(Binder.getCallingUserHandle())))
+                .thenReturn(TEL_PA_HANDLE_CURRENT);
+        when(mFakePhoneAccountRegistrar.getSubscriptionIdForPhoneAccount(TEL_PA_HANDLE_CURRENT))
+                .thenReturn(subId);
+        when(mockTelephonyManager.handlePinMmi(eq(dialString))).thenReturn(true);
+
+        // WHEN
+        boolean result = mTSIBinder.handlePinMmi(dialString, CALLING_PACKAGE);
+
+        // THEN
+        assertTrue(result);
+        verify(mockTelephonyManager).handlePinMmi(dialString);
+        verify(mFakePhoneAccountRegistrar).getOutgoingPhoneAccountForScheme(
+                eq(PhoneAccount.SCHEME_TEL), eq(Binder.getCallingUserHandle()));
+        verify(mFakePhoneAccountRegistrar).getSubscriptionIdForPhoneAccount(TEL_PA_HANDLE_CURRENT);
     }
 
     @SmallTest

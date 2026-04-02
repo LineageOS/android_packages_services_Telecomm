@@ -1857,6 +1857,7 @@ public class TelecomServiceImpl {
             try {
                 Log.startSession("TSI.hPM", Log.getPackageAbbreviation(callingPackage));
                 enforcePermissionOrPrivilegedDialer(MODIFY_PHONE_STATE, callingPackage);
+                UserHandle callingUserHandle = Binder.getCallingUserHandle();
 
                 // Switch identity so that TelephonyManager checks Telecom's permissions
                 // instead.
@@ -1864,9 +1865,23 @@ public class TelecomServiceImpl {
                 event.setResult(ApiStats.RESULT_NORMAL);
                 boolean retval = false;
                 try {
-                    retval = getTelephonyManager(
-                            SubscriptionManager.getDefaultVoiceSubscriptionId())
-                            .handlePinMmi(dialString);
+                    if (com.android.internal.telecom.flags.Flags.obtainDefaultAcctHandlePinMmi()) {
+                        int subId;
+                        synchronized (mLock) {
+                            PhoneAccountHandle handle =
+                                    mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(
+                                            PhoneAccount.SCHEME_TEL, callingUserHandle);
+                            subId = mPhoneAccountRegistrar.getSubscriptionIdForPhoneAccount(handle);
+                        }
+                        if (!SubscriptionManager.isValidSubscriptionId(subId)) {
+                            subId = SubscriptionManager.getDefaultVoiceSubscriptionId();
+                        }
+                        retval = getTelephonyManager(subId).handlePinMmi(dialString);
+                    } else {
+                        retval = getTelephonyManager(
+                                SubscriptionManager.getDefaultVoiceSubscriptionId())
+                                .handlePinMmi(dialString);
+                    }
                 } finally {
                     Binder.restoreCallingIdentity(token);
                 }
