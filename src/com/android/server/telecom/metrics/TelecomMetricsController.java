@@ -50,29 +50,35 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     private final HandlerThread mHandlerThread;
     private final ConcurrentHashMap<Integer, TelecomPulledAtom> mStats = new ConcurrentHashMap<>();
     private final AtomicBoolean mIsTestMode = new AtomicBoolean(false);
+    private final boolean mIsGoogleModule;
 
     private TelecomMetricsController(@NonNull Context context,
-                                     @NonNull HandlerThread handlerThread) {
+                                     @NonNull HandlerThread handlerThread,
+                                     String telecomUiPackageName) {
         mContext = context;
         mHandlerThread = handlerThread;
+        mIsGoogleModule = telecomUiPackageName != null
+                && telecomUiPackageName.contains("google");
     }
 
     @NonNull
-    public static TelecomMetricsController make(@NonNull Context context) {
+    public static TelecomMetricsController make(@NonNull Context context,
+            String telecomUiPackageName) {
         Log.i(TAG, "TMC.m1");
         HandlerThread handlerThread = new HandlerThread(TAG);
         handlerThread.start();
-        return make(context, handlerThread);
+        return make(context, handlerThread, telecomUiPackageName);
     }
 
     @VisibleForTesting
     @NonNull
     public static TelecomMetricsController make(@NonNull Context context,
-                                                @NonNull HandlerThread handlerThread) {
+                                                @NonNull HandlerThread handlerThread,
+                                                String telecomUiPackageName) {
         Log.i(TAG, "TMC.m2");
         Objects.requireNonNull(context);
         Objects.requireNonNull(handlerThread);
-        return new TelecomMetricsController(context, handlerThread);
+        return new TelecomMetricsController(context, handlerThread, telecomUiPackageName);
     }
 
     @NonNull
@@ -81,7 +87,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
         if (stats == null) {
             long token = Binder.clearCallingIdentity();
             try {
-                stats = new ApiStats(mContext, mHandlerThread.getLooper(), isTestMode());
+                stats = new ApiStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                        mIsGoogleModule);
                 registerAtom(stats.getTag(), stats);
             } finally {
                 Binder.restoreCallingIdentity(token);
@@ -94,7 +101,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public AudioRouteStats getAudioRouteStats() {
         AudioRouteStats stats = (AudioRouteStats) mStats.get(CALL_AUDIO_ROUTE_STATS);
         if (stats == null) {
-            stats = new AudioRouteStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new AudioRouteStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
@@ -104,7 +112,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public CallStats getCallStats() {
         CallStats stats = (CallStats) mStats.get(CALL_STATS);
         if (stats == null) {
-            stats = new CallStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new CallStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
@@ -114,7 +123,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public ErrorStats getErrorStats() {
         ErrorStats stats = (ErrorStats) mStats.get(TELECOM_ERROR_STATS);
         if (stats == null) {
-            stats = new ErrorStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new ErrorStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
@@ -124,7 +134,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public EventStats getEventStats() {
         EventStats stats = (EventStats) mStats.get(TELECOM_EVENT_STATS);
         if (stats == null) {
-            stats = new EventStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new EventStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
@@ -134,7 +145,8 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public CallSequencingStats getCallSequencingStats() {
         CallSequencingStats stats = (CallSequencingStats) mStats.get(CALL_SEQUENCING_STATS);
         if (stats == null) {
-            stats = new CallSequencingStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new CallSequencingStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
@@ -144,10 +156,16 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
     public CallEndpointStats getCallEndpointStats() {
         CallEndpointStats stats = (CallEndpointStats) mStats.get(CALL_END_POINT_STATS);
         if (stats == null) {
-            stats = new CallEndpointStats(mContext, mHandlerThread.getLooper(), isTestMode());
+            stats = new CallEndpointStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
         return stats;
+    }
+
+    @VisibleForTesting
+    public boolean isGoogleModule() {
+        return mIsGoogleModule;
     }
 
     @Override

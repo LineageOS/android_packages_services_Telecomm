@@ -74,6 +74,9 @@ message CallStats {
 
     // Call durations
     repeated int32 repeated_int_durations = 13;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 14;
 }
 
 /**
@@ -100,6 +103,9 @@ message CallAudioRouteStats {
 
     // Average time from the audio route start to complete
     optional int32 average_latency_ms = 6;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 7;
 }
 
 /**
@@ -120,6 +126,9 @@ message TelecomApiStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -137,6 +146,9 @@ message TelecomErrorStats {
 
     // The number of times this error occurs
     optional int32 count = 3;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 4;
 }
 
 /**
@@ -156,6 +168,9 @@ message TelecomEventStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -187,6 +202,9 @@ message CallSequencingStats {
 
   // The number of times this stat occurs
   optional int32 count = 8;
+
+  // True if the module is the Google module
+  optional bool is_google_module = 9;
 }
 
 /**
@@ -274,4 +292,7 @@ message CallEndPointStats {
 
     // The number of times this stat occurs
     optional int32 count = 7;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 8;
 }

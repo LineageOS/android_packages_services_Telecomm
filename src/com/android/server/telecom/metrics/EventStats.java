@@ -93,8 +93,8 @@ public class EventStats extends TelecomPulledAtom {
     private Map<CriticalEvent, Integer> mEventStatsMap;
 
     public EventStats(@NonNull Context context, @NonNull Looper looper,
-                      boolean isTestMode) {
-        super(context, looper, isTestMode);
+                      boolean isTestMode, boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -114,7 +114,8 @@ public class EventStats extends TelecomPulledAtom {
         if (mPulledAtoms.telecomEventStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomEventStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
-                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount())));
+                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount(),
+                            v.getIsGoogleModule())));
             mEventStatsMap.clear();
             onAggregate();
         }
@@ -151,6 +152,7 @@ public class EventStats extends TelecomPulledAtom {
             mPulledAtoms.telecomEventStats[index[0]].setUid(k.mUid);
             mPulledAtoms.telecomEventStats[index[0]].setEventCause(k.mCause);
             mPulledAtoms.telecomEventStats[index[0]].setCount(v);
+            mPulledAtoms.telecomEventStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

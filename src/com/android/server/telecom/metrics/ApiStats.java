@@ -173,8 +173,9 @@ public class ApiStats extends TelecomPulledAtom {
     private static final String FILE_NAME = "api_stats";
     private Map<ApiEvent, Integer> mApiStatsMap;
 
-    public ApiStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public ApiStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -194,7 +195,8 @@ public class ApiStats extends TelecomPulledAtom {
         if (mPulledAtoms.telecomApiStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomApiStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
-                            v.getApiName(), v.getUid(), v.getApiResult(), v.getCount())));
+                            v.getApiName(), v.getUid(), v.getApiResult(), v.getCount(),
+                            v.getIsGoogleModule())));
             mApiStatsMap.clear();
             onAggregate();
         }
@@ -231,6 +233,7 @@ public class ApiStats extends TelecomPulledAtom {
             mPulledAtoms.telecomApiStats[index[0]].setUid(k.mCallerUid);
             mPulledAtoms.telecomApiStats[index[0]].setApiResult(k.mResult);
             mPulledAtoms.telecomApiStats[index[0]].setCount(v);
+            mPulledAtoms.telecomApiStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

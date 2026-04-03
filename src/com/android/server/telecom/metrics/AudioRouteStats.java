@@ -76,8 +76,9 @@ public class AudioRouteStats extends TelecomPulledAtom {
     private Pair<AudioRouteStatsKey, long[]> mCur;
     private boolean mIsOngoing;
 
-    public AudioRouteStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public AudioRouteStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -98,7 +99,8 @@ public class AudioRouteStats extends TelecomPulledAtom {
             Arrays.stream(mPulledAtoms.callAudioRouteStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getCallAudioRouteSource(), v.getCallAudioRouteDest(),
-                            v.getSuccess(), v.getRevert(), v.getCount(), v.getAverageLatencyMs())));
+                            v.getSuccess(), v.getRevert(), v.getCount(), v.getAverageLatencyMs(),
+                            v.getIsGoogleModule())));
             mAudioRouteStatsMap.clear();
             onAggregate();
         }
@@ -138,6 +140,7 @@ public class AudioRouteStats extends TelecomPulledAtom {
             mPulledAtoms.callAudioRouteStats[index[0]].setRevert(k.mIsRevert);
             mPulledAtoms.callAudioRouteStats[index[0]].setCount(v.mCount);
             mPulledAtoms.callAudioRouteStats[index[0]].setAverageLatencyMs(v.mAverageLatency);
+            mPulledAtoms.callAudioRouteStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

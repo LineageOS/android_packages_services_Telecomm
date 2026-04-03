@@ -94,8 +94,9 @@ public class CallEndpointStats extends TelecomPulledAtom {
     private final Map<String, Integer> mBluetoothDevices = new HashMap<>();
     private int mTypeRequested;
     private String mBluetoothAddressRequested;
-    public CallEndpointStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public CallEndpointStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -160,6 +161,7 @@ public class CallEndpointStats extends TelecomPulledAtom {
             mPulledAtoms.callEndpointStats[index[0]].setTimeout(k.mIsTimeout);
             mPulledAtoms.callEndpointStats[index[0]].setCount(v.mCount);
             mPulledAtoms.callEndpointStats[index[0]].setAverageLatencyMs(v.mAverageLatency);
+            mPulledAtoms.callEndpointStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);
