@@ -2736,11 +2736,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             mWasHighDefAudio = (connectionProperties & Connection.PROPERTY_HIGH_DEF_AUDIO) ==
                     Connection.PROPERTY_HIGH_DEF_AUDIO;
             mWasWifi = (connectionProperties & Connection.PROPERTY_WIFI) > 0;
-            // We may need to add the extra for the ringing WiFi call if there's an ongoing VoLTE
-            // call.
-            if ((isNew() || isRinging("setConnectionProperties")) && mWasWifi) {
-                mCallsManager.maybeAddAnsweringCallDropsFg(this);
-            }
             for (Listener l : mListeners) {
                 l.onConnectionPropertiesChanged(this, didRttChange);
             }

@@ -1200,13 +1200,12 @@ public class CallSequencingController {
         }
         // Check if the active call doesn't support hold. If it doesn't we should indicate to the
         // user via the EXTRA_ANSWERING_DROPS_FG_CALL extra that the call would be dropped by
-        // answering the incoming call. Also set the extra when answering an incoming VoWiFi call
-        // with an ongoing VoLTE call on another sim. Whether the warning is display to the
-        // user will depend on the carrier config (show_vowifi_drop_dialog_on_dsds_bool).
-        boolean dropFgVolteForWifi = !mCallsManager.isDsdaCallingPossible()
-                && showWifiDropDialogOnDsds(activeCall.getTargetPhoneAccount())
-                && activeCall.wasVolte() && incomingCall.wasWifi();
-        if (dropFgVolteForWifi || !mCallsManager.supportsHold(activeCall)) {
+        // answering the incoming call. Also set the extra when DSDS mode is enabled. We can assume
+        // that one call (either the active or the incoming call) will be over WiFi.
+        boolean dropFgInDsds = !mCallsManager.isDsdaCallingPossible()
+                && isManagedCall(activeCall) && isManagedCall(incomingCall)
+                && showWifiDropDialogOnDsds(activeCall.getTargetPhoneAccount());
+        if (dropFgInDsds || !mCallsManager.supportsHold(activeCall)) {
             CharSequence droppedApp = activeCall.getTargetPhoneAccountLabel();
             Bundle dropCallExtras = new Bundle();
             dropCallExtras.putBoolean(Connection.EXTRA_ANSWERING_DROPS_FG_CALL, true);

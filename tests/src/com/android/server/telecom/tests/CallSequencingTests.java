@@ -799,6 +799,29 @@ public class CallSequencingTests extends TelecomTestCase {
 
     @Test
     @SmallTest
+    public void testMaybeAddAnsweringCallDropsFg_VoWiFi_VoLTE() {
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putBoolean(CarrierConfigManager.KEY_SHOW_VOWIFI_DROP_DIALOG_ON_DSDS_BOOL, true);
+        when(mCallsManager.isDsdaCallingPossible()).thenReturn(false);
+        when(mCallsManager.getCarrierConfigForPhoneAccount(any())).thenReturn(bundle);
+        when(mActiveCall.wasWifi()).thenReturn(true);
+        when(mNewCall.wasVolte()).thenReturn(true);
+        when(mActiveCall.getTargetPhoneAccountLabel()).thenReturn("ActiveApp");
+        setPhoneAccounts(mNewCall, mActiveCall, false);
+        when(mCallsManager.supportsHold(mActiveCall)).thenReturn(true);
+
+        mController.maybeAddAnsweringCallDropsFg(mActiveCall, mNewCall);
+
+        ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        verify(mNewCall).putInternalExtras(bundleCaptor.capture());
+        Bundle resultBundle = bundleCaptor.getValue();
+        assertTrue(resultBundle.getBoolean(Connection.EXTRA_ANSWERING_DROPS_FG_CALL));
+        assertEquals("ActiveApp", resultBundle.getCharSequence(
+                Connection.EXTRA_ANSWERING_DROPS_FG_CALL_APP_NAME));
+    }
+
+    @Test
+    @SmallTest
     public void testMaybeAddAnsweringCallDropsFg_VoLTE_VoWiFi_ConfigDisabled() {
         PersistableBundle bundle = new PersistableBundle();
         bundle.putBoolean(CarrierConfigManager.KEY_SHOW_VOWIFI_DROP_DIALOG_ON_DSDS_BOOL, false);
@@ -830,22 +853,6 @@ public class CallSequencingTests extends TelecomTestCase {
         setPhoneAccounts(mNewCall, mActiveCall, false);
 
         mController.maybeAddAnsweringCallDropsFg(mActiveCall, mNewCall);
-        verify(mNewCall, never()).putInternalExtras(any(Bundle.class));
-    }
-
-    @Test
-    @SmallTest
-    public void testMaybeAddAnsweringCallDropsFg_NoVoLTE_VoWiFi() {
-        PersistableBundle bundle = new PersistableBundle();
-        bundle.putBoolean(CarrierConfigManager.KEY_SHOW_VOWIFI_DROP_DIALOG_ON_DSDS_BOOL, true);
-        when(mCallsManager.getCarrierConfigForPhoneAccount(any())).thenReturn(bundle);
-        when(mActiveCall.wasVolte()).thenReturn(false);
-        when(mNewCall.wasWifi()).thenReturn(true);
-        setPhoneAccounts(mNewCall, mActiveCall, false);
-        when(mCallsManager.supportsHold(mActiveCall)).thenReturn(true);
-
-        mController.maybeAddAnsweringCallDropsFg(mActiveCall, mNewCall);
-
         verify(mNewCall, never()).putInternalExtras(any(Bundle.class));
     }
 
