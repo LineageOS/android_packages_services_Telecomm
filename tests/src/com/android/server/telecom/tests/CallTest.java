@@ -772,6 +772,8 @@ public class CallTest extends TelecomTestCase {
         assertNull(call.getConnectionServiceWrapper());
         call.setTransactionServiceWrapper(mMockTransactionalService);
         assertEquals(mMockTransactionalService, call.getTransactionServiceWrapper());
+        when(mMockTransactionalService.onSetInactive(any()))
+                .thenReturn(CompletableFuture.completedFuture(Boolean.TRUE));
 
         // assert CallEventCallback#onSetInactive is called
         call.setState(CallState.ACTIVE, "test");

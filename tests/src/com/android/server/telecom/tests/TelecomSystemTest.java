@@ -520,6 +520,8 @@ public class TelecomSystemTest extends TelecomTestCase{
         mTimeoutsAdapter = mock(Timeouts.Adapter.class);
         when(mTimeoutsAdapter.getCallScreeningTimeoutMillis(any(Context.class), any(FeatureFlags.class)))
                 .thenReturn(TEST_TIMEOUT / 5L);
+        when(mTimeoutsAdapter.getNonVoipCallIntermediateStateTimeoutMillis())
+                .thenReturn(5 * (long) TEST_TIMEOUT);
         mIncomingCallNotifier = mock(IncomingCallNotifier.class);
         mClockProxy = mock(ClockProxy.class);
         when(mClockProxy.currentTimeMillis()).thenReturn(TEST_CREATE_TIME);
