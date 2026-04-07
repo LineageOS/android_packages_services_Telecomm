@@ -46,15 +46,17 @@ public abstract class TelecomPulledAtom extends Handler {
     private static final int EVENT_SAVE = 1;
     protected final Context mContext;
     protected final boolean mIsTestMode;
+    protected final boolean mIsGoogleModule;
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     public PulledAtoms mPulledAtoms;
     protected long mLastPulledTimestamps;
 
     protected TelecomPulledAtom(@NonNull Context context, @NonNull Looper looper,
-                                boolean isTestMode) {
+                                boolean isTestMode, boolean isGoogleModule) {
         super(looper);
         mContext = context;
         mIsTestMode = isTestMode;
+        mIsGoogleModule = isGoogleModule;
         mPulledAtoms = loadAtomsFromFile();
         onLoad();
     }

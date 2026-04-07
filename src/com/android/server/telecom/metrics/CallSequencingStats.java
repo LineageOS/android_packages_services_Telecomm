@@ -57,8 +57,8 @@ public class CallSequencingStats extends TelecomPulledAtom {
     private final Map<Call, CallSequencingStatsKey> mCallToStatsKeyMap = new HashMap<>();
 
     public CallSequencingStats(@NonNull Context context,
-            @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+            @NonNull Looper looper, boolean isTestMode, boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -127,6 +127,7 @@ public class CallSequencingStats extends TelecomPulledAtom {
             mPulledAtoms.callSequencingStats[index[0]].setIsSamePhoneAccount(k.mIsSamePhoneAccount);
             mPulledAtoms.callSequencingStats[index[0]].setCount(v.mCount);
             mPulledAtoms.callSequencingStats[index[0]].setAverageDurationMs(v.mAverageDuration);
+            mPulledAtoms.callSequencingStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

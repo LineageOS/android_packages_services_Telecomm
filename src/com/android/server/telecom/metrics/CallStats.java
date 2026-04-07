@@ -68,8 +68,9 @@ public class CallStats extends TelecomPulledAtom {
     private Map<CallStatsKey, CallStatsData> mCallStatsMap;
     private boolean mHasMultipleAudioDevices;
 
-    public CallStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public CallStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -93,7 +94,7 @@ public class CallStats extends TelecomPulledAtom {
                             v.getMultipleAudioAvailable(), v.getAccountType(), v.getUid(),
                             v.getCount(), v.getAverageDurationMs(), v.getDisconnectCause(),
                             v.getSimultaneousType(), v.getVideoCall(), v.getRatOnEnd(),
-                            v.repeatedIntDurations)));
+                            v.repeatedIntDurations, v.getIsGoogleModule())));
             mCallStatsMap.clear();
             onAggregate();
         }
@@ -144,6 +145,7 @@ public class CallStats extends TelecomPulledAtom {
             mPulledAtoms.callStats[index[0]].setAverageDurationMs(v.mAverageDuration);
             mPulledAtoms.callStats[index[0]].repeatedIntDurations = v.mDurations.stream()
                     .mapToInt(Integer::intValue).toArray();
+            mPulledAtoms.callStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

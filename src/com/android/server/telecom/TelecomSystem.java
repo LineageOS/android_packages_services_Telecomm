@@ -365,7 +365,7 @@ public class TelecomSystem {
                             BugreportManager.class), timeoutsAdapter, mContext.getSystemService(
                             DropBoxManager.class), asyncTaskExecutor, clockProxy);
 
-            mMetricsController = TelecomMetricsController.make(mContext);
+            mMetricsController = TelecomMetricsController.make(mContext, telecomUiPackageName);
 
             ScheduledExecutorService scheduledExecutorService =
                     Executors.newSingleThreadScheduledExecutor();
