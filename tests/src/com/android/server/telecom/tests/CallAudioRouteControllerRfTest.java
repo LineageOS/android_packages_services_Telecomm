@@ -282,6 +282,36 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testAvailableRoutesChangedTriggersRefreshHeadsetStatus() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
+                ArgumentCaptor.forClass(AudioModeSession.Callback.class);
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
+        AudioModeSession.Callback callback = callbackCaptor.getValue();
+
+        // Simulate available routes changed from AudioModeSession
+        AudioDeviceAttributes speakerAttr =
+                new AudioDeviceAttributes(
+                        AudioDeviceAttributes.ROLE_OUTPUT,
+                        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+                        "");
+        AudioModeSession.AudioRoute speakerRoute =
+                new AudioModeSession.AudioRoute.Builder(speakerAttr).build();
+
+        callback.onAvailableRoutesChanged(List.of(speakerRoute));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that refreshHeadsetStatus was called exactly once
+        verify(mWiredHeadsetManager).refreshHeadsetStatus();
+    }
+
+    @SmallTest
+    @Test
     public void testSetAudioModeUpdatesAudioModeSession() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);

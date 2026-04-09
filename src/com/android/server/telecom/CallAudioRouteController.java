@@ -2964,10 +2964,13 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             }
         }
 
+        // Refresh wired headset status since it doesn't have its own callback when the
+        // refactor flag is on.
+        mWiredHeadsetManager.refreshHeadsetStatus();
+
         if (!newAvailableRoutes.equals(mAvailableRoutes)) {
             Log.i(this, "handleAvailableRoutesChanged: available routes changed from %s to %s",
                     mAvailableRoutes, newAvailableRoutes);
-            mWiredHeadsetManager.refreshHeadsetStatus();
             mAvailableRoutes = newAvailableRoutes;
             mAvailableRoutesUpdated = true;
             onAvailableRoutesChanged();
