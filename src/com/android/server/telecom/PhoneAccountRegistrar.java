@@ -229,19 +229,24 @@ public class PhoneAccountRegistrar {
         mAnomalyReporter = anomalyReporter;
         mUserManager = context.getSystemService(UserManager.class);
         mDefaultDialerCache = defaultDialerCache;
-        mSubscriptionManager = mContext.getSystemService(SubscriptionManager.class);
-        mTelephonyManager = (TelephonyManager) mContext.getSystemService(Context.TELEPHONY_SERVICE);
-        mAppLabelProxy = appLabelProxy;
-        mCurrentUserHandle = Process.myUserHandle();
-        mTelecomFeatureFlags = telecomFeatureFlags;
-        mTestPhoneAccountPackageNameFilters = new HashSet<>();
-
         if (telephonyFeatureFlags != null) {
             mTelephonyFeatureFlags = telephonyFeatureFlags;
         } else {
             mTelephonyFeatureFlags =
                     new com.android.internal.telephony.flags.FeatureFlagsImpl();
         }
+        SubscriptionManager subscriptionManager =
+                mContext.getSystemService(SubscriptionManager.class);
+        if (mTelephonyFeatureFlags.workProfileApiSplit()
+                && mTelephonyFeatureFlags.enforceSubscriptionUserFilter()) {
+            subscriptionManager = subscriptionManager.createForAllUserProfiles();
+        }
+        mSubscriptionManager = subscriptionManager;
+        mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
+        mAppLabelProxy = appLabelProxy;
+        mCurrentUserHandle = Process.myUserHandle();
+        mTelecomFeatureFlags = telecomFeatureFlags;
+        mTestPhoneAccountPackageNameFilters = new HashSet<>();
 
         // register context based receiver to clean up orphan phone accounts
         IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_REMOVED);
@@ -591,8 +596,8 @@ public class PhoneAccountRegistrar {
     public ComponentName getSystemSimCallManagerComponent(int subId) {
         String defaultSimCallManager = null;
         try {
-            CarrierConfigManager configManager = (CarrierConfigManager) mContext.getSystemService(
-                    Context.CARRIER_CONFIG_SERVICE);
+            CarrierConfigManager configManager =
+                    mContext.getSystemService(CarrierConfigManager.class);
             if (configManager == null) return null;
             PersistableBundle configBundle = configManager.getConfigForSubId(subId);
             if (configBundle != null) {
@@ -853,6 +858,10 @@ public class PhoneAccountRegistrar {
         if (userHandle == null) {
             Log.w(this, "userHandle is null in isVisibleForUser");
             return false;
+        }
+
+        if (account.hasCapabilities(PhoneAccount.CAPABILITY_MULTI_USER)) {
+            return true;
         }
 
         UserHandle phoneAccountUserHandle = account.getAccountHandle().getUserHandle();

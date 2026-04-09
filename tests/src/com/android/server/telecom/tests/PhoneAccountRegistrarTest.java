@@ -1923,9 +1923,11 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
         List<PhoneAccount> accountsAcrossUser = mRegistrar.getPhoneAccounts(0, 0,
                 null, null, false, USER_HANDLE_10, true, false);
 
-        // Return the account exactly matching the user if it exists
-        assertEquals(1, accountsForUser.size());
+        // Return the account exactly matching the user if it exists.
+        // Multi-user accounts are also considered a match.
+        assertEquals(2, accountsForUser.size());
         assertTrue(accountsForUser.contains(accountForWorkProfile));
+        assertTrue(accountsForUser.contains(accountForAll));
         // The accounts visible to the user without across user permission
         assertEquals(2, accountsVisibleUser.size());
         assertTrue(accountsVisibleUser.containsAll(accountsForUser));
