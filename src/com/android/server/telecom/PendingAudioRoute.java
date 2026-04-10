@@ -95,7 +95,7 @@ public class PendingAudioRoute {
             origRoute.onOrigRouteAsPendingRoute(isOriginActive, this, mAudioManager,
                     mBluetoothRouteManager, isScoAlreadyConnected);
         }
-        mOrigRoute = new AudioRoute(origRoute);
+        mOrigRoute = origRoute;
     }
 
     public AudioRoute getOrigRoute() {
@@ -117,7 +117,7 @@ public class PendingAudioRoute {
             setCommunicationDeviceType(destRoute.getType());
         }
         mActive = active;
-        mDestRoute = new AudioRoute(destRoute);
+        mDestRoute = destRoute;
     }
 
     public AudioRoute getDestRoute() {
