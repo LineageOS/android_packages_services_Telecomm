@@ -297,11 +297,7 @@ public class CallScreeningServiceFilter extends CallFilter {
 
         CompletableFuture<CallFilteringResult> resultFuture = new CompletableFuture<>();
 
-        if (mFeatureFlags.synchronizeConnState()) {
-            synchronized (mLock) {
-                bindCallScreeningService(resultFuture);
-            }
-        } else {
+        synchronized (mLock) {
             bindCallScreeningService(resultFuture);
         }
         return resultFuture;
@@ -343,22 +339,11 @@ public class CallScreeningServiceFilter extends CallFilter {
     }
 
     public void unbindCallScreeningService() {
-        if (mFeatureFlags.synchronizeConnState()) {
-            synchronized (mLock) {
-                try {
-                    if (mConnection != null) mContext.unbindService(mConnection);
-                } catch (IllegalArgumentException e) {
-                    Log.i(this, "Exception when unbind service %s : %s", mConnection,
-                        e.getMessage());
-                }
-                mConnection = null;
-            }
-        } else {
+        synchronized (mLock) {
             try {
                 if (mConnection != null) mContext.unbindService(mConnection);
             } catch (IllegalArgumentException e) {
-                Log.i(this, "Exception when unbind service %s : %s", mConnection,
-                        e.getMessage());
+                Log.i(this, "Exception when unbind service %s : %s", mConnection, e.getMessage());
             }
             mConnection = null;
         }
