@@ -65,12 +65,13 @@ public class CallStats extends TelecomPulledAtom {
     private static final int MAX_DURATIONS_SIZE = 10;
     private final Set<String> mOngoingCallsWithoutMultipleAudioDevices = new HashSet<>();
     private final Set<String> mOngoingCallsWithMultipleAudioDevices = new HashSet<>();
-    private Map<CallStatsKey, CallStatsData> mCallStatsMap;
+    private Map<CallStatsKey, CallStatsData> mCallStatsMap = new HashMap<>();
     private boolean mHasMultipleAudioDevices;
 
     public CallStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
             boolean isGoogleModule) {
         super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -87,7 +88,7 @@ public class CallStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.callStats.length != 0) {
+        if (mPulledAtoms.callStats != null && mPulledAtoms.callStats.length != 0) {
             Arrays.stream(mPulledAtoms.callStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getCallDirection(), v.getExternalCall(), v.getEmergencyCall(),
@@ -104,7 +105,6 @@ public class CallStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.callStats != null) {
-            mCallStatsMap = new HashMap<>();
             for (PulledAtomsClass.CallStats v : mPulledAtoms.callStats) {
                 mCallStatsMap.put(new CallStatsKey(v.getCallDirection(),
                         v.getExternalCall(), v.getEmergencyCall(),
@@ -114,8 +114,8 @@ public class CallStats extends TelecomPulledAtom {
                         new CallStatsData(
                                 v.getCount(), v.getAverageDurationMs(), v.repeatedIntDurations));
             }
-            mLastPulledTimestamps = mPulledAtoms.getCallStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getCallStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -161,8 +161,13 @@ public class CallStats extends TelecomPulledAtom {
             boolean isMultipleAudioAvailable, int accountType, int uid,
             int disconnectCause, int simultaneousType, boolean hasVideoCall,
             int rat, int duration) {
-        post(() -> logInternal(direction, isExternal, isEmergency, isMultipleAudioAvailable,
-                accountType, uid, disconnectCause, simultaneousType, hasVideoCall, rat, duration));
+        post(() -> {
+            synchronized (this) {
+                logInternal(direction, isExternal, isEmergency, isMultipleAudioAvailable,
+                        accountType, uid, disconnectCause, simultaneousType, hasVideoCall, rat,
+                        duration);
+            }
+        });
     }
 
     private void logInternal(int direction, boolean isExternal, boolean isEmergency,
@@ -179,10 +184,12 @@ public class CallStats extends TelecomPulledAtom {
 
     public void onCallStart(Call call) {
         post(() -> {
-            if (mHasMultipleAudioDevices) {
-                mOngoingCallsWithMultipleAudioDevices.add(call.getId());
-            } else {
-                mOngoingCallsWithoutMultipleAudioDevices.add(call.getId());
+            synchronized (this) {
+                if (mHasMultipleAudioDevices) {
+                    mOngoingCallsWithMultipleAudioDevices.add(call.getId());
+                } else {
+                    mOngoingCallsWithoutMultipleAudioDevices.add(call.getId());
+                }
             }
         });
     }
@@ -190,48 +197,52 @@ public class CallStats extends TelecomPulledAtom {
     public void onCallEnd(Call call) {
         final int duration = (int) (call.getAgeMillis());
         post(() -> {
-            int rat = TelephonyManager.NETWORK_TYPE_UNKNOWN;
-            if (mContext.getPackageManager().hasSystemFeature(
-                    PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)) {
-                TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
-                if (tm != null) {
-                    rat = tm.getVoiceNetworkType();
-                    if (rat == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
-                        rat = tm.getDataNetworkType();
+            synchronized (this) {
+                int rat = TelephonyManager.NETWORK_TYPE_UNKNOWN;
+                if (mContext.getPackageManager().hasSystemFeature(
+                        PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)) {
+                    TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
+                    if (tm != null) {
+                        rat = tm.getVoiceNetworkType();
+                        if (rat == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+                            rat = tm.getDataNetworkType();
+                        }
                     }
                 }
-            }
-            ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
-            if (cm != null) {
-                Network network = cm.getActiveNetwork();
-                NetworkCapabilities nc = cm.getNetworkCapabilities(network);
-                if (nc != null) {
-                    if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                        rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
-                    }
-                    if (nc.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
-                        rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
+                ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
+                if (cm != null) {
+                    Network network = cm.getActiveNetwork();
+                    NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+                    if (nc != null) {
+                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                            rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
+                        }
+                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
+                            rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
+                        }
                     }
                 }
-            }
-            final boolean hasMultipleAudioDevices = mOngoingCallsWithMultipleAudioDevices.remove(
-                    call.getId());
-            mOngoingCallsWithoutMultipleAudioDevices.remove(call.getId());
-            final int direction = call.isIncoming() ? CALL_STATS__CALL_DIRECTION__DIR_INCOMING
-                    : (call.isOutgoing() ? CALL_STATS__CALL_DIRECTION__DIR_OUTGOING
-                    : CALL_STATS__CALL_DIRECTION__DIR_UNKNOWN);
-            final int accountType = getAccountType(call.getPhoneAccountFromHandle());
-            int uid = call.getCallingPackageIdentity().mCallingPackageUid;
-            try {
-                uid = mContext.getPackageManager().getApplicationInfo(
-                        call.getTargetPhoneAccount().getComponentName().getPackageName(), 0).uid;
-            } catch (Exception e) {
-                Log.i(TAG, "failed to get the uid for " + e);
-            }
+                final boolean hasMultipleAudioDevices =
+                        mOngoingCallsWithMultipleAudioDevices.remove(call.getId());
+                mOngoingCallsWithoutMultipleAudioDevices.remove(call.getId());
+                final int direction = call.isIncoming() ? CALL_STATS__CALL_DIRECTION__DIR_INCOMING
+                        : (call.isOutgoing() ? CALL_STATS__CALL_DIRECTION__DIR_OUTGOING
+                        : CALL_STATS__CALL_DIRECTION__DIR_UNKNOWN);
+                final int accountType = getAccountType(call.getPhoneAccountFromHandle());
+                int uid = call.getCallingPackageIdentity().mCallingPackageUid;
+                try {
+                    uid = mContext.getPackageManager().getApplicationInfo(
+                            call.getTargetPhoneAccount().getComponentName().getPackageName(), 0)
+                            .uid;
+                } catch (Exception e) {
+                    Log.i(TAG, "failed to get the uid for " + e);
+                }
 
-            logInternal(direction, call.isExternalCall(), call.isEmergencyCall(),
-                    hasMultipleAudioDevices, accountType, uid, call.getDisconnectCause().getCode(),
-                    call.getSimultaneousType(), call.hasVideoCall(), rat, duration);
+                logInternal(direction, call.isExternalCall(), call.isEmergencyCall(),
+                        hasMultipleAudioDevices, accountType, uid,
+                        call.getDisconnectCause().getCode(),
+                        call.getSimultaneousType(), call.hasVideoCall(), rat, duration);
+            }
         });
     }
 
@@ -247,14 +258,18 @@ public class CallStats extends TelecomPulledAtom {
      */
     public void onNonTelecomCallEnd(final boolean hasTelecomSupport, final int uid,
             final long durationMillis) {
-        post(() -> logInternal(CALL_STATS__CALL_DIRECTION__DIR_UNKNOWN,
-                false /* isExternalCall */,
-                false /* isEmergencyCall */,
-                false /* hasMultipleAudioDevices  */,
-                hasTelecomSupport ?
-                        CALL_STATS__ACCOUNT_TYPE__ACCOUNT_NON_TELECOM_VOIP_WITH_TELECOM_SUPPORT :
-                        CALL_STATS__ACCOUNT_TYPE__ACCOUNT_NON_TELECOM_VOIP,
-                uid, 0, 0, false, 0, (int) durationMillis));
+        post(() -> {
+            synchronized (this) {
+                logInternal(CALL_STATS__CALL_DIRECTION__DIR_UNKNOWN,
+                    false /* isExternalCall */,
+                    false /* isEmergencyCall */,
+                    false /* hasMultipleAudioDevices  */,
+                    hasTelecomSupport
+                        ? CALL_STATS__ACCOUNT_TYPE__ACCOUNT_NON_TELECOM_VOIP_WITH_TELECOM_SUPPORT
+                        : CALL_STATS__ACCOUNT_TYPE__ACCOUNT_NON_TELECOM_VOIP,
+                    uid, 0, 0, false, 0, (int) durationMillis);
+            }
+        });
     }
 
     private int getAccountType(PhoneAccount account) {
@@ -278,12 +293,14 @@ public class CallStats extends TelecomPulledAtom {
 
     public void onAudioDevicesChange(boolean hasMultipleAudioDevices) {
         post(() -> {
-            if (mHasMultipleAudioDevices != hasMultipleAudioDevices) {
-                mHasMultipleAudioDevices = hasMultipleAudioDevices;
-                if (mHasMultipleAudioDevices) {
-                    mOngoingCallsWithMultipleAudioDevices.addAll(
-                            mOngoingCallsWithoutMultipleAudioDevices);
-                    mOngoingCallsWithoutMultipleAudioDevices.clear();
+            synchronized (this) {
+                if (mHasMultipleAudioDevices != hasMultipleAudioDevices) {
+                    mHasMultipleAudioDevices = hasMultipleAudioDevices;
+                    if (mHasMultipleAudioDevices) {
+                        mOngoingCallsWithMultipleAudioDevices.addAll(
+                                mOngoingCallsWithoutMultipleAudioDevices);
+                        mOngoingCallsWithoutMultipleAudioDevices.clear();
+                    }
                 }
             }
         });

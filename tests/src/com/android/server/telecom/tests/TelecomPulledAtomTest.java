@@ -151,7 +151,7 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         super.setUp();
 
         mSpyContext = spy(mContext);
-        mLooper = Looper.getMainLooper();
+        mLooper = getLooper();
         mTempFile = mTempFolder.newFile(FILE_NAME_TEST_ATOM);
         doReturn(mTempFile).when(mSpyContext).getFileStreamPath(anyString());
         doReturn(mFileOutputStream).when(mSpyContext).openFileOutput(anyString(), anyInt());
@@ -178,33 +178,47 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         mTempFile.delete();
 
         ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
 
         assertNotNull(apiStats.mPulledAtoms);
         assertEquals(apiStats.mPulledAtoms.telecomApiStats.length, 0);
 
         AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
 
         assertNotNull(audioRouteStats.mPulledAtoms);
         assertEquals(audioRouteStats.mPulledAtoms.callAudioRouteStats.length, 0);
 
         CallStats callStats = new CallStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+        callStats = spy(callStats);
 
         assertNotNull(callStats.mPulledAtoms);
         assertEquals(callStats.mPulledAtoms.callStats.length, 0);
 
         ErrorStats errorStats = new ErrorStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(errorStats, TEST_TIMEOUT);
+        errorStats = spy(errorStats);
 
         assertNotNull(errorStats.mPulledAtoms);
         assertEquals(errorStats.mPulledAtoms.telecomErrorStats.length, 0);
 
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+
+        assertNotNull(eventStats.mPulledAtoms);
+        assertEquals(eventStats.mPulledAtoms.telecomEventStats.length, 0);
+
         CallSequencingStats callSequencingStats =
                 new CallSequencingStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callSequencingStats, TEST_TIMEOUT);
 
         assertNotNull(callSequencingStats.mPulledAtoms);
         assertEquals(callSequencingStats.mPulledAtoms.callSequencingStats.length, 0);
 
         CallEndpointStats callEndpointStats = new CallEndpointStats(
                 mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callEndpointStats, TEST_TIMEOUT);
 
         assertNotNull(callEndpointStats.mPulledAtoms);
         assertEquals(callEndpointStats.mPulledAtoms.callEndpointStats.length, 0);
@@ -214,32 +228,40 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     public void testNewPulledAtomsFromFileValid() throws Exception {
         createTestFileForApiStats(DEFAULT_TIMESTAMPS_MILLIS);
         ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
 
         verifyTestDataForApiStats(apiStats.mPulledAtoms, DEFAULT_TIMESTAMPS_MILLIS);
 
         createTestFileForAudioRouteStats(DEFAULT_TIMESTAMPS_MILLIS);
         AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
 
         verifyTestDataForAudioRouteStats(audioRouteStats.mPulledAtoms, DEFAULT_TIMESTAMPS_MILLIS);
 
         createTestFileForCallStats(DEFAULT_TIMESTAMPS_MILLIS);
         CallStats callStats = new CallStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+        callStats = spy(callStats);
 
         verifyTestDataForCallStats(callStats.mPulledAtoms, DEFAULT_TIMESTAMPS_MILLIS);
 
         createTestFileForErrorStats(DEFAULT_TIMESTAMPS_MILLIS);
         ErrorStats errorStats = new ErrorStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(errorStats, TEST_TIMEOUT);
+        errorStats = spy(errorStats);
 
         verifyTestDataForErrorStats(errorStats.mPulledAtoms, DEFAULT_TIMESTAMPS_MILLIS);
 
         createTestFileForEventStats(DEFAULT_TIMESTAMPS_MILLIS);
         EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
 
         verifyTestDataForEventStats(eventStats.mPulledAtoms, DEFAULT_TIMESTAMPS_MILLIS);
 
         createTestFileForCallSequencingStats(DEFAULT_TIMESTAMPS_MILLIS);
         CallSequencingStats callSequencingStats =
                 new CallSequencingStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callSequencingStats, TEST_TIMEOUT);
 
         verifyTestDataForCallSequencingStats(callSequencingStats.mPulledAtoms,
                 DEFAULT_TIMESTAMPS_MILLIS);
@@ -247,6 +269,7 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         createTestFileForCallEndpointStats(DEFAULT_TIMESTAMPS_MILLIS);
         CallEndpointStats callEndpointStats = new CallEndpointStats(
                 mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callEndpointStats, TEST_TIMEOUT);
 
         verifyTestDataForCallEndpointStats(callEndpointStats.mPulledAtoms,
                 DEFAULT_TIMESTAMPS_MILLIS);
@@ -255,7 +278,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullApiStatsLessThanMinPullIntervalShouldSkip() throws Exception {
         createTestFileForApiStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, false));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = apiStats.pull(data);
@@ -268,7 +293,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullApiStatsGreaterThanMinPullIntervalShouldNotSkip() throws Exception {
         createTestFileForApiStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, false));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = apiStats.mPulledAtoms.telecomApiStats.length;
 
@@ -283,8 +310,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullAudioRouteStatsLessThanMinPullIntervalShouldSkip() throws Exception {
         createTestFileForAudioRouteStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = audioRouteStats.pull(data);
@@ -297,8 +325,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullAudioRouteStatsGreaterThanMinPullIntervalShouldNotSkip() throws Exception {
         createTestFileForAudioRouteStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = audioRouteStats.mPulledAtoms.callAudioRouteStats.length;
 
@@ -313,7 +342,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullCallStatsLessThanMinPullIntervalShouldSkip() throws Exception {
         createTestFileForCallStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
-        CallStats callStats = spy(new CallStats(mSpyContext, mLooper, false, false));
+        CallStats callStats = new CallStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+        callStats = spy(callStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = callStats.pull(data);
@@ -326,7 +357,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullCallStatsGreaterThanMinPullIntervalShouldNotSkip() throws Exception {
         createTestFileForCallStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
-        CallStats callStats = spy(new CallStats(mSpyContext, mLooper, false, false));
+        CallStats callStats = new CallStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+        callStats = spy(callStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = callStats.mPulledAtoms.callStats.length;
 
@@ -341,7 +374,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullErrorStatsLessThanMinPullIntervalShouldSkip() throws Exception {
         createTestFileForErrorStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
-        ErrorStats errorStats = spy(new ErrorStats(mSpyContext, mLooper, false, false));
+        ErrorStats errorStats = new ErrorStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(errorStats, TEST_TIMEOUT);
+        errorStats = spy(errorStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = errorStats.pull(data);
@@ -354,7 +389,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullErrorStatsGreaterThanMinPullIntervalShouldNotSkip() throws Exception {
         createTestFileForErrorStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
-        ErrorStats errorStats = spy(new ErrorStats(mSpyContext, mLooper, false, false));
+        ErrorStats errorStats = new ErrorStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(errorStats, TEST_TIMEOUT);
+        errorStats = spy(errorStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = errorStats.mPulledAtoms.telecomErrorStats.length;
 
@@ -371,7 +408,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         createTestFileForCallSequencingStats(
                 System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
         CallSequencingStats callSequencingStats =
-                spy(new CallSequencingStats(mSpyContext, mLooper, false, false));
+                new CallSequencingStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callSequencingStats, TEST_TIMEOUT);
+        callSequencingStats = spy(callSequencingStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = callSequencingStats.pull(data);
@@ -387,7 +426,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         createTestFileForCallSequencingStats(
                 System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
         CallSequencingStats callSequencingStats =
-                spy(new CallSequencingStats(mSpyContext, mLooper, false, false));
+                new CallSequencingStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callSequencingStats, TEST_TIMEOUT);
+        callSequencingStats = spy(callSequencingStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = callSequencingStats.mPulledAtoms.callSequencingStats.length;
 
@@ -404,7 +445,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         createTestFileForCallEndpointStats(
                 System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
         CallEndpointStats callEndpointStats =
-                spy(new CallEndpointStats(mSpyContext, mLooper, false, false));
+                new CallEndpointStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(callEndpointStats, TEST_TIMEOUT);
+        callEndpointStats = spy(callEndpointStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = callEndpointStats.pull(data);
@@ -416,7 +459,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testApiStatsLogCount() throws Exception {
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, true));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
         ApiStats.ApiEvent event = new ApiStats.ApiEvent(VALUE_API_ID, VALUE_UID, VALUE_API_RESULT);
 
         for (int i = 0; i < 10; i++) {
@@ -433,8 +478,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testAudioRouteStatsLogCount() throws Exception {
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, true));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         for (int i = 0; i < 10; i++) {
             audioRouteStats.log(VALUE_AUDIO_ROUTE_TYPE1, VALUE_AUDIO_ROUTE_TYPE2, true, false,
@@ -452,7 +498,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testCallStatsLogCount() throws Exception {
-        CallStats callStats = spy(new CallStats(mSpyContext, mLooper, false, true));
+        CallStats callStats = new CallStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+        callStats = spy(callStats);
 
         for (int i = 0; i < 10; i++) {
             callStats.log(VALUE_CALL_DIRECTION, false, false, true, VALUE_CALL_ACCOUNT_TYPE,
@@ -472,7 +520,10 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testErrorStatsLogCountWithGoogleModule() throws Exception {
-        ErrorStats errorStats = spy(new ErrorStats(mSpyContext, mLooper, false, true));
+        ErrorStats errorStats = new ErrorStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(errorStats, TEST_TIMEOUT);
+        errorStats = spy(errorStats);
+
         for (int i = 0; i < 10; i++) {
             errorStats.log(VALUE_MODULE_ID, VALUE_ERROR_ID);
             waitForHandlerAction(errorStats, TEST_TIMEOUT);
@@ -487,7 +538,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testEventStatsLogCountWithGoogleModule() throws Exception {
-        EventStats eventStats = spy(new EventStats(mSpyContext, mLooper, false, true));
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+        eventStats = spy(eventStats);
         EventStats.CriticalEvent event = new EventStats.CriticalEvent(
                 VALUE_EVENT_ID, VALUE_UID, VALUE_CAUSE_ID);
 
@@ -506,7 +559,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testCallSequencingStatsLogCount() throws Exception {
         CallSequencingStats callSequencingStats =
-                spy(new CallSequencingStats(mSpyContext, mLooper, false, true));
+                new CallSequencingStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(callSequencingStats, TEST_TIMEOUT);
+        callSequencingStats = spy(callSequencingStats);
         Call call1 = mock(Call.class);
         doReturn(0).when(callSequencingStats).getCallType(any(Call.class));
         doReturn((long) VALUE_CALL_DURATION).when(call1).getAgeMillis();
@@ -531,7 +586,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testCallEndpointStatsLogCount() throws Exception {
         CallEndpointStats callEndpointStats =
-                spy(new CallEndpointStats(mSpyContext, mLooper, false, true));
+                new CallEndpointStats(mSpyContext, mLooper, false, true);
+        waitForHandlerAction(callEndpointStats, TEST_TIMEOUT);
+        callEndpointStats = spy(callEndpointStats);
 
         for (int i = 0; i < 10; i++) {
             callEndpointStats.log(VALUE_UID, VALUE_ENDPOINT_TYPE1, VALUE_ENDPOINT_TYPE2,
@@ -613,7 +670,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         };
         final int[] results = {ApiStats.RESULT_UNKNOWN, ApiStats.RESULT_NORMAL,
                 ApiStats.RESULT_EXCEPTION, ApiStats.RESULT_PERMISSION};
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, false));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
         Random rand = new Random();
         Map<ApiStats.ApiEvent, Integer> eventMap = new HashMap<>();
 
@@ -637,8 +696,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testAudioRouteStatsLog() throws Exception {
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.log(VALUE_AUDIO_ROUTE_TYPE1, VALUE_AUDIO_ROUTE_TYPE2, true, false,
                 VALUE_AUDIO_ROUTE_LATENCY);
@@ -666,8 +726,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testAudioRouteStatsOnEnterThenExit() throws Exception {
         int latency = 500;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -697,8 +758,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         int delay = 100;
         int latency = 500;
         int duration = 1000;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -734,8 +796,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     public void testAudioRouteStatsOnRevertToSourceBeyondThreshold() throws Exception {
         int delay = 100;
         int latency = 500;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -773,8 +836,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         int delay = 100;
         int latency = 500;
         int duration = 1000;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -809,8 +873,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testAudioRouteStatsOnMultipleEnterWithoutExit() throws Exception {
         int latency = 500;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -831,8 +896,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testAudioRouteStatsOnMultipleEnterWithExit() throws Exception {
         int latency = 500;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
         waitForHandlerActionDelayed(audioRouteStats, TEST_TIMEOUT, latency);
@@ -855,8 +921,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testAudioRouteStatsOnRouteToSameDestWithExit() throws Exception {
         int latency = 500;
-        AudioRouteStats audioRouteStats = spy(
-                new AudioRouteStats(mSpyContext, mLooper, false, false));
+        AudioRouteStats audioRouteStats = new AudioRouteStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(audioRouteStats, TEST_TIMEOUT);
+        audioRouteStats = spy(audioRouteStats);
         doReturn(mMockSourceRoute).when(mMockPendingAudioRoute).getDestRoute();
 
         audioRouteStats.onRouteEnter(mMockPendingAudioRoute);
@@ -1294,7 +1361,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullEventStatsLessThanMinPullIntervalShouldSkip() throws Exception {
         createTestFileForEventStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS / 2);
-        EventStats eventStats = spy(new EventStats(mSpyContext, mLooper, false, false));
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+        eventStats = spy(eventStats);
         final List<StatsEvent> data = new ArrayList<>();
 
         int result = eventStats.pull(data);
@@ -1307,7 +1376,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testPullEventStatsGreaterThanMinPullIntervalShouldNotSkip() throws Exception {
         createTestFileForEventStats(System.currentTimeMillis() - MIN_PULL_INTERVAL_MILLIS - 1);
-        EventStats eventStats = spy(new EventStats(mSpyContext, mLooper, false, false));
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+        eventStats = spy(eventStats);
         final List<StatsEvent> data = new ArrayList<>();
         int sizePulled = eventStats.mPulledAtoms.telecomEventStats.length;
 
@@ -1321,7 +1392,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testEventStatsLogCount() throws Exception {
-        EventStats eventStats = spy(new EventStats(mSpyContext, mLooper, false, false));
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+        eventStats = spy(eventStats);
         EventStats.CriticalEvent event = new EventStats.CriticalEvent(
                 VALUE_EVENT_ID, VALUE_UID, VALUE_CAUSE_ID);
 
@@ -1339,7 +1412,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
 
     @Test
     public void testEventStatsLogEvent() throws Exception {
-        EventStats eventStats = spy(new EventStats(mSpyContext, mLooper, false, false));
+        EventStats eventStats = new EventStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(eventStats, TEST_TIMEOUT);
+        eventStats = spy(eventStats);
         int[] events = {
                 EventStats.ID_UNKNOWN,
                 EventStats.ID_INIT,
@@ -1435,7 +1510,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testSave_coalescesMultipleDelayedRequests() {
         // Use a spy to monitor calls to sendMessageDelayed.
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, false));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
 
         // Call save with a delay multiple times in quick succession.
         apiStats.save(DELAY_FOR_PERSISTENT_MILLIS);
@@ -1454,7 +1531,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     @Test
     public void testSave_immediateSaveWithZeroDelay() throws Exception {
         // Use a spy to monitor calls.
-        ApiStats apiStats = spy(new ApiStats(mSpyContext, mLooper, false, false));
+        ApiStats apiStats = new ApiStats(mSpyContext, mLooper, false, false);
+        waitForHandlerAction(apiStats, TEST_TIMEOUT);
+        apiStats = spy(apiStats);
 
         // Call save with zero delay to trigger an immediate, synchronous save.
         apiStats.save(0);

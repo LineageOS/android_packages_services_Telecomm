@@ -90,11 +90,12 @@ public class EventStats extends TelecomPulledAtom {
 
     private static final String TAG = EventStats.class.getSimpleName();
     private static final String FILE_NAME = "event_stats";
-    private Map<CriticalEvent, Integer> mEventStatsMap;
+    private Map<CriticalEvent, Integer> mEventStatsMap = new HashMap<>();
 
     public EventStats(@NonNull Context context, @NonNull Looper looper,
                       boolean isTestMode, boolean isGoogleModule) {
         super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -111,7 +112,7 @@ public class EventStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.telecomEventStats.length != 0) {
+        if (mPulledAtoms.telecomEventStats != null && mPulledAtoms.telecomEventStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomEventStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getEvent(), v.getUid(), v.getEventCause(), v.getCount(),
@@ -125,13 +126,12 @@ public class EventStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.telecomEventStats != null) {
-            mEventStatsMap = new HashMap<>();
             for (PulledAtomsClass.TelecomEventStats v : mPulledAtoms.telecomEventStats) {
                 mEventStatsMap.put(new CriticalEvent(v.getEvent(), v.getUid(),
                         v.getEventCause()), v.getCount());
             }
-            mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
