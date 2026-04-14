@@ -788,6 +788,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
                 (int) (mDisplayMetrics.density * DisplayMetrics.DENSITY_DEFAULT);
         mResourceConfiguration.setLocale(Locale.TAIWAN);
 
+        doReturn(mSubscriptionManager).when(mSubscriptionManager).createForAllUserProfiles();
+
         // TODO: Move into actual tests
         doReturn(false).when(mAudioManager).isWiredHeadsetOn();
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)

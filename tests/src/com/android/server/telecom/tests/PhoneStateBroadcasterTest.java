@@ -73,7 +73,8 @@ public class PhoneStateBroadcasterTest extends TelecomTestCase {
         when(cm.getContext()).thenReturn(mContext);
         when(mComponentContextFixture.getTelephonyManager().isEmergencyNumber(anyString()))
                 .thenThrow(new UnsupportedOperationException("Bee boop"));
-        PhoneStateBroadcaster psb = new PhoneStateBroadcaster(cm);
+        PhoneStateBroadcaster psb = new PhoneStateBroadcaster(cm,
+                mock(com.android.internal.telephony.flags.FeatureFlags.class));
 
         Call call = mock(Call.class);
         when(call.isExternalCall()).thenReturn(false);
@@ -106,7 +107,8 @@ public class PhoneStateBroadcasterTest extends TelecomTestCase {
         when(mComponentContextFixture.getTelephonyManager().getSubscriptionId(any(
                         PhoneAccountHandle.class)))
                 .thenThrow(new UnsupportedOperationException("Bee boop"));
-        PhoneStateBroadcaster psb = new PhoneStateBroadcaster(cm);
+        PhoneStateBroadcaster psb = new PhoneStateBroadcaster(cm,
+                mock(com.android.internal.telephony.flags.FeatureFlags.class));
 
         Call call = mock(Call.class);
         when(call.isExternalCall()).thenReturn(false);

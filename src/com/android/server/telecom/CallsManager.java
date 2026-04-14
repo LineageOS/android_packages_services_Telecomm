@@ -722,6 +722,7 @@ public class CallsManager extends Call.ListenerBase
 
         mContext = context;
         mLock = lock;
+        mTelephonyFeatureFlags = telephonyFlags;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
         mPhoneAccountRegistrar = phoneAccountRegistrar;
         mPhoneAccountRegistrar.addListener(mPhoneAccountListener);
@@ -839,7 +840,7 @@ public class CallsManager extends Call.ListenerBase
         mHeadsetMediaButton = headsetMediaButtonFactory.create(context, this, mLock);
         mTtyManager = new TtyManager(context, mWiredHeadsetManager, featureFlags);
         mProximitySensorManager = proximitySensorManagerFactory.create(context, this);
-        mPhoneStateBroadcaster = new PhoneStateBroadcaster(this);
+        mPhoneStateBroadcaster = new PhoneStateBroadcaster(this, mTelephonyFeatureFlags);
         mCallLogManager = new CallLogManager(context, phoneAccountRegistrar, mMissedCallNotifier,
                 mAnomalyReporter, featureFlags);
         mConnectionServiceRepository =
@@ -858,7 +859,6 @@ public class CallsManager extends Call.ListenerBase
                 mContext,
                 new Handler(Looper.getMainLooper()),
                 mLock);
-        mTelephonyFeatureFlags = telephonyFlags;
         mMetricsController = metricsController;
         mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
                 ? mContext.getSystemService(BlockedNumbersManager.class)
@@ -2196,6 +2196,10 @@ public class CallsManager extends Call.ListenerBase
 
                         SubscriptionManager sm =
                                     mContext.getSystemService(SubscriptionManager.class);
+                        if (mTelephonyFeatureFlags.workProfileApiSplit()
+                                && mTelephonyFeatureFlags.enforceSubscriptionUserFilter()) {
+                            sm = sm.createForAllUserProfiles();
+                        }
                         SubscriptionInfo subInfo =
                                     sm.getActiveSubscriptionInfo(defaultVoiceSubId);
 

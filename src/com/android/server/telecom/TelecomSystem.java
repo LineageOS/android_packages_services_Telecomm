@@ -252,7 +252,7 @@ public class TelecomSystem {
         try {
             mPhoneAccountRegistrar = new PhoneAccountRegistrar(mContext, mLock, defaultDialerCache,
                     (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                            userHandle, packageName), null, mFeatureFlags,
+                            userHandle, packageName), telephonyFlags, mFeatureFlags,
                     new AnomalyReporterAdapterImpl(mContext));
 
             mContactsAsyncHelper = contactsAsyncHelperFactory.create(
