@@ -1984,6 +1984,24 @@ public class CallTest extends TelecomTestCase {
 
     @Test
     @SmallTest
+    @EnableFlags(Flags.FLAG_CHECK_FOR_CONFERENCEABLE_CALL_DELTA)
+    public void testSetConferenceableCallsNoDelta() {
+        Call call = spy(createCall("1"));
+        Call.Listener listener = mock(Call.Listener.class);
+        call.addListener(listener);
+        List<Call> conferenceableCalls = List.of(spy(createCall("2")));
+
+        // First set
+        call.setConferenceableCalls(conferenceableCalls);
+        verify(listener, times(1)).onConferenceableCallsChanged(call);
+
+        // Second set with same list - should not trigger another callback.
+        call.setConferenceableCalls(conferenceableCalls);
+        verify(listener, times(1)).onConferenceableCallsChanged(call);
+    }
+
+    @Test
+    @SmallTest
     public void testRemoveChild() {
         Call call = spy(createCall("1"));
         Call childCall = spy(createCall("2"));
