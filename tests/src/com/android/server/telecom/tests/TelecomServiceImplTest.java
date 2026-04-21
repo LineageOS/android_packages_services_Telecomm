@@ -824,6 +824,72 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testGetPhoneAccount_CrossUser_WithPermission() throws Exception {
+        // Mock UI access and modify phone state to avoid MockContext UnsupportedOperationException
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+
+        // Setup a PhoneAccount registered to a strictly different user
+        UserHandle callingUser = Binder.getCallingUserHandle();
+        UserHandle differentUser = new UserHandle(callingUser.getIdentifier() + 1);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(
+                new ComponentName("com.test", "TestClass"), "id", differentUser);
+        PhoneAccount targetAccount = new PhoneAccount.Builder(targetHandle, "Test").build();
+
+        // Grant the INTERACT_ACROSS_USERS permission
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.INTERACT_ACROSS_USERS);
+
+        // Mock the registrar to successfully return the account when queried for the different user
+        doReturn(targetAccount).when(mFakePhoneAccountRegistrar)
+                .getPhoneAccount(eq(targetHandle), eq(differentUser), eq(true));
+
+        // Call the method under test
+        PhoneAccount result = mTSIBinder.getPhoneAccount(targetHandle, mContext.getPackageName());
+
+        // Verify the registrar was queried with the different user's handle
+        assertEquals(targetAccount, result);
+        verify(mFakePhoneAccountRegistrar).getPhoneAccount(eq(targetHandle), eq(differentUser),
+                eq(true));
+    }
+
+    @SmallTest
+    @Test
+    public void testGetPhoneAccount_CrossUser_WithoutPermission() throws Exception {
+        // Mock UI access and modify phone state to avoid MockContext UnsupportedOperationException
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+
+        // Setup a PhoneAccount registered to a strictly different user
+        UserHandle callingUser = Binder.getCallingUserHandle();
+        UserHandle differentUser = new UserHandle(callingUser.getIdentifier() + 1);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(
+                new ComponentName("com.test", "TestClass"), "id", differentUser);
+
+        // Deny the INTERACT_ACROSS_USERS permission
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.INTERACT_ACROSS_USERS);
+
+        // Call the method under test
+        mTSIBinder.getPhoneAccount(targetHandle, mContext.getPackageName());
+
+        // Verify the registrar was NOT queried with the different user's handle
+        verify(mFakePhoneAccountRegistrar, never())
+                .getPhoneAccount(eq(targetHandle), eq(differentUser), eq(true));
+
+        // Verify it safely fell back to querying the calling user's handle instead
+        verify(mFakePhoneAccountRegistrar)
+                .getPhoneAccount(eq(targetHandle), eq(callingUser), eq(true));
+    }
+
+    @SmallTest
+    @Test
     public void testGetPhoneAccount_Granted() throws Exception {
         doReturn(PackageManager.PERMISSION_GRANTED).when(mContext)
                 .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);

@@ -724,6 +724,16 @@ public class TelecomServiceImpl {
 
                 synchronized (mLock) {
                     final UserHandle callingUserHandle = Binder.getCallingUserHandle();
+                    // Allow system services with cross-user permissions to query
+                    // PhoneAccounts belonging to other users or profiles
+                    // (e.g., during CTS testing or on a secondary Profile).
+                    UserHandle userHandleToQuery = callingUserHandle;
+                    if (accountHandle != null
+                            && !callingUserHandle.equals(accountHandle.getUserHandle())) {
+                        if (hasInAppCrossUserPermission()) {
+                            userHandleToQuery = accountHandle.getUserHandle();
+                        }
+                    }
                     if (!hasUiAccess) {
                         if (CompatChanges.isChangeEnabled(
                                 TelecomManager.ENABLE_GET_PHONE_ACCOUNT_PERMISSION_PROTECTION,
@@ -757,7 +767,7 @@ public class TelecomServiceImpl {
                         // in-call UI, parent user's in call UI need to be able to get phone account
                         // from the profile's phone account handle.
                         PhoneAccount account = mPhoneAccountRegistrar
-                                .getPhoneAccount(accountHandle, callingUserHandle,
+                                .getPhoneAccount(accountHandle, userHandleToQuery,
                                         /* acrossProfiles */ true);
                         if (hasUiAccess) {
                             return account;
