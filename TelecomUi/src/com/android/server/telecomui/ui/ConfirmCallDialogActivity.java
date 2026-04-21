@@ -45,6 +45,23 @@ public class ConfirmCallDialogActivity extends Activity {
         showDialog(callId, ongoingAppName);
     }
 
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (com.android.internal.telecom.flags.Flags.cancelCallOnStopConfirmCallDialog()
+                && !isFinishing() && !isChangingConfigurations()) {
+            final String callId = getIntent().getStringExtra(EXTRA_OUTGOING_CALL_ID);
+            Log.d(TAG, String.format("onStop: canceling callId=%s", callId));
+            if (callId != null) {
+                Intent cancelCall = new Intent(Constants.ACTION_CANCEL_CALL);
+                cancelCall.setPackage(Constants.TELECOM_PACKAGE);
+                cancelCall.putExtra(EXTRA_OUTGOING_CALL_ID, callId);
+                sendBroadcast(cancelCall, Constants.TELECOM_UI_ACCESS_PERMISSION);
+            }
+            finish();
+        }
+    }
+
     private void showDialog(final String callId, CharSequence ongoingAppName) {
         Log.i(TAG, String.format("showDialog: confirming callId=%s, ongoing=%s", callId,
                 ongoingAppName));

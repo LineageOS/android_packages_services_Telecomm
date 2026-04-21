@@ -339,6 +339,8 @@ android_app {
         "androidx.core_core",
         "shared-telecom-lib",
         "telecom-strings", // All strings and translations
+        "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
     ],
     libs: [
         "framework-telecom.stubs.module_lib",

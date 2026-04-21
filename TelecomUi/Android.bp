@@ -35,6 +35,8 @@ android_test {
         "mockito-target-minus-junit4",
         "truth",
         "platform-test-annotations",
+        "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
     ],
     libs: [
         "android.test.runner.stubs.system",
