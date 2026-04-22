@@ -20,6 +20,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
+import android.graphics.drawable.Icon;
 import android.util.Log;
 
 import java.util.List;
@@ -84,6 +85,15 @@ public class TelecomResourceId {
 
     public static Resources getResources(Context context) {
         return getTelecomContext(context).getResources();
+    }
+
+    public static String getPackageName(Context context) {
+        return getTelecomContext(context).getPackageName();
+    }
+
+    public static Icon getIcon(Context context, String name) {
+        return Icon.createWithResource(
+                getPackageName(context), getIdentifier(context, name, "drawable"));
     }
 
     public static int getIdentifier(Context context, String name, String type) {
