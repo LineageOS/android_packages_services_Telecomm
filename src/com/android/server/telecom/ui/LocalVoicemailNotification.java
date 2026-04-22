@@ -222,44 +222,46 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
 
         // Version of the notification that has private information removed so it is safe to show
         // on the lock screen when private information is hidden.
-        Notification publicNotification = new Notification.Builder(mContext,
-                NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
-                .setOngoing(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(Notification.CATEGORY_CALL)
-                .setContentTitle(title)
-                .setContentText(publicContentText)
-                .setSmallIcon(
-                        TelecomResourceId.getIdentifier(mContext, "ic_phone", "drawable"))
-                .setColor(TelecomResourceId.getColor(mContext, "theme_color"))
-                .addAction(
-                        new Notification.Action.Builder(
-                                TelecomResourceId.getIdentifier(mContext, "voicemail_24px",
-                                        "drawable"),
-                                TelecomResourceId.getString(mContext, "send_to_voicemail"),
-                                sendToVoicemailPendingIntent)
-                                .build())
-                .build();
+        Notification publicNotification =
+                new Notification.Builder(
+                                mContext, NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
+                        .setOngoing(true)
+                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+                        .setCategory(Notification.CATEGORY_CALL)
+                        .setContentTitle(title)
+                        .setContentText(publicContentText)
+                        .setSmallIcon(TelecomResourceId.getIcon(mContext, "ic_phone"))
+                        .setColor(TelecomResourceId.getColor(mContext, "theme_color"))
+                        .addAction(
+                                new Notification.Action.Builder(
+                                                TelecomResourceId.getIcon(
+                                                        mContext, "voicemail_24px"),
+                                                TelecomResourceId.getString(
+                                                        mContext, "send_to_voicemail"),
+                                                sendToVoicemailPendingIntent)
+                                        .build())
+                        .build();
 
-        Notification notification = new Notification.Builder(mContext,
-                NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
-                .setOngoing(true)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(publicNotification)
-                .setCategory(Notification.CATEGORY_CALL)
-                .setContentTitle(title)
-                .setContentText(contentText)
-                .setSmallIcon(
-                        TelecomResourceId.getIdentifier(mContext, "ic_phone", "drawable"))
-                .setColor(TelecomResourceId.getColor(mContext, "theme_color"))
-                .addAction(
-                        new Notification.Action.Builder(
-                                TelecomResourceId.getIdentifier(mContext, "voicemail_24px",
-                                        "drawable"),
-                        TelecomResourceId.getString(mContext, "send_to_voicemail"),
-                        sendToVoicemailPendingIntent)
-                                .build())
-                .build();
+        Notification notification =
+                new Notification.Builder(
+                                mContext, NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
+                        .setOngoing(true)
+                        .setVisibility(Notification.VISIBILITY_PRIVATE)
+                        .setPublicVersion(publicNotification)
+                        .setCategory(Notification.CATEGORY_CALL)
+                        .setContentTitle(title)
+                        .setContentText(contentText)
+                        .setSmallIcon(TelecomResourceId.getIcon(mContext, "ic_phone"))
+                        .setColor(TelecomResourceId.getColor(mContext, "theme_color"))
+                        .addAction(
+                                new Notification.Action.Builder(
+                                                TelecomResourceId.getIcon(
+                                                        mContext, "voicemail_24px"),
+                                                TelecomResourceId.getString(
+                                                        mContext, "send_to_voicemail"),
+                                                sendToVoicemailPendingIntent)
+                                        .build())
+                        .build();
 
         synchronized(mNotificationLock) {
             mIsSendToVoicemailNotificationShowing = true;
@@ -338,39 +340,51 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
                 answerSpannable.length(),
                 Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
 
-        Notification publicNotification = new Notification.Builder(mContext,
-                NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
-                .setStyle(Notification.CallStyle.forOngoingCall(person, hangupPendingIntent))
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(new Notification.Action.Builder(
-                        TelecomResourceId.getIdentifier(mContext, "ic_call_answer", "drawable"),
-                        answerSpannable, pickupPendingIntent).build())
-                .setSmallIcon(TelecomResourceId.getIdentifier(mContext, "ic_phone", "drawable"))
-                .setContentTitle(title)
-                .setContentText(publicContentText)
-                .setWhen(connectTimeMillis)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setFullScreenIntent(nullPendingIntent, true)
-                .setColorized(true)
-                .build();
+        Notification publicNotification =
+                new Notification.Builder(
+                                mContext, NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
+                        .setStyle(
+                                Notification.CallStyle.forOngoingCall(person, hangupPendingIntent))
+                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+                        .addAction(
+                                new Notification.Action.Builder(
+                                                TelecomResourceId.getIcon(
+                                                        mContext, "ic_call_answer"),
+                                                answerSpannable,
+                                                pickupPendingIntent)
+                                        .build())
+                        .setSmallIcon(TelecomResourceId.getIcon(mContext, "ic_phone"))
+                        .setContentTitle(title)
+                        .setContentText(publicContentText)
+                        .setWhen(connectTimeMillis)
+                        .setShowWhen(true)
+                        .setUsesChronometer(true)
+                        .setFullScreenIntent(nullPendingIntent, true)
+                        .setColorized(true)
+                        .build();
 
-        Notification.Builder builder = new Notification.Builder(mContext,
-                NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
-                .setStyle(Notification.CallStyle.forOngoingCall(person, hangupPendingIntent))
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(publicNotification)
-                .addAction(new Notification.Action.Builder(
-                        TelecomResourceId.getIdentifier(mContext, "ic_call_answer", "drawable"),
-                        answerSpannable, pickupPendingIntent).build())
-                .setSmallIcon(TelecomResourceId.getIdentifier(mContext, "ic_phone", "drawable"))
-                .setContentTitle(title)
-                .setContentText(contentText)
-                .setWhen(connectTimeMillis)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setFullScreenIntent(nullPendingIntent, true)
-                .setColorized(true);
+        Notification.Builder builder =
+                new Notification.Builder(
+                                mContext, NotificationChannelManager.CHANNEL_ID_LOCAL_VOICEMAIL)
+                        .setStyle(
+                                Notification.CallStyle.forOngoingCall(person, hangupPendingIntent))
+                        .setVisibility(Notification.VISIBILITY_PRIVATE)
+                        .setPublicVersion(publicNotification)
+                        .addAction(
+                                new Notification.Action.Builder(
+                                                TelecomResourceId.getIcon(
+                                                        mContext, "ic_call_answer"),
+                                                answerSpannable,
+                                                pickupPendingIntent)
+                                        .build())
+                        .setSmallIcon(TelecomResourceId.getIcon(mContext, "ic_phone"))
+                        .setContentTitle(title)
+                        .setContentText(contentText)
+                        .setWhen(connectTimeMillis)
+                        .setShowWhen(true)
+                        .setUsesChronometer(true)
+                        .setFullScreenIntent(nullPendingIntent, true)
+                        .setColorized(true);
         Notification notification = builder.build();
 
         synchronized(mNotificationLock) {
@@ -386,19 +400,7 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
     }
 
     private Icon makePersonIcon() {
-        Icon contactPhotoIcon = null;
-        try {
-            // Re-using the same logic for default icon as CallStreamingNotification
-            contactPhotoIcon = Icon.createWithResource(mContext,
-                    TelecomResourceId.getIdentifier(mContext, "person_circle", "drawable"));
-        } catch (Exception e) {
-            Log.e(this, e, "enqueueVoicemailNotification: Couldn't build avatar icon");
-        }
-        if (contactPhotoIcon == null) {
-            Log.e(this, new Exception(),
-                    "enqueueVoicemailNotification: contactPhotoIcon is null");
-        }
-        return contactPhotoIcon;
+        return TelecomResourceId.getIcon(mContext, "person_circle");
     }
 
     private Person makePerson(String callerName, Uri callerAddress, int callerPresentation,
