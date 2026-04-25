@@ -17,10 +17,9 @@
 package com.android.server.telecom.tests;
 
 import static android.provider.CallLog.Calls.MISSED_REASON_NOT_MISSED;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_UNKNOWN;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_VOICEMAIL;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_CALL_SCREENING;
 import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_ASK_TO_HOLD;
+import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_CALL_SCREENING;
+import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_VOICEMAIL;
 
 import static com.android.server.telecom.CallsManager.USER_MISSED_NOT_RUNNING;
 
@@ -39,7 +38,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -61,6 +59,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -111,9 +110,6 @@ import com.android.server.telecom.CallEndpointControllerFactory;
 import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallerInfoLookupHelper;
 import com.android.server.telecom.CallsManager;
-import com.android.server.telecom.TransactionalServiceWrapper;
-import com.android.server.telecom.callsequencing.CallSequencingController;
-import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
 import com.android.server.telecom.ClockProxy;
 import com.android.server.telecom.ConnectionServiceFocusManager;
 import com.android.server.telecom.ConnectionServiceFocusManager.ConnectionServiceFocusManagerFactory;
@@ -139,17 +135,22 @@ import com.android.server.telecom.ProximitySensorManagerFactory;
 import com.android.server.telecom.Ringer;
 import com.android.server.telecom.RoleManagerAdapter;
 import com.android.server.telecom.SystemStateHelper;
+import com.android.server.telecom.TelecomBroadcastIntentProcessor;
 import com.android.server.telecom.TelecomResourceId;
 import com.android.server.telecom.TelecomSystem;
 import com.android.server.telecom.Timeouts;
+import com.android.server.telecom.TransactionalServiceWrapper;
 import com.android.server.telecom.WiredHeadsetManager;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
 import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.callfiltering.BlockedNumbersAdapter;
 import com.android.server.telecom.callfiltering.CallFilteringResult;
-import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.callfiltering.IncomingCallFilterGraph;
+import com.android.server.telecom.callsequencing.CallSequencingController;
+import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
+import com.android.server.telecom.callsequencing.TransactionManager;
+import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.metrics.ApiStats;
 import com.android.server.telecom.metrics.AudioRouteStats;
 import com.android.server.telecom.metrics.CallEndpointStats;
@@ -162,10 +163,7 @@ import com.android.server.telecom.ui.AudioProcessingNotification;
 import com.android.server.telecom.ui.CallStreamingNotification;
 import com.android.server.telecom.ui.DisconnectedCallNotifier;
 import com.android.server.telecom.ui.ToastFactory;
-import com.android.server.telecom.callsequencing.TransactionManager;
 import com.android.server.telecom.util.CallerInfo;
-
-import com.google.common.base.Predicate;
 
 import org.junit.After;
 import org.junit.Before;
@@ -189,9 +187,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import com.android.server.telecom.LogUtils;
-import com.android.server.telecom.TelecomBroadcastIntentProcessor;
-import android.content.res.Resources;
 
 @RunWith(JUnit4.class)
 public class CallsManagerTest extends TelecomTestCase {
@@ -4468,6 +4463,27 @@ public class CallsManagerTest extends TelecomTestCase {
         assertTrue(future.isDone());
         assertNull(future.join());
         verify(call).setState(eq(CallState.DISCONNECTED), anyString());
+    }
+
+    @SmallTest
+    @Test
+    public void testPhoneAccountSelectedSecurityRejection() {
+        Call call = addSpyCall();
+        String callId = call.getId();
+        CompletableFuture<Pair<Call, PhoneAccountHandle>> future = new CompletableFuture<>();
+        mCallsManager.getPendingAccountSelection().put(callId, future);
+
+        // Security rejection: account not visible to user
+        when(mPhoneAccountRegistrar.getPhoneAccount(eq(SIM_2_HANDLE), any(UserHandle.class)))
+                .thenReturn(null);
+
+        mCallsManager.phoneAccountSelected(call, SIM_2_HANDLE, false);
+
+        assertTrue(future.isDone());
+        assertNull(future.join());
+        verify(call).setDisconnectCause(eq(new DisconnectCause(DisconnectCause.CANCELED)));
+        verify(call).setState(eq(CallState.DISCONNECTED), anyString());
+        assertFalse(mCallsManager.getCalls().contains(call));
     }
 
     private boolean waitForFutureResult(CompletableFuture<Boolean> future, boolean defaultValue) {

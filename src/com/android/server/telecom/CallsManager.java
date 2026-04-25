@@ -109,8 +109,8 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
-import android.util.Pair;
 import android.util.IndentingPrintWriter;
+import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -135,9 +135,10 @@ import com.android.server.telecom.callfiltering.IncomingCallFilterGraphProvider;
 import com.android.server.telecom.callredirection.CallRedirectionProcessor;
 import com.android.server.telecom.callsequencing.CallSequencingController;
 import com.android.server.telecom.callsequencing.CallTransaction;
-import com.android.server.telecom.callsequencing.voip.IncomingCallTransaction;
-import com.android.server.telecom.components.TelecomBroadcastReceiver;
 import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
+import com.android.server.telecom.callsequencing.TransactionManager;
+import com.android.server.telecom.callsequencing.voip.IncomingCallTransaction;
+import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.metrics.ErrorStats;
 import com.android.server.telecom.metrics.TelecomMetricsController;
@@ -150,8 +151,6 @@ import com.android.server.telecom.ui.LocalVoicemailNotification;
 import com.android.server.telecom.ui.ToastFactory;
 import com.android.server.telecom.ui.UiConstants;
 import com.android.server.telecom.util.CallerInfo;
-import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
-import com.android.server.telecom.callsequencing.TransactionManager;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -1256,8 +1255,10 @@ public class CallsManager extends Call.ListenerBase
                 if (shouldSilenceInsteadOfReject(incomingCall)) {
                     incomingCall.silence();
                 } else {
-                    Log.i(this, "onCallFilteringCompleted: Call rejected! Exceeds maximum number of " +
-                            "dialing calls.");
+                    Log.i(
+                            this,
+                            "onCallFilteringCompleted: Call rejected! Exceeds maximum number of "
+                                    + "dialing calls.");
                     incomingCall.setMissedReason(AUTO_MISSED_MAXIMUM_DIALING);
                     autoMissCallAndLog(incomingCall, result);
                 }
@@ -4313,19 +4314,39 @@ public class CallsManager extends Call.ListenerBase
     }
 
     public void phoneAccountSelected(Call call, PhoneAccountHandle account, boolean setDefault) {
-        if (!mCalls.contains(call)) {
+        if (call == null || !mCalls.contains(call)) {
             Log.i(this, "Attempted to add account to unknown call %s", call);
-        } else {
-            if (setDefault) {
-                mPhoneAccountRegistrar
-                        .setUserSelectedOutgoingPhoneAccount(account, call.getAssociatedUser());
-            }
+            return;
+        }
 
-            String callId = call.getId();
-            if (mPendingAccountSelection.containsKey(callId)) {
-                mPendingAccountSelection.get(callId).complete(Pair.create(call, account));
-                mPendingAccountSelection.remove(callId);
+        String callId = call.getId();
+        if (account != null) {
+            PhoneAccount phoneAccount =
+                    mPhoneAccountRegistrar.getPhoneAccount(account, call.getAssociatedUser());
+            if (phoneAccount == null) {
+                Log.w(
+                        this,
+                        "phoneAccountSelected: %s is not visible to user %s",
+                        account,
+                        call.getAssociatedUser());
+                if (mPendingAccountSelection.containsKey(callId)) {
+                    mPendingAccountSelection.get(callId).complete(null);
+                    mPendingAccountSelection.remove(callId);
+                }
+                markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.CANCELED));
+                markCallAsRemoved(call);
+                return;
             }
+        }
+
+        if (setDefault) {
+            mPhoneAccountRegistrar.setUserSelectedOutgoingPhoneAccount(
+                    account, call.getAssociatedUser());
+        }
+
+        if (mPendingAccountSelection.containsKey(callId)) {
+            mPendingAccountSelection.get(callId).complete(Pair.create(call, account));
+            mPendingAccountSelection.remove(callId);
         }
     }
 
