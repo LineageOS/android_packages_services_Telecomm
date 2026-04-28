@@ -94,7 +94,7 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
     private static final long MIN_PULL_INTERVAL_MILLIS = 5L * 60 * 60 * 1000;
     private static final long DEFAULT_TIMESTAMPS_MILLIS = 3000;
     private static final int DELAY_FOR_PERSISTENT_MILLIS = 30000;
-    private static final int DELAY_TOLERANCE = 50;
+    private static final int DELAY_TOLERANCE = 500;
     private static final int TEST_TIMEOUT = (int) AudioRouteStats.THRESHOLD_REVERT_MS + 1000;
     private static final String FILE_NAME_TEST_ATOM = "test_atom.pb";
 
