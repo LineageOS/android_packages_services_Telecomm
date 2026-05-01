@@ -72,13 +72,14 @@ public class AudioRouteStats extends TelecomPulledAtom {
     public static final int EVENT_REVERT_THRESHOLD_EXPIRED = EVENT_SUB_BASE + 1;
     private static final String TAG = AudioRouteStats.class.getSimpleName();
     private static final String FILE_NAME = "audio_route_stats";
-    private Map<AudioRouteStatsKey, AudioRouteStatsData> mAudioRouteStatsMap;
+    private Map<AudioRouteStatsKey, AudioRouteStatsData> mAudioRouteStatsMap = new HashMap<>();
     private Pair<AudioRouteStatsKey, long[]> mCur;
     private boolean mIsOngoing;
 
     public AudioRouteStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
             boolean isGoogleModule) {
         super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -95,7 +96,8 @@ public class AudioRouteStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.callAudioRouteStats.length != 0) {
+        if (mPulledAtoms.callAudioRouteStats != null
+                && mPulledAtoms.callAudioRouteStats.length != 0) {
             Arrays.stream(mPulledAtoms.callAudioRouteStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getCallAudioRouteSource(), v.getCallAudioRouteDest(),
@@ -110,14 +112,13 @@ public class AudioRouteStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.callAudioRouteStats != null) {
-            mAudioRouteStatsMap = new HashMap<>();
             for (PulledAtomsClass.CallAudioRouteStats v : mPulledAtoms.callAudioRouteStats) {
                 mAudioRouteStatsMap.put(new AudioRouteStatsKey(v.getCallAudioRouteSource(),
                                 v.getCallAudioRouteDest(), v.getSuccess(), v.getRevert()),
                         new AudioRouteStatsData(v.getCount(), v.getAverageLatencyMs()));
             }
-            mLastPulledTimestamps = mPulledAtoms.getCallAudioRouteStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getCallAudioRouteStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -148,7 +149,11 @@ public class AudioRouteStats extends TelecomPulledAtom {
 
     @VisibleForTesting
     public void log(int source, int target, boolean isSuccess, boolean isRevert, int latency) {
-        post(() -> onLog(new AudioRouteStatsKey(source, target, isSuccess, isRevert), latency));
+        post(() -> {
+            synchronized (this) {
+                onLog(new AudioRouteStatsKey(source, target, isSuccess, isRevert), latency);
+            }
+        });
     }
 
     public void onRouteEnter(PendingAudioRoute pendingRoute) {
@@ -157,28 +162,31 @@ public class AudioRouteStats extends TelecomPulledAtom {
         long curTime = SystemClock.elapsedRealtime();
 
         post(() -> {
-            // Ignore the transition route
-            if (!mIsOngoing) {
-                mIsOngoing = true;
-                // Check if the previous route is reverted as the revert time has not been expired.
-                if (mCur != null) {
-                    if (destType == mCur.first.getSource() && curTime - mCur.second[0]
-                            < THRESHOLD_REVERT_MS) {
-                        mCur.first.setRevert(true);
+            synchronized (this) {
+                // Ignore the transition route
+                if (!mIsOngoing) {
+                    mIsOngoing = true;
+                    // Check if the previous route is reverted as the revert time has not been
+                    // expired.
+                    if (mCur != null) {
+                        if (destType == mCur.first.getSource() && curTime - mCur.second[0]
+                                < THRESHOLD_REVERT_MS) {
+                            mCur.first.setRevert(true);
+                        }
+                        if (mCur.second[1] < 0) {
+                            mCur.second[1] = curTime;
+                        }
+                        onLog();
                     }
-                    if (mCur.second[1] < 0) {
-                        mCur.second[1] = curTime;
+                    mCur = new Pair<>(new AudioRouteStatsKey(sourceType, destType),
+                            new long[]{curTime, -1});
+                    if (hasMessages(EVENT_REVERT_THRESHOLD_EXPIRED)) {
+                        // Only keep the latest event
+                        removeMessages(EVENT_REVERT_THRESHOLD_EXPIRED);
                     }
-                    onLog();
+                    sendMessageDelayed(
+                            obtainMessage(EVENT_REVERT_THRESHOLD_EXPIRED), THRESHOLD_REVERT_MS);
                 }
-                mCur = new Pair<>(new AudioRouteStatsKey(sourceType, destType), new long[]{curTime,
-                        -1});
-                if (hasMessages(EVENT_REVERT_THRESHOLD_EXPIRED)) {
-                    // Only keep the latest event
-                    removeMessages(EVENT_REVERT_THRESHOLD_EXPIRED);
-                }
-                sendMessageDelayed(
-                        obtainMessage(EVENT_REVERT_THRESHOLD_EXPIRED), THRESHOLD_REVERT_MS);
             }
         });
     }
@@ -188,13 +196,16 @@ public class AudioRouteStats extends TelecomPulledAtom {
         int destType = convertAudioType(pendingRoute.getDestRoute(), false);
         long curTime = SystemClock.elapsedRealtime();
         post(() -> {
-            if (mIsOngoing) {
-                mIsOngoing = false;
-                // Should not be null unless the route is not done before the revert timer expired.
-                if (mCur != null) {
-                    mCur.first.setDestType(destType);
-                    mCur.first.setSuccess(isSuccess);
-                    mCur.second[1] = curTime;
+            synchronized (this) {
+                if (mIsOngoing) {
+                    mIsOngoing = false;
+                    // Should not be null unless the route is not done before the revert timer
+                    // expired.
+                    if (mCur != null) {
+                        mCur.first.setDestType(destType);
+                        mCur.first.setSuccess(isSuccess);
+                        mCur.second[1] = curTime;
+                    }
                 }
             }
         });
@@ -267,7 +278,9 @@ public class AudioRouteStats extends TelecomPulledAtom {
     public void handleMessage(Message msg) {
         switch (msg.what) {
             case EVENT_REVERT_THRESHOLD_EXPIRED:
-                onLog();
+                synchronized (this) {
+                    onLog();
+                }
                 break;
             default:
                 super.handleMessage(msg);

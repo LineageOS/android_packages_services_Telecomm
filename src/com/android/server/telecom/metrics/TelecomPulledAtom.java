@@ -48,8 +48,8 @@ public abstract class TelecomPulledAtom extends Handler {
     protected final boolean mIsTestMode;
     protected final boolean mIsGoogleModule;
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
-    public PulledAtoms mPulledAtoms;
-    protected long mLastPulledTimestamps;
+    public volatile PulledAtoms mPulledAtoms;
+    protected volatile long mLastPulledTimestamps;
 
     protected TelecomPulledAtom(@NonNull Context context, @NonNull Looper looper,
                                 boolean isTestMode, boolean isGoogleModule) {
@@ -57,19 +57,19 @@ public abstract class TelecomPulledAtom extends Handler {
         mContext = context;
         mIsTestMode = isTestMode;
         mIsGoogleModule = isGoogleModule;
-        mPulledAtoms = loadAtomsFromFile();
-        onLoad();
     }
 
-    public synchronized int pull(final List<StatsEvent> data) {
-        if (!mIsTestMode) {
-            long cur = System.currentTimeMillis();
-            if (cur - mLastPulledTimestamps < MIN_PULL_INTERVAL_MILLIS) {
-                return StatsManager.PULL_SUCCESS;
+    public int pull(final List<StatsEvent> data) {
+        synchronized (this) {
+            if (!mIsTestMode) {
+                long cur = System.currentTimeMillis();
+                if (cur - mLastPulledTimestamps < MIN_PULL_INTERVAL_MILLIS) {
+                    return StatsManager.PULL_SUCCESS;
+                }
+                mLastPulledTimestamps = cur;
             }
-            mLastPulledTimestamps = cur;
+            return onPull(data);
         }
-        return onPull(data);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -89,7 +89,7 @@ public abstract class TelecomPulledAtom extends Handler {
 
     protected abstract String getFileName();
 
-    private synchronized PulledAtoms loadAtomsFromFile() {
+    private PulledAtoms loadAtomsFromFile() {
         if (!mIsTestMode) {
             try {
                 return PulledAtoms.parseFrom(
@@ -119,6 +119,16 @@ public abstract class TelecomPulledAtom extends Handler {
                 Log.w(TAG, "cannot open the file" + e);
             }
         }
+    }
+
+    protected void loadAtoms() {
+        mPulledAtoms = makeNewPulledAtoms();
+        post(() -> {
+            synchronized (this) {
+                mPulledAtoms = loadAtomsFromFile();
+                onLoad();
+            }
+        });
     }
 
     private PulledAtoms makeNewPulledAtoms() {

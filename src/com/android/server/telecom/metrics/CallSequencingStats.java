@@ -53,12 +53,14 @@ public class CallSequencingStats extends TelecomPulledAtom {
     public static final int CALL_TYPE_SELF_MANAGED = 2;
     public static final int CALL_TYPE_TRANSACTIONAL = 3;
 
-    private Map<CallSequencingStatsKey, CallSequencingStatsData> mCallSequencingStatsMap;
+    private Map<CallSequencingStatsKey, CallSequencingStatsData> mCallSequencingStatsMap =
+            new HashMap<>();
     private final Map<Call, CallSequencingStatsKey> mCallToStatsKeyMap = new HashMap<>();
 
     public CallSequencingStats(@NonNull Context context,
             @NonNull Looper looper, boolean isTestMode, boolean isGoogleModule) {
         super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -74,8 +76,9 @@ public class CallSequencingStats extends TelecomPulledAtom {
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
-    public int onPull(List<StatsEvent> data) {
-        if (mPulledAtoms.callSequencingStats.length != 0) {
+    public synchronized int onPull(final List<StatsEvent> data) {
+        if (mPulledAtoms.callSequencingStats != null
+                && mPulledAtoms.callSequencingStats.length != 0) {
             Arrays.stream(mPulledAtoms.callSequencingStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getPrimaryCallType(), v.getSecondaryCallType(),
@@ -89,9 +92,8 @@ public class CallSequencingStats extends TelecomPulledAtom {
     }
 
     @Override
-    protected void onLoad() {
+    protected synchronized void onLoad() {
         if (mPulledAtoms.callSequencingStats != null) {
-            mCallSequencingStatsMap = new HashMap<>();
             for (PulledAtomsClass.CallSequencingStats v : mPulledAtoms.callSequencingStats) {
                 mCallSequencingStatsMap.put(new CallSequencingStatsKey(v.getPrimaryCallType(),
                                 v.getSecondaryCallType(), v.getIsPrimaryCallEmergency(),
@@ -99,13 +101,13 @@ public class CallSequencingStats extends TelecomPulledAtom {
                                 v.getIsSamePhoneAccount()), new CallSequencingStatsData(
                                         v.getCount(), v.getAverageDurationMs()));
             }
-            mLastPulledTimestamps = mPulledAtoms.getCallSequencingStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getCallSequencingStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
-    public void onAggregate() {
+    public synchronized void onAggregate() {
         Log.d(TAG, "onAggregate: %s", mCallSequencingStatsMap);
         clearAtoms();
         if (mCallSequencingStatsMap.isEmpty()) {
@@ -144,8 +146,10 @@ public class CallSequencingStats extends TelecomPulledAtom {
     public void onCallEnd(Call call) {
         final int duration = (int) (call.getAgeMillis());
         post(() -> {
-            if (mCallToStatsKeyMap.containsKey(call)) {
-                log(mCallToStatsKeyMap.get(call), duration);
+            synchronized (this) {
+                if (mCallToStatsKeyMap.containsKey(call)) {
+                    log(mCallToStatsKeyMap.get(call), duration);
+                }
             }
         });
     }
@@ -173,9 +177,13 @@ public class CallSequencingStats extends TelecomPulledAtom {
         CallSequencingStatsKey key = new CallSequencingStatsKey(primaryCallType,
                 secondaryCallType, isPrimaryCallEmergency, isSecondaryCallEmergency,
                 hasSecondaryCall, isSamePhoneAccount);
-        CallSequencingStatsData data = mCallSequencingStatsMap
-                .computeIfAbsent(key, k -> new CallSequencingStatsData(0, 0));
-        mCallToStatsKeyMap.putIfAbsent(callToSet, key);
+        post(() -> {
+            synchronized (this) {
+                mCallSequencingStatsMap.computeIfAbsent(
+                        key, k -> new CallSequencingStatsData(0, 0));
+                mCallToStatsKeyMap.putIfAbsent(callToSet, key);
+            }
+        });
     }
 
     @VisibleForTesting
