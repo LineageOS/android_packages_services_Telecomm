@@ -1443,10 +1443,11 @@ public class TelecomServiceImpl {
                     return false;
                 }
                 event.setResult(ApiStats.RESULT_NORMAL);
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 logEvent(event);
                 Log.endSession();
@@ -1465,10 +1466,11 @@ public class TelecomServiceImpl {
                     throw new SecurityException("Only the default dialer or caller with " +
                             "READ_PHONE_STATE permission can use this method.");
                 }
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingExternalCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingExternalCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 Log.endSession();
             }
@@ -1517,10 +1519,11 @@ public class TelecomServiceImpl {
                             "READ_PHONE_STATE permission can use this method.");
                 }
                 event.setResult(ApiStats.RESULT_NORMAL);
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingManagedCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingManagedCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 logEvent(event);
                 Log.endSession();
