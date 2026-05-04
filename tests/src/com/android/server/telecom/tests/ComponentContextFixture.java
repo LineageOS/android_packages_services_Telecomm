@@ -131,6 +131,10 @@ public class ComponentContextFixture implements TestFixture<Context> {
         return mPowerExemptionManager;
     }
 
+    public Context getUnspywrappedApplicationContext() {
+        return mApplicationContext;
+    }
+
     public class FakeApplicationContext extends MockContext {
         @Override
         public PackageManager getPackageManager() {
