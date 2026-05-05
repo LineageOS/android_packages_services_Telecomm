@@ -64,7 +64,8 @@ public abstract class TelecomTestCase {
         mContext = mComponentContextFixture.getTestDouble().getApplicationContext();
         Log.setSessionManager(mComponentContextFixture.getTestDouble().getApplicationContext(),
                 null);
-        TelecomResourceId.setTelecomContext(mContext);
+        TelecomResourceId.setTelecomContext(
+                mComponentContextFixture.getUnspywrappedApplicationContext());
     }
 
     @After
