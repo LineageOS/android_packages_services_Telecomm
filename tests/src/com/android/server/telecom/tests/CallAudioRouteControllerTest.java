@@ -30,6 +30,7 @@ import static com.android.server.telecom.CallAudioRouteAdapter.CONNECT_DOCK;
 import static com.android.server.telecom.CallAudioRouteAdapter.CONNECT_WIRED_HEADSET;
 import static com.android.server.telecom.CallAudioRouteAdapter.DISCONNECT_DOCK;
 import static com.android.server.telecom.CallAudioRouteAdapter.DISCONNECT_WIRED_HEADSET;
+import static com.android.server.telecom.CallAudioRouteAdapter.EXIT_PENDING_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_EXTERNALLY_CHANGED;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_OFF;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_ON;
@@ -43,6 +44,7 @@ import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_BASELINE_R
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_BLUETOOTH;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_EARPIECE;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_SPEAKER;
 import static com.android.server.telecom.CallAudioRouteAdapter.TOGGLE_MUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.UPDATE_SYSTEM_AUDIO_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BASELINE_ROUTE;
@@ -63,6 +65,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -2947,6 +2950,45 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         // Should remain on earpiece
         assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentOrPendingRoute().getType());
+    }
+
+    @SmallTest
+    @Test
+    public void testRealityCheckSnapsToActualRoute() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now reality is Earpiece (e.g. external change or race)
+        mController.setCurrentCommunicationDevice(mEarpieceDeviceInfo);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE, mEarpieceDeviceInfo,
+                null);
+
+        // Verify it snapped back to Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+        // Verify notification sent for Earpiece
+        ArgumentCaptor<CallAudioState> stateCaptor = ArgumentCaptor.forClass(CallAudioState.class);
+        verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), stateCaptor.capture());
+        assertEquals(CallAudioState.ROUTE_EARPIECE, stateCaptor.getValue().getRoute());
     }
 
     private void turnOffShouldControlCrsWithParameters() {
