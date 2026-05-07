@@ -1243,15 +1243,16 @@ public class CallSequencingController {
         String reason = " can't place outgoing call with an unanswered incoming call.";
         if (com.android.internal.telecom.flags.Flags.addEscapeHatchForStuckVoip()) {
             Call ringingCall = mCallsManager.getRingingOrSimulatedRingingCall();
-            CharSequence name =
-                    ringingCall != null ? ringingCall.getTargetPhoneAccountLabel() : null;
-            UserUtil.startCallConfirmation(mContext, mTelecomPackageName,
-                    name, TAG, reason, call.getId());
-        } else {
-            int resourceId = TelecomResourceId.getIdentifier(mContext,
-                    "callFailed_already_ringing", "string");
-            showErrorDialogForFailedCall(call, null, resourceId, reason);
+            if (ringingCall != null && !ringingCall.isManaged()) {
+                CharSequence name = ringingCall.getTargetPhoneAccountLabel();
+                UserUtil.startCallConfirmation(mContext, mTelecomPackageName,
+                        name, TAG, reason, call.getId());
+                return;
+            }
         }
+        int resourceId = TelecomResourceId.getIdentifier(mContext,
+                "callFailed_already_ringing", "string");
+        showErrorDialogForFailedCall(call, null, resourceId, reason);
     }
 
     private void showErrorDialogForCannotSwapCall(Call call) {

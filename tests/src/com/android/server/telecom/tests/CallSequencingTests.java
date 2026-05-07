@@ -659,6 +659,7 @@ public class CallSequencingTests extends TelecomTestCase {
         when(mNewCall.isSelfManaged()).thenReturn(false);
         when(mCallsManager.hasManagedRingingOrSimulatedRingingCall()).thenReturn(true);
         when(mCallsManager.getRingingOrSimulatedRingingCall()).thenReturn(mRingingCall);
+        when(mRingingCall.isManaged()).thenReturn(false);
         when(mRingingCall.getTargetPhoneAccountLabel()).thenReturn("TestApp");
 
         CompletableFuture<Boolean> future = mController.makeRoomForOutgoingCall(false, mNewCall);
@@ -673,6 +674,25 @@ public class CallSequencingTests extends TelecomTestCase {
                 UiConstants.EXTRA_ONGOING_APP_NAME).toString());
         assertEquals(NEW_CALL_ID, intent.getStringExtra(
                 UiConstants.EXTRA_OUTGOING_CALL_ID));
+    }
+
+    @Test
+    @SmallTest
+    @EnableFlags(Flags.FLAG_ADD_ESCAPE_HATCH_FOR_STUCK_VOIP)
+    public void testMakeRoomForOutgoingCallFail_RingingCall_FlagEnabled_ManagedCall() {
+        when(mNewCall.isSelfManaged()).thenReturn(false);
+        when(mCallsManager.hasManagedRingingOrSimulatedRingingCall()).thenReturn(true);
+        when(mCallsManager.getRingingOrSimulatedRingingCall()).thenReturn(mRingingCall);
+        when(mRingingCall.isManaged()).thenReturn(true);
+
+        CompletableFuture<Boolean> future = mController.makeRoomForOutgoingCall(false, mNewCall);
+        assertFalse(waitForFutureResult(future, true));
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+        Intent intent = intentCaptor.getValue();
+        assertEquals(UiConstants.COMPONENT_ERROR_DIALOG,
+                intent.getComponent().getClassName());
     }
 
     @Test
