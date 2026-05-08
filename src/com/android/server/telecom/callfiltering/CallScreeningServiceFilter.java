@@ -180,7 +180,10 @@ public class CallScreeningServiceFilter extends CallFilter {
                 throw new SecurityException("Only the default/system dialer may request screen via"
                     + "background call audio");
             }
-            // TODO: add permission check for the additional role-based permission
+            // Enforce CAPTURE_AUDIO_OUTPUT permission before initiating further screening
+            mContext.enforceCallingPermission(
+                    Manifest.permission.CAPTURE_AUDIO_OUTPUT,
+                    "screenCallFurther - requires CAPTURE_AUDIO_OUTPUT");
             long token = Binder.clearCallingIdentity();
             Log.startSession("NCSSF.sCF");
 
