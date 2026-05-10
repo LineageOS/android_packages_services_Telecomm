@@ -92,8 +92,6 @@ import java.util.stream.Collectors;
  * attribution in permissions and other system services. Therefore, there must be a Telecom
  * shim app signed with the platform certificate that initializes the updatable Telecom code
  * using this Initializer implementation that runs in the system process and UID.
- *
- * @hide
  */
 @SystemApi(client=SystemApi.Client.SYSTEM_SERVER)
 @FlaggedApi(Flags.FLAG_TELECOM_MAINLINE_API)
