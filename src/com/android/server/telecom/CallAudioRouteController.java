@@ -1792,6 +1792,16 @@ public class CallAudioRouteController extends CallsManagerListenerBase
 
     private void onCurrentRouteChanged() {
         synchronized (mLock) {
+            if (com.android.internal.telecom.flags.Flags.callAudioActualRoute()
+                    && mIsActive && !mIsPending) {
+                AudioRoute actualRoute = getAudioRouteForAudioDeviceInfo(
+                        getCurrentCommunicationDevice());
+                if (actualRoute.getType() != mCurrentRoute.getType()) {
+                    Log.i(this, "onCurrentRouteChanged: mCurrentRoute (" + mCurrentRoute
+                            + ") differs from actual (" + actualRoute + ")");
+                    mCurrentRoute = actualRoute;
+                }
+            }
             BluetoothDevice activeBluetoothDevice = null;
             int route = ROUTE_MAP.get(mCurrentRoute.getType());
             if (route == CallAudioState.ROUTE_STREAMING) {
@@ -2750,6 +2760,10 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 handleBtConnectionStateChanged(
                         newCommunicationDevice.getAddress(), true /* isScoConnected */);
                 mRingtonePlayer.updateBtActiveState(true);
+            }
+
+            if (!mIsPending && com.android.internal.telecom.flags.Flags.callAudioActualRoute()) {
+                onCurrentRouteChanged();
             }
         }
     }
