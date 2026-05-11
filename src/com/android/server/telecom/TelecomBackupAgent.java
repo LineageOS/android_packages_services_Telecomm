@@ -73,8 +73,11 @@ public class TelecomBackupAgent extends BackupAgentHelper {
             UserHandle user = getUser();
             Log.i(this, "onRestoreFinished for user %s", user);
             // Get the shared preference for the user and notify all apps in that list.
-            CallLogIntegrationAdapterImpl.handleNotifyAppsOfPreferenceOnRestore(this, user,
-                    mExecutor);
+            mExecutor.execute(
+                    () -> {
+                        CallLogIntegrationAdapterImpl.handleNotifyAppsOfPreferenceOnRestore(
+                                this, user, mExecutor);
+                    });
         }
     }
 }

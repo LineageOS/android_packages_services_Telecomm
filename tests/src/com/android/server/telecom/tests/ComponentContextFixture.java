@@ -906,6 +906,9 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
         when(mUserManager.getSerialNumberForUser(any(UserHandle.class))).thenReturn(-1L);
         when(mUserManager.isAdminUser()).thenReturn(true);
+        when(mUserManager.getUserHandles(anyBoolean())).thenReturn(new ArrayList<>());
+        when(mUserManager.isUserRunning(any(UserHandle.class))).thenReturn(true);
+        when(mUserManager.isUserUnlocked(any(UserHandle.class))).thenReturn(true);
 
         doReturn(null)
                 .when(mApplicationContextSpy)

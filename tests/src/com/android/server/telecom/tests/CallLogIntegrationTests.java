@@ -24,6 +24,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -38,11 +40,11 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.UserInfo;
 import android.net.Uri;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CallLog;
 import android.telecom.TelecomManager;
@@ -94,15 +96,19 @@ public class CallLogIntegrationTests extends TelecomTestCase {
         super.setUp();
         when(mContext.createContextAsUser(any(UserHandle.class), anyInt()))
                 .thenReturn(mUserContext);
-        when(mContext.getSystemService(eq(UserManager.class))).thenReturn(mUserManager);
+        when(mContext.getSystemService(eq(Context.USER_SERVICE))).thenReturn(mUserManager);
+        when(mContext.getSystemServiceName(eq(UserManager.class))).thenReturn(Context.USER_SERVICE);
+        UserInfo mCurrentUserInfo = mock(UserInfo.class);
         when(mUserManager.getUserHandles(eq(true))).thenReturn(List.of(UserHandle.CURRENT));
+        when(mUserManager.getUsers(eq(true))).thenReturn(List.of(mCurrentUserInfo));
         when(mUserContext.getContentResolver()).thenReturn(mUserContentResolver);
         when(mUserContext.getPackageManager()).thenReturn(mPackageManager);
         when(mUserContext.getSharedPreferences(anyString(), anyInt()))
                 .thenReturn(mSharedPreferences);
         when(mSharedPreferences.edit()).thenReturn(mEditor);
         when(mEditor.putString(anyString(), anyString())).thenReturn(mEditor);
-        mAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags);
+        mAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags, Runnable::run);
+        clearInvocations(mEditor);
     }
 
     @After
