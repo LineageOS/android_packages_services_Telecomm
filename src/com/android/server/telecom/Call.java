@@ -5172,13 +5172,14 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     /**
      * Sets the video history based on the state and state transitions of the call. Always add the
      * current video state to the video state history during a call transition except for the
-     * transitions DIALING->ACTIVE and RINGING->ANSWERED. In these cases, clear the history. If a
-     * call starts dialing/ringing as a VT call and gets downgraded to audio, we need to record
-     * the history as an audio call.
+     * transitions DIALING->ACTIVE, RINGING->ANSWERED, and ANSWERED->ACTIVE. In these cases,
+     * clear the history. If a call starts dialing/ringing as a VT call and gets downgraded to
+     * audio, we need to record the history as an audio call.
      */
     private void updateVideoHistoryViaState(int oldState, int newState) {
         if ((oldState == CallState.DIALING && newState == CallState.ACTIVE)
-                || (oldState == CallState.RINGING && newState == CallState.ANSWERED)) {
+                || (oldState == CallState.RINGING && newState == CallState.ANSWERED)
+                || (oldState == CallState.ANSWERED && newState == CallState.ACTIVE)) {
             mVideoStateHistory = mVideoState;
         }
 
