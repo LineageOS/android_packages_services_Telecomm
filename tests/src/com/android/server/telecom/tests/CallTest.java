@@ -16,8 +16,8 @@
 
 package com.android.server.telecom.tests;
 
-import static android.telephony.TelephonyManager.EVENT_DISPLAY_EMERGENCY_MESSAGE;
 import static android.telecom.Call.STATE_NEW;
+import static android.telephony.TelephonyManager.EVENT_DISPLAY_EMERGENCY_MESSAGE;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -28,12 +28,10 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -44,7 +42,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -56,7 +53,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
-import android.os.Parcelable;
 import android.os.UserHandle;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -114,14 +110,13 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 
 import java.io.FileDescriptor;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 @RunWith(AndroidJUnit4.class)
 public class CallTest extends TelecomTestCase {
@@ -340,6 +335,22 @@ public class CallTest extends TelecomTestCase {
         call.setTransactionServiceWrapper(tsw);
         verify(tsw, times(1)).onMuteStateChanged(any(), eq(false));
         assertEquals(0, call.getCachedServiceCallbacksCopy().size());
+    }
+
+    @Test
+    @SmallTest
+    public void testDisconnectConnectingCallCallsAbort() {
+        Call call = createCall("1", Call.CALL_DIRECTION_OUTGOING);
+        call.setState(CallState.CONNECTING, "test");
+        CreateConnectionProcessor mockProcessor = mock(CreateConnectionProcessor.class);
+        call.setCreateConnectionProcessorForTesting(mockProcessor);
+
+        assertFalse(call.isCreateConnectionComplete());
+
+        call.disconnect();
+
+        assertTrue(call.isCreateConnectionComplete());
+        verify(mockProcessor).abort();
     }
 
     @Test
