@@ -18,13 +18,14 @@ package com.android.server.telecom.tests;
 
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertTrue;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -48,7 +49,6 @@ import android.telephony.SubscriptionManager;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.internal.telephony.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallIdMapper;
 import com.android.server.telecom.CallState;
@@ -172,7 +172,13 @@ public class CreateConnectionProcessorTest extends TelecomTestCase {
     @Override
     @After
     public void tearDown() throws Exception {
-        mTestCreateConnectionProcessor = null;
+        if (mTestCreateConnectionProcessor != null) {
+            mTestCreateConnectionProcessor.clearTimeout();
+            mTestCreateConnectionProcessor = null;
+        }
+        if (mTestCreateConnectionTimeout != null) {
+            mTestCreateConnectionTimeout.unregisterTimeout();
+        }
         super.tearDown();
     }
 
