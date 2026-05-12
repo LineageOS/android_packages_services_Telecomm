@@ -3217,6 +3217,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     }
 
     void abort(long disconnectionTimeout) {
+        setIsCreateConnectionComplete(true);
         if (mCreateConnectionProcessor != null &&
                 !mCreateConnectionProcessor.isProcessingComplete()) {
             mCreateConnectionProcessor.abort();
