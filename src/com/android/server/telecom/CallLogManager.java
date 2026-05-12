@@ -144,7 +144,8 @@ public final class CallLogManager extends CallsManagerListenerBase {
 
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
-        int disconnectCause = call.getDisconnectCause().getCode();
+        DisconnectCause cause = call.getDisconnectCause();
+        int disconnectCause = cause != null ? cause.getCode() : DisconnectCause.UNKNOWN;
         boolean isNewlyDisconnected =
                 newState == CallState.DISCONNECTED || newState == CallState.ABORTED;
         boolean isCallCanceled = isNewlyDisconnected && disconnectCause == DisconnectCause.CANCELED;
@@ -362,8 +363,9 @@ public final class CallLogManager extends CallsManagerListenerBase {
         paramBuilder.setDataUsage(call.getCallDataUsage() == Call.DATA_USAGE_NOT_SET
                 ? Long.MIN_VALUE : call.getCallDataUsage());
 
+        DisconnectCause cause = call.getDisconnectCause();
         paramBuilder.setFeatures(getCallFeatures(call.getVideoStateHistory(),
-                call.getDisconnectCause().getCode() == DisconnectCause.CALL_PULLED,
+                cause != null && cause.getCode() == DisconnectCause.CALL_PULLED,
                 call.wasHighDefAudio(), call.wasWifi(),
                 (call.getConnectionProperties() & Connection.PROPERTY_ASSISTED_DIALING) ==
                         Connection.PROPERTY_ASSISTED_DIALING,
@@ -498,7 +500,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
                     + ",postDial=" + Log.piiHandle(call.getPostDialDigits()) + ",pres="
                     + call.getHandlePresentation()
                     + ",code=" + DisconnectCause.disconnectCodeToString(
-                            call.getDisconnectCause().getCode()));
+                            cause != null ? cause.getCode() : DisconnectCause.UNKNOWN));
             logCallAsync(args);
         } else {
             Log.addEvent(call, LogUtils.Events.SKIP_CALL_LOG);

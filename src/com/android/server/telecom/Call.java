@@ -1969,6 +1969,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // TODO: Consider combining this method with a setDisconnected() method that is totally
         // separate from setState.
 
+        if (cause == null) {
+            cause = new DisconnectCause(DisconnectCause.UNKNOWN);
+        }
+
         if (mOverrideDisconnectCause.getCode() != DisconnectCause.UNKNOWN) {
             cause = new DisconnectCause(mOverrideDisconnectCause.getCode(),
                     TextUtils.isEmpty(mOverrideDisconnectCause.getLabel()) ?
