@@ -354,7 +354,8 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         }
     }
 
-    private void clearTimeout() {
+    @VisibleForTesting
+    public void clearTimeout() {
         if (mTimeout != null) {
             mTimeout.unregisterTimeout();
             mTimeout = null;
