@@ -319,6 +319,7 @@ public class BluetoothDeviceManager {
     private BluetoothLeAudio mBluetoothLeAudioService;
     private BluetoothAdapter mBluetoothAdapter;
     private AudioManager mAudioManager;
+    private boolean mIsScoManagedByAudio;
     private Executor mExecutor;
     private CallAudioRouteAdapter mCallAudioRouteAdapter;
     private CallsManager mCallsManager;
@@ -338,6 +339,9 @@ public class BluetoothDeviceManager {
         }
         mBluetoothHeadsetFuture = new CompletableFuture<>();
         mAudioManager = context.getSystemService(AudioManager.class);
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
         mExecutor = context.getMainExecutor();
     }
 
@@ -601,7 +605,8 @@ public class BluetoothDeviceManager {
             return true;
         }
         boolean success = true;
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && mIsScoManagedByAudio)) {
             success = mAudioManager.setCommunicationDevice(deviceInfo);
         }
         Log.i(this, "setCommunicationDeviceForAddress: "

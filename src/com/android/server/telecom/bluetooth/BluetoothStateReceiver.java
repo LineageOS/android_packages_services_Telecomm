@@ -197,7 +197,8 @@ public class BluetoothStateReceiver extends BroadcastReceiver {
                     Log.i(LOG_TAG, "Ignoring audio on since we're not in a call");
                     return;
                 }
-                if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+                if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                        && mIsScoManagedByAudio)) {
                     if (!mBluetoothDeviceManager.setCommunicationDeviceForAddress(address)) {
                         Log.i(this, "handleActiveDeviceChanged: Failed to set "
                                 + "communication device for %s.", address);

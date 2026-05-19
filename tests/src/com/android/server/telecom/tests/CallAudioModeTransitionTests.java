@@ -126,6 +126,7 @@ public class CallAudioModeTransitionTests extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        when(mAudioManager.isScoManagedByAudio()).thenReturn(true);
     }
 
     @Override

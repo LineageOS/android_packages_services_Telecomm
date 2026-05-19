@@ -137,6 +137,7 @@ public class BluetoothDeviceManagerTest extends TelecomTestCase {
         when(mCallAudioState.getRoute()).thenReturn(CallAudioState.ROUTE_EARPIECE);
 
         mockAudioManager = mContext.getSystemService(AudioManager.class);
+        when(mockAudioManager.isScoManagedByAudio()).thenReturn(true);
         mExecutor = mContext.getMainExecutor();
 
         ArgumentCaptor<BluetoothProfile.ServiceListener> serviceCaptor =

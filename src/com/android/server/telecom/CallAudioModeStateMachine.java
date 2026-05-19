@@ -1023,6 +1023,7 @@ public class CallAudioModeStateMachine extends StateMachine {
 
     private int mMostRecentMode;
     private boolean mIsInitialized = false;
+    private boolean mIsScoManagedByAudio;
 
     public CallAudioModeStateMachine(SystemStateHelper systemStateHelper,
             AudioManager audioManager, FeatureFlags featureFlags) {
@@ -1031,6 +1032,9 @@ public class CallAudioModeStateMachine extends StateMachine {
         mSystemStateHelper = systemStateHelper;
         mMostRecentMode = AudioManager.MODE_NORMAL;
         mFeatureFlags = featureFlags;
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
         createStates();
     }
 
@@ -1044,6 +1048,9 @@ public class CallAudioModeStateMachine extends StateMachine {
         mSystemStateHelper = systemStateHelper;
         mMostRecentMode = AudioManager.MODE_NORMAL;
         mFeatureFlags = featureFlags;
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
 
         createStates();
     }
@@ -1162,7 +1169,8 @@ public class CallAudioModeStateMachine extends StateMachine {
     }
 
     private void setMode(int mode) {
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && mIsScoManagedByAudio)) {
             mAudioManager.setMode(mode);
         } else {
             mCallAudioManager.setAudioMode(mode);

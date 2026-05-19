@@ -205,7 +205,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 public void onAvailableRoutesChanged(
                         @NonNull List<AudioModeSession.AudioRoute> routes) {
                     Log.i(CallAudioRouteController.this, "onAvailableRoutesChanged: %s", routes);
-                    if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+                    if (isCallAudioRouteRf()) {
                         mHandler.post(
                                 () -> {
                                     handleAvailableRoutesChanged(routes);
@@ -218,7 +218,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                         @Nullable AudioModeSession.AudioRoute newRoute, int requestId) {
                     Log.i(CallAudioRouteController.this,
                             "onExternalRequestedRouteChanged: %s, id=%d", newRoute, requestId);
-                    if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+                    if (isCallAudioRouteRf()) {
                         mHandler.post(
                                 () -> {
                                     AudioRoute telecomRoute =
@@ -260,7 +260,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     Log.i(CallAudioRouteController.this,
                             "onRoutingResult: id=%d, route=%s, status=%d",
                             requestId, route, status);
-                    if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+                    if (isCallAudioRouteRf()) {
                         mHandler.post(
                                 () -> {
                                     if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
@@ -292,6 +292,10 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private CountDownLatch mAudioActiveCompleteLatch;
     private AnomalyReporterAdapter mAnomalyReporterAdapter;
     private boolean mIsScoManagedByAudio;
+
+    private boolean isCallAudioRouteRf() {
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf() && mIsScoManagedByAudio;
+    }
 
     /** Receiver for added/removed device outputs that are reported by the audio fwk */
     public class AudioRoutesCallback extends AudioDeviceCallback {
@@ -634,7 +638,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             }
                             case VIDEO_STATE_CHANGED -> {
                                 int videoState = msg.arg1;
-                                if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                                if (isCallAudioRouteRf()
                                         && mAudioModeSession != null) {
                                     Log.i(this, "AudioModeSession#setDisplayActiveUseCase %b",
                                             VideoProfile.isVideo(videoState));
@@ -708,7 +712,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         mIsActive = false;
         mCallAudioState = new CallAudioState(mIsMute, ROUTE_MAP.get(mCurrentRoute.getType()),
                 supportMask, null, new HashSet<>());
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (!isCallAudioRouteRf()) {
             mAudioManager.addOnCommunicationDeviceChangedListener(
                     mAudioManagerListenerExecutor, mCommunicationDeviceListener);
             mAudioManager.addOnPreferredDevicesForStrategyChangedListener(
@@ -895,7 +899,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             return;
         }
 
-        if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (isCallAudioRouteRf()) {
             if (mAudioModeSession != null) {
                 // Handle the user request first
                 if (isUserRequest) {
@@ -1479,7 +1483,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 mPendingAudioRoute.clearPendingMessages();
                 clearRingingBluetoothAddress();
                 mUsePreferredDeviceStrategy = true;
-                if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                if (isCallAudioRouteRf()
                         && !mCallsManager.hasAnyCalls()) {
                     closeAudioModeSession();
                 }
@@ -2853,7 +2857,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
 
     public void setAudioMode(int mode) {
         mMode = mode;
-        if (com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (isCallAudioRouteRf()) {
             if (mAudioModeSession != null) {
                 Log.i(this, "setAudioMode: requesting mode %d", mode);
                 mAudioModeSession.setMode(mode);
@@ -2864,7 +2868,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     }
 
     private void createAudioModeSession() {
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+        if (!isCallAudioRouteRf()
                 || mAudioModeSession != null) {
             return;
         }

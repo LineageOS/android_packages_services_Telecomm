@@ -52,6 +52,7 @@ public class CrsAudioController {
     private final ScheduledExecutorService mExecutor;
     private boolean mIsCrsModeSet = false;
     private boolean mIsCrsMuteSet = false;
+    private boolean mIsScoManagedByAudio;
     private CallAudioManager mCallAudioManager;
 
     /**
@@ -67,6 +68,9 @@ public class CrsAudioController {
         mContext = context;
         mAudioManager = audioManager;
         mExecutor = executor;
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
     }
 
     public void setCallAudioManager(CallAudioManager callAudioManager) {
@@ -203,7 +207,8 @@ public class CrsAudioController {
     public void setAudioManagerInCallMode() {
         mExecutor.execute(() -> {
             Log.i(TAG, "Setting audio mode to MODE_IN_CALL");
-            if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+            if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                    && mIsScoManagedByAudio)) {
                 mAudioManager.setMode(AudioManager.MODE_IN_CALL);
             } else if (mCallAudioManager != null) {
                 mCallAudioManager.setAudioMode(AudioManager.MODE_IN_CALL);

@@ -78,6 +78,7 @@ public class CallAudioModeStateMachineTest extends TelecomTestCase {
 
         when(mCallAudioManager.getCallAudioRouteAdapter())
                 .thenReturn(mCallAudioRouteController);
+        when(mAudioManager.isScoManagedByAudio()).thenReturn(true);
         when(mFeatureFlags.telecomResolveHiddenDependencies()).thenReturn(false);
     }
 

@@ -89,8 +89,8 @@ public class CrsAudioControllerTest extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        when(mAudioManager.isScoManagedByAudio()).thenReturn(true);
 
-        MockitoAnnotations.initMocks(this);
         TelecomResourceId.setTelecomContext(mContext);
         when(mContext.getResources()).thenReturn(mResources);
         when(mResources.getIdentifier(any(), any(), any())).thenReturn(1);
