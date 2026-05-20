@@ -803,6 +803,7 @@ public class ComponentContextFixture implements TestFixture<Context> {
                 .when(mAudioManager)
                 .abandonAudioFocusRequest(any());
         doReturn(mAudioModeSession).when(mAudioManager).createAudioModeSession(any(), any(), any());
+        doReturn(true).when(mAudioManager).isScoManagedByAudio();
 
         doAnswer(
                         new Answer<List<ResolveInfo>>() {

@@ -124,6 +124,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
         when(mAudioManager.createAudioModeSession(any(), any(), any()))
                 .thenReturn(mAudioModeSession);
+        when(mAudioManager.isScoManagedByAudio()).thenReturn(true);
         when(mCallsManager.getForegroundCall()).thenReturn(mCall);
         when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
         when(mCallsManager.getLock()).thenReturn(mLock);

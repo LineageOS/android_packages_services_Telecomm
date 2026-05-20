@@ -92,6 +92,7 @@ public class WiredHeadsetManagerTest extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        when(mMockAudioManager.isScoManagedByAudio()).thenReturn(true);
 
         when(mMockContext.getSystemService(Context.AUDIO_SERVICE)).thenReturn(mMockAudioManager);
 
