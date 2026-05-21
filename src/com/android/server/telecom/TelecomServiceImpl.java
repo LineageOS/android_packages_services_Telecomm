@@ -250,6 +250,12 @@ public class TelecomServiceImpl {
                 enforcePhoneAccountIsRegisteredEnabled(handle, handle.getUserHandle());
                 enforceCallingPackage(callingPackage, "addCall");
 
+                // bind the PhoneAccountHandle's package to the calling uid,
+                // matching addNewIncomingCall/addNewIncomingConference/acceptHandover/
+                // addNewUnknownCall. Without this, any app with MANAGE_OWN_CALLS (normal)
+                // can poison the TransactionalServiceWrapper for another app's handle.
+                enforcePhoneAccountHandleMatchesCaller(handle, callingPackage);
+
                 event.setResult(ApiStats.RESULT_EXCEPTION);
 
                 // add extras about info used for FGS delegation
