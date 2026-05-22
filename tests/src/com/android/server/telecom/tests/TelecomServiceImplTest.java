@@ -508,7 +508,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
                 eq(TEL_PA_HANDLE_CURRENT), any(UserHandle.class));
 
-        mTSIBinder.addCall(mOutgoingCallAttributes, mICallEventCallback, "1", CALLING_PACKAGE);
+        mTSIBinder.addCall(mOutgoingCallAttributes, mICallEventCallback, "1", PACKAGE_NAME);
 
         // THEN
         verify(mTransactionManager, times(1))
@@ -536,7 +536,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 any(CallAttributes.class), any(Bundle.class), any(String.class)))
                 .thenReturn(CompletableFuture.completedFuture(mIncomingCallTransaction));
 
-        mTSIBinder.addCall(mIncomingCallAttributes, mICallEventCallback, "1", CALLING_PACKAGE);
+        mTSIBinder.addCall(mIncomingCallAttributes, mICallEventCallback, "1", PACKAGE_NAME);
 
         // THEN
         verify(mTransactionManager, times(1))
@@ -565,6 +565,35 @@ public class TelecomServiceImplTest extends TelecomTestCase {
             mTSIBinder.addCall(attributes, mICallEventCallback, "1", CALLING_PACKAGE);
             fail("should have thrown IllegalArgumentException");
         } catch (IllegalArgumentException e) {
+            // pass
+        }
+    }
+
+    @Test
+    public void testAddCallWithSecurityExceptionForSpoofedPackage() throws RemoteException {
+        // GIVEN
+        CallAttributes attributes = new CallAttributes.Builder(TEL_PA_HANDLE_CURRENT,
+                CallAttributes.DIRECTION_OUTGOING, TEST_NAME, TEST_URI).build();
+        PhoneAccount phoneAccount = makeMultiUserPhoneAccount(TEL_PA_HANDLE_CURRENT).build();
+        phoneAccount.setIsEnabled(true);
+
+        // WHEN
+        when(mFakePhoneAccountRegistrar.getPhoneAccountUnchecked(TEL_PA_HANDLE_CURRENT)).thenReturn(
+                phoneAccount);
+
+        doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
+                eq(TEL_PA_HANDLE_CURRENT), any(UserHandle.class));
+
+        // Let AppOpsManager throw SecurityException when checkPackage is called
+        // to simulate a mismatched PhoneAccountHandle package and calling UID.
+        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(),
+                eq(TEL_PA_HANDLE_CURRENT.getComponentName().getPackageName()));
+
+        // THEN
+        try {
+            mTSIBinder.addCall(attributes, mICallEventCallback, "1", CALLING_PACKAGE);
+            fail("should have thrown SecurityException");
+        } catch (SecurityException e) {
             // pass
         }
     }
