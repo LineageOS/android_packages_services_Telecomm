@@ -41,38 +41,7 @@ import java.util.concurrent.CompletableFuture;
  * which interacts with the rest of Telecom, both of which run only as the primary user.
  */
 public class CallIntentProcessor {
-    public interface Adapter {
-        void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags featureFlags);
-        void processIncomingCallIntent(CallsManager callsManager, Intent intent);
-        void processUnknownCallIntent(CallsManager callsManager, Intent intent);
-    }
 
-    public static class AdapterImpl implements Adapter {
-        private final DefaultDialerCache mDefaultDialerCache;
-        private final String mTelecomUiPackageName;
-        public AdapterImpl(DefaultDialerCache cache, String telecomUiPackageName) {
-            mDefaultDialerCache = cache;
-            mTelecomUiPackageName = telecomUiPackageName;
-        }
-
-        @Override
-        public void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags featureFlags) {
-            CallIntentProcessor.processOutgoingCallIntent(context, callsManager, intent,
-                    callingPackage, mTelecomUiPackageName, mDefaultDialerCache, featureFlags);
-        }
-
-        @Override
-        public void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
-            CallIntentProcessor.processIncomingCallIntent(callsManager, intent);
-        }
-
-        @Override
-        public void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
-            CallIntentProcessor.processUnknownCallIntent(callsManager, intent);
-        }
-    }
 
     public static final String KEY_IS_UNKNOWN_CALL = "is_unknown_call";
     public static final String KEY_IS_INCOMING_CALL = "is_incoming_call";
@@ -106,10 +75,9 @@ public class CallIntentProcessor {
         Log.i(this, "onReceive - isUnknownCall: %s", isUnknownCall);
 
         if (isUnknownCall) {
-            processUnknownCallIntent(mCallsManager, intent);
+            processUnknownCallIntent(intent);
         } else {
-            processOutgoingCallIntent(mContext, mCallsManager, intent, callingPackage,
-                    mTelecomPackageName, mDefaultDialerCache, mFeatureFlags);
+            processOutgoingCallIntent(intent, callingPackage);
         }
     }
 
@@ -120,15 +88,7 @@ public class CallIntentProcessor {
      * @param intent Call intent containing data about the handle to call.
      * @param callingPackage The package which initiated the outgoing call (if known).
      */
-    static void processOutgoingCallIntent(
-            Context context,
-            CallsManager callsManager,
-            Intent intent,
-            String callingPackage,
-            String telecomUiPackage,
-            DefaultDialerCache defaultDialerCache,
-            FeatureFlags featureFlags) {
-
+    public void processOutgoingCallIntent(Intent intent, String callingPackage) {
         Uri handle = intent.getData();
         String scheme = handle.getScheme();
         String uriString = handle.getSchemeSpecificPart();
@@ -183,15 +143,15 @@ public class CallIntentProcessor {
                 VideoProfile.STATE_AUDIO_ONLY);
         clientExtras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
 
-        if (!callsManager.isSelfManaged(phoneAccountHandle,
+        if (!mCallsManager.isSelfManaged(phoneAccountHandle,
                 intent.getParcelableExtra(KEY_INITIATING_USER, UserHandle.class))) {
             boolean fixedInitiatingUser = fixInitiatingUserIfNecessary(
-                    context, intent, featureFlags);
+                    mContext, intent, mFeatureFlags);
             // Show the toast to warn user that it is a personal call though initiated in work
             // profile.
             if (fixedInitiatingUser) {
-                context.getMainExecutor().execute(() ->
-                        Toast.makeText(context, TelecomResourceId.getString(context,
+                mContext.getMainExecutor().execute(() ->
+                        Toast.makeText(mContext, TelecomResourceId.getString(mContext,
                                 "toast_personal_call_msg"), Toast.LENGTH_LONG).show());
             }
         } else {
@@ -202,18 +162,18 @@ public class CallIntentProcessor {
         UserHandle initiatingUser = intent.getParcelableExtra(
                 KEY_INITIATING_USER, UserHandle.class);
 
-        boolean isPrivilegedDialer = defaultDialerCache.isDefaultOrSystemDialer(callingPackage,
+        boolean isPrivilegedDialer = mDefaultDialerCache.isDefaultOrSystemDialer(callingPackage,
                 initiatingUser.getIdentifier())
                 || (callingPackage != null
-                        && UserUtil.getPackageManagerFromUserHandler(context, initiatingUser)
+                        && UserUtil.getPackageManagerFromUserHandler(mContext, initiatingUser)
                                 .checkPermission(Manifest.permission.CALL_PRIVILEGED,
                                                  callingPackage)
                                 == PackageManager.PERMISSION_GRANTED);
 
-        if (!callsManager.isSelfManaged(phoneAccountHandle, initiatingUser)
-                && !TelephonyUtil.shouldProcessAsEmergency(context, handle)
-                && UserUtil.isPrivateProfile(initiatingUser, context)) {
-            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(context, intent,
+        if (!mCallsManager.isSelfManaged(phoneAccountHandle, initiatingUser)
+                && !TelephonyUtil.shouldProcessAsEmergency(mContext, handle)
+                && UserUtil.isPrivateProfile(initiatingUser, mContext)) {
+            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(mContext, intent,
                     initiatingUser);
             if (dialogShown) {
                 return;
@@ -221,18 +181,18 @@ public class CallIntentProcessor {
         }
 
         NewOutgoingCallIntentBroadcaster broadcaster = new NewOutgoingCallIntentBroadcaster(
-                context, callsManager, intent, callsManager.getPhoneNumberUtilsAdapter(),
-                isPrivilegedDialer, defaultDialerCache, new MmiUtils(), featureFlags);
+                mContext, mCallsManager, intent, mCallsManager.getPhoneNumberUtilsAdapter(),
+                isPrivilegedDialer, mDefaultDialerCache, new MmiUtils(), mFeatureFlags);
 
         // If the broadcaster comes back with an immediate error, disconnect and show a dialog.
         NewOutgoingCallIntentBroadcaster.CallDisposition disposition = broadcaster.evaluateCall();
         if (disposition.disconnectCause != DisconnectCause.NOT_DISCONNECTED) {
-            showErrorDialog(context, telecomUiPackage, disposition.disconnectCause);
+            showErrorDialog(mContext, mTelecomPackageName, disposition.disconnectCause);
             return;
         }
 
         // Send to CallsManager to ensure the InCallUI gets kicked off before the broadcast returns
-        CompletableFuture<Call> callFuture = callsManager
+        CompletableFuture<Call> callFuture = mCallsManager
                 .startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser,
                         intent, callingPackage);
 
@@ -314,7 +274,7 @@ public class CallIntentProcessor {
         return false;
     }
 
-    static void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
+    public void processIncomingCallIntent(Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
@@ -340,10 +300,10 @@ public class CallIntentProcessor {
         Log.d(CallIntentProcessor.class,
                 "Processing incoming call from connection service [%s]",
                 phoneAccountHandle.getComponentName());
-        callsManager.processIncomingCallIntent(phoneAccountHandle, clientExtras);
+        mCallsManager.processIncomingCallIntent(phoneAccountHandle, clientExtras);
     }
 
-    static void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
+    public void processUnknownCallIntent(Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
@@ -356,7 +316,7 @@ public class CallIntentProcessor {
             return;
         }
 
-        callsManager.addNewUnknownCall(phoneAccountHandle, intent.getExtras());
+        mCallsManager.addNewUnknownCall(phoneAccountHandle, intent.getExtras());
     }
 
     private static void showErrorDialog(Context context, String telecomUiPackage, int errorCode) {

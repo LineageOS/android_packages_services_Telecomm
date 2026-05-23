@@ -159,24 +159,6 @@ public class TelecomServiceImplTest extends TelecomTestCase {
     public static final String TEST_PACKAGE = "com.test";
     public static final String PACKAGE_NAME = "test";
 
-    public static class CallIntentProcessAdapterFake implements CallIntentProcessor.Adapter {
-        @Override
-        public void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags flags) {
-
-        }
-
-        @Override
-        public void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
-
-        }
-
-        @Override
-        public void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
-
-        }
-    }
-
     public static class SubscriptionManagerAdapterFake
             implements TelecomServiceImpl.SubscriptionManagerAdapter {
         @Override
@@ -204,8 +186,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
     @Mock private CallsManager mFakeCallsManager;
     @Mock private PhoneAccountRegistrar mFakePhoneAccountRegistrar;
     @Mock private TelecomManager mTelecomManager;
-    private CallIntentProcessor.Adapter mCallIntentProcessorAdapter =
-            spy(new CallIntentProcessAdapterFake());
+    @Mock private CallIntentProcessor mCallIntentProcessor;
     @Mock private DefaultDialerCache mDefaultDialerCache;
     private IntConsumer mDefaultDialerObserver;
     private TelecomServiceImpl.SubscriptionManagerAdapter mSubscriptionManagerAdapter =
@@ -300,7 +281,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 mContext,
                 mFakeCallsManager,
                 mFakePhoneAccountRegistrar,
-                mCallIntentProcessorAdapter,
+                mCallIntentProcessor,
                 new UserCallIntentProcessorFactory() {
                     @Override
                     public UserCallIntentProcessor create(Context context, UserHandle userHandle) {
@@ -1610,8 +1591,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         }
 
         // Verify that neither of these attempts got through
-        verify(mCallIntentProcessorAdapter, never())
-                .processIncomingCallIntent(any(CallsManager.class), any(Intent.class));
+        verify(mCallIntentProcessor, never()).processIncomingCallIntent(any(Intent.class));
     }
 
     @SmallTest
@@ -1648,8 +1628,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         }
 
         // Verify that neither of these attempts got through
-        verify(mCallIntentProcessorAdapter, never())
-                .processIncomingCallIntent(any(CallsManager.class), any(Intent.class));
+        verify(mCallIntentProcessor, never()).processIncomingCallIntent(any(Intent.class));
     }
 
     private void addCallTestHelper(String expectedAction, String extraCallKey,
@@ -1657,11 +1636,9 @@ public class TelecomServiceImplTest extends TelecomTestCase {
             boolean isUnknown) {
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         if (isUnknown) {
-            verify(mCallIntentProcessorAdapter).processUnknownCallIntent(any(CallsManager.class),
-                    intentCaptor.capture());
+            verify(mCallIntentProcessor).processUnknownCallIntent(intentCaptor.capture());
         } else {
-            verify(mCallIntentProcessorAdapter).processIncomingCallIntent(any(CallsManager.class),
-                    intentCaptor.capture());
+            verify(mCallIntentProcessor).processIncomingCallIntent(intentCaptor.capture());
         }
         Intent capturedIntent = intentCaptor.getValue();
         assertEquals(expectedAction, capturedIntent.getAction());
