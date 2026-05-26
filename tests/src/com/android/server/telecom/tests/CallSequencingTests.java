@@ -128,6 +128,7 @@ public class CallSequencingTests extends TelecomTestCase {
     public void setUp() throws Exception {
         super.setUp();
         when(mContext.getResources()).thenReturn(mResources);
+        when(mContext.getMainExecutor()).thenReturn(Runnable::run);
         TelecomResourceId.setTelecomContext(mContext);
         mController = new CallSequencingController(mCallsManager, mContext, mClockProxy,
                 mAnomalyReporter, mTimeoutsAdapter, mMetricsController, mMmiUtils,
@@ -561,6 +562,12 @@ public class CallSequencingTests extends TelecomTestCase {
         // Verify unhold is never reached.
         verify(mCallsManager, never())
                 .requestActionUnholdCall(eq(mHeldCall), anyString());
+        // Verify error dialog is shown.
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+        Intent intent = intentCaptor.getValue();
+        assertEquals(UiConstants.COMPONENT_ERROR_DIALOG,
+                intent.getComponent().getClassName());
     }
 
     @SmallTest
