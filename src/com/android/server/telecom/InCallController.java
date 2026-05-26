@@ -105,10 +105,7 @@ public class InCallController extends CallsManagerListenerBase implements
             UUID.fromString("0c2adf96-353a-433c-afe9-1e5564f304f9");
     public static final String SET_IN_CALL_ADAPTER_ERROR_MSG =
             "Exception thrown while setting the in-call adapter.";
-    public static final UUID NULL_IN_CALL_SERVICE_BINDING_UUID =
-            UUID.fromString("7d58dedf-b71d-4c18-9d23-47b434bde58b");
-    public static final String NULL_IN_CALL_SERVICE_BINDING_ERROR_MSG =
-            "InCallController#sendCallToInCallService with null InCallService binding";
+
     @VisibleForTesting
     public void setAnomalyReporterAdapter(AnomalyReporterAdapter mAnomalyReporterAdapter){
         mAnomalyReporter = mAnomalyReporterAdapter;
@@ -346,8 +343,17 @@ public class InCallController extends CallsManagerListenerBase implements
                             }
                         }
                     } else {
-                        sendCallToService(call, mInCallServiceInfo,
-                                mInCallServices.get(userFromCall).get(mInCallServiceInfo));
+                        IInCallService inCallService = null;
+                        synchronized (mLock) {
+                            Map<InCallServiceInfo, IInCallService> userServices =
+                                    mInCallServices.get(userFromCall);
+                            if (userServices != null) {
+                                inCallService = userServices.get(mInCallServiceInfo);
+                            }
+                        }
+                        if (inCallService != null) {
+                            sendCallToService(call, mInCallServiceInfo, inCallService);
+                        }
                     }
                 }
                 return CONNECTION_SUCCEEDED;
@@ -2919,19 +2925,13 @@ public class InCallController extends CallsManagerListenerBase implements
                             || info.getType() == IN_CALL_SERVICE_TYPE_NON_UI
                             || info.getType() == IN_CALL_SERVICE_TYPE_BLUETOOTH,
                     info.getType() == IN_CALL_SERVICE_TYPE_BLUETOOTH);
-            if (mFeatureFlags.doNotSendCallToNullIcs()) {
-                if (inCallService != null) {
-                    inCallService.addCall(sanitizeParcelableCallForService(info, parcelableCall));
-                } else {
-                    Log.w(this, "call=[%s], was not sent to InCallService"
-                                    + " with info=[%s] due to a null InCallService binding",
-                            call, info);
-                    mAnomalyReporter.reportAnomaly(NULL_IN_CALL_SERVICE_BINDING_UUID,
-                            NULL_IN_CALL_SERVICE_BINDING_ERROR_MSG);
-                    return 0;
-                }
-            } else {
+            if (inCallService != null) {
                 inCallService.addCall(sanitizeParcelableCallForService(info, parcelableCall));
+            } else {
+                Log.w(this, "call=[%s], was not sent to InCallService"
+                                + " with info=[%s] due to a null InCallService binding",
+                        call, info);
+                return 0;
             }
             if (info.mType == IN_CALL_SERVICE_TYPE_DEFAULT_DIALER_UI ||
                 info.mType == IN_CALL_SERVICE_TYPE_SYSTEM_UI) {

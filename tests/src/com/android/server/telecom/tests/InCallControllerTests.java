@@ -1993,7 +1993,6 @@ public class InCallControllerTests extends TelecomTestCase {
      */
     @Test
     public void testSendCallToInCallServiceWithNullService() {
-        when(mFeatureFlags.doNotSendCallToNullIcs()).thenReturn(true);
         //Setup up parent and child/work profile relation
         when(mMockChildUserCall.getAssociatedUser()).thenReturn(mChildUserHandle);
         when(mMockCallsManager.getCurrentUserHandle()).thenReturn(mParentUserHandle);
