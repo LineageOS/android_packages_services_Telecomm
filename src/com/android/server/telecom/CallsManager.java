@@ -533,7 +533,7 @@ public class CallsManager extends Call.ListenerBase
     private final TtyManager mTtyManager;
     private final ProximitySensorManager mProximitySensorManager;
     private final PhoneStateBroadcaster mPhoneStateBroadcaster;
-    private final CallLogManager mCallLogManager;
+    private CallLogManager mCallLogManager;
     private final Context mContext;
     private final TelecomSystem.SyncRoot mLock;
     private final PhoneAccountRegistrar mPhoneAccountRegistrar;
@@ -990,6 +990,17 @@ public class CallsManager extends Call.ListenerBase
         mListeners.add(respondViaSmsManager);
     }
 
+    @VisibleForTesting
+    public void setCallLogManager(CallLogManager callLogManager) {
+        if (mCallLogManager != null) {
+            mListeners.remove(mCallLogManager);
+        }
+        mCallLogManager = callLogManager;
+        if (mCallLogManager != null) {
+            mListeners.add(mCallLogManager);
+        }
+    }
+
     public RespondViaSmsManager getRespondViaSmsManager() {
         return mRespondViaSmsManager;
     }
@@ -1315,7 +1326,12 @@ public class CallsManager extends Call.ListenerBase
                 if (result.shouldShowNotification) {
                     Log.w(this, "onCallScreeningCompleted: blocked call, showing notification.");
                 }
-                mCallLogManager.logCallIfNotSelfManaged(incomingCall, Calls.BLOCKED_TYPE,
+                int callLogType = Calls.BLOCKED_TYPE;
+                if (android.telecom.flags.Flags.rejectAsMissedApi()
+                        && result.shouldRejectAsMissed) {
+                    callLogType = Calls.MISSED_TYPE;
+                }
+                mCallLogManager.logCallIfNotSelfManaged(incomingCall, callLogType,
                         result.shouldShowNotification, result);
             }
             if (result.shouldShowNotification) {

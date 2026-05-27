@@ -183,7 +183,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
      * Log call only if Call is NOT a self-managed call OR call is a self-managed call which has
      * indicated it should be logged in its PhoneAccount
      */
-    void logCallIfNotSelfManaged (Call call, int type, boolean showNotificationForMissedCall,
+    public void logCallIfNotSelfManaged (Call call, int type, boolean showNotificationForMissedCall,
             CallFilteringResult result) {
         boolean shouldCallSelfManagedLogged = shouldLogVoipCall(call);
         if (call.isManaged() || shouldCallSelfManagedLogged) {
