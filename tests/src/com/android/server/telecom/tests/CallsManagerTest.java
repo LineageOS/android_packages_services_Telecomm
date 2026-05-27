@@ -73,6 +73,10 @@ import android.os.ResultReceiver;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.BlockedNumbersManager;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
@@ -167,6 +171,7 @@ import com.android.server.telecom.util.CallerInfo;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -190,6 +195,12 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(JUnit4.class)
 public class CallsManagerTest extends TelecomTestCase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final int TEST_TIMEOUT = 5000;  // milliseconds
     private static final long STATE_TIMEOUT = 5000L;
     private static final int SECONDARY_USER_ID = 12;
@@ -1496,6 +1507,35 @@ public class CallsManagerTest extends TelecomTestCase {
                 mComponentContextFixture.getTelephonyManager()).isInEmergencySmsMode();
         mCallsManager.onSuccessfulIncomingCall(incomingCall2);
         verify(incomingCall2).setIsUsingCallFiltering(eq(true));
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterAdded() {
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertTrue("OEM call screening filter not added", foundOemFilter);
     }
 
     @SmallTest

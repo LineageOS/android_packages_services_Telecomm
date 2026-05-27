@@ -2819,6 +2819,25 @@ public class TelecomServiceImpl {
             }
         }
 
+        @Override
+        public void setTestOemCallScreeningService(String packageName) {
+            try {
+                Log.startSession("TSI.sTOCSS");
+                enforceModifyPermission();
+                enforceShellOnly(Binder.getCallingUid(), "setTestOemCallScreeningService");
+                synchronized (mLock) {
+                    long token = Binder.clearCallingIdentity();
+                    try {
+                        mCallsManager.setTestOemCallScreeningPackage(packageName);
+                    } finally {
+                        Binder.restoreCallingIdentity(token);
+                    }
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
         /**
          * Determines if local voicemail is supported on this device; available if there is an
          * active local voicemail service configured.

@@ -45,6 +45,7 @@ public class CallScreeningServiceFilter extends CallFilter {
     public static final int PACKAGE_TYPE_CARRIER = 0;
     public static final int PACKAGE_TYPE_DEFAULT_DIALER = 1;
     public static final int PACKAGE_TYPE_USER_CHOSEN = 2;
+    public static final int PACKAGE_TYPE_OEM = 3;
     public static final long CALL_SCREENING_FILTER_TIMEOUT = 5000;
 
     private final Call mCall;
@@ -313,7 +314,8 @@ public class CallScreeningServiceFilter extends CallFilter {
 
     private boolean hasReadContactsPermission() {
         int permission = PackageManager.PERMISSION_DENIED;
-        if (mPackageType == PACKAGE_TYPE_CARRIER || mPackageType == PACKAGE_TYPE_DEFAULT_DIALER) {
+        if (mPackageType == PACKAGE_TYPE_CARRIER || mPackageType == PACKAGE_TYPE_DEFAULT_DIALER
+                || mPackageType == PACKAGE_TYPE_OEM) {
             permission = PackageManager.PERMISSION_GRANTED;
         } else if (mPackageManager != null) {
             permission = mPackageManager.checkPermission(Manifest.permission.READ_CONTACTS,
@@ -362,6 +364,6 @@ public class CallScreeningServiceFilter extends CallFilter {
     }
 
     private boolean packageTypeShouldAdd(int packageType) {
-        return packageType != PACKAGE_TYPE_CARRIER;
+        return packageType != PACKAGE_TYPE_CARRIER && packageType != PACKAGE_TYPE_OEM;
     }
 }
