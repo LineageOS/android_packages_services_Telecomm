@@ -38,6 +38,11 @@ public class BluetoothRouteManager {
      * @return true if there is a device, false otherwise.
      */
     public boolean isBluetoothAvailable() {
+        if (com.android.internal.telecom.flags.Flags.checkHfpForBtAvailable()
+                && mDeviceManager != null
+                && mDeviceManager.getCallAudioRouteAdapter() != null) {
+            return mDeviceManager.getCallAudioRouteAdapter().isHfpDeviceAvailable();
+        }
         return mDeviceManager.getNumConnectedDevices() > 0;
     }
 

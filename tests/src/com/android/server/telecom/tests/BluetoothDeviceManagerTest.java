@@ -780,6 +780,16 @@ public class BluetoothDeviceManagerTest extends TelecomTestCase {
         verify(mExecutor, times(1)).execute(any());
     }
 
+    @SmallTest
+    @Test
+    public void testIsBluetoothAvailableUsingCallAudioRouteController() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.checkHfpForBtAvailable())
+                .thenReturn(true);
+        when(mCallAudioRouteController.isHfpDeviceAvailable()).thenReturn(true);
+        BluetoothRouteManager routeManager = new BluetoothRouteManager(mBluetoothDeviceManager);
+        assertTrue(routeManager.isBluetoothAvailable());
+    }
+
     private AudioDeviceInfo createMockAudioDeviceInfo(String address, int audioType) {
         AudioDeviceInfo mockAudioDeviceInfo = mock(AudioDeviceInfo.class);
         when(mockAudioDeviceInfo.getType()).thenReturn(audioType);
