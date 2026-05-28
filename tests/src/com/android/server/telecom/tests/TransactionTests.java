@@ -446,7 +446,6 @@ public class TransactionTests extends TelecomTestCase {
     @Test
     public void testTransactionFailsWhenCallDisconnectsBeforeTargetStateReached()
             throws ExecutionException, InterruptedException, TimeoutException {
-        when(mFeatureFlags.cleanupVerifyCallState()).thenReturn(true);
         final int targetState = CallState.ON_HOLD;
         final int initialState = CallState.ACTIVE;
 
