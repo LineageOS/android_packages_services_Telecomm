@@ -208,6 +208,103 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
 
     @MediumTest
     @Test
+    public void testPhoneAccountIconXmlParsing_InvalidBase64() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id0", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // Replace the valid icon base64 with a bad one to trigger fallback/error parsing logic
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon>Not Valid Base64!</icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_EmptyString() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id1", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon></icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_InvalidBitmap() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id2", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // "dGVzdA==" is "test" in base64, which is not a valid image/bitmap.
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon>dGVzdA==</icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_MissingIconTag() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id3", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // Completely remove the tag
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountNullIcon() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id4", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(null)
+                .build();
+        PhoneAccount result = roundTripXml(this, input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertPhoneAccountEquals(input, result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
     public void testPhoneAccountParsing_simultaneousCallingRestriction() throws Exception {
         // workaround: UserManager converts the user to a serial and back, we need to mock this
         // behavior, unfortunately: USER_HANDLE_10 <-> 10L
