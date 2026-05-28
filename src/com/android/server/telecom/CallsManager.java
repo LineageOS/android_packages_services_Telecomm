@@ -1123,6 +1123,19 @@ public class CallsManager extends Call.ListenerBase
         BlockCheckerFilter blockCheckerFilter = new BlockCheckerFilter(mContext, incomingCall,
                 mCallerInfoLookupHelper, new BlockCheckerAdapter(mFeatureFlags), mFeatureFlags);
         DndCallFilter dndCallFilter = new DndCallFilter(incomingCall, getRinger());
+
+        CallScreeningServiceFilter oemCallScreeningServiceFilter = null;
+        if (com.android.internal.telecom.flags.Flags.oemCallScreeningHook()) {
+            String oemPackageName = mTestOemCallScreeningPackage != null
+                    ? mTestOemCallScreeningPackage
+                    : TelecomResourceId.getString(mContext, "config_oem_call_screening_package");
+            if (!TextUtils.isEmpty(oemPackageName)) {
+                oemCallScreeningServiceFilter = new CallScreeningServiceFilter(incomingCall,
+                        oemPackageName, CallScreeningServiceFilter.PACKAGE_TYPE_OEM,
+                        mContext, appLabelProxy, converter, mFeatureFlags);
+            }
+        }
+
         CallScreeningServiceFilter carrierCallScreeningServiceFilter =
                 new CallScreeningServiceFilter(incomingCall, carrierPackageName,
                         CallScreeningServiceFilter.PACKAGE_TYPE_CARRIER, mContext,
@@ -1142,10 +1155,23 @@ public class CallsManager extends Call.ListenerBase
         graph.addFilter(voicemailFilter);
         graph.addFilter(dndCallFilter);
         graph.addFilter(blockCheckerFilter);
+        if (oemCallScreeningServiceFilter != null) {
+            graph.addFilter(oemCallScreeningServiceFilter);
+        }
         graph.addFilter(carrierCallScreeningServiceFilter);
         graph.addFilter(callScreeningServiceFilter);
-        IncomingCallFilterGraph.addEdge(voicemailFilter, carrierCallScreeningServiceFilter);
-        IncomingCallFilterGraph.addEdge(blockCheckerFilter, carrierCallScreeningServiceFilter);
+
+        com.android.server.telecom.callfiltering.CallFilter firstScreeningFilter =
+                oemCallScreeningServiceFilter != null
+                        ? oemCallScreeningServiceFilter : carrierCallScreeningServiceFilter;
+        IncomingCallFilterGraph.addEdge(voicemailFilter, firstScreeningFilter);
+        IncomingCallFilterGraph.addEdge(blockCheckerFilter, firstScreeningFilter);
+
+        if (oemCallScreeningServiceFilter != null) {
+            IncomingCallFilterGraph.addEdge(
+                    oemCallScreeningServiceFilter, carrierCallScreeningServiceFilter);
+        }
+
         IncomingCallFilterGraph.addEdge(carrierCallScreeningServiceFilter,
                 callScreeningServiceFilter);
         mGraphHandlerThreads.add(graph.getHandlerThread());
@@ -7409,5 +7435,11 @@ public class CallsManager extends Call.ListenerBase
 
     public TelecomMetricsController getMetricsController() {
         return mMetricsController;
+    }
+
+    private String mTestOemCallScreeningPackage = null;
+
+    public void setTestOemCallScreeningPackage(String packageName) {
+        mTestOemCallScreeningPackage = packageName;
     }
  }

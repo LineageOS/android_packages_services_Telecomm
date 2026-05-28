@@ -117,4 +117,7 @@
     <string name="config_crs_speech_unmute_param" translatable="false"></string>
     <string name="config_crs_mode_off_param" translatable="false"></string>
     <string name="config_crs_mode_on_param" translatable="false"></string>
+    <!-- When set, telecom will bind to the CallScreeningService with the package name specified
+         here. This allows the OEM to provide a system-level call screening capability. -->
+    <string name="config_oem_call_screening_package" translatable="false"></string>
 </resources>
