@@ -703,6 +703,10 @@ public class BluetoothDeviceManager {
         mCallAudioRouteAdapter = adapter;
     }
 
+    public CallAudioRouteAdapter getCallAudioRouteAdapter() {
+        return mCallAudioRouteAdapter;
+    }
+
     public void dump(IndentingPrintWriter pw) {
         mLocalLog.dump(pw);
     }

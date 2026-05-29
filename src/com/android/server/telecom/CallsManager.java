@@ -3788,7 +3788,10 @@ public class CallsManager extends Call.ListenerBase
     }
 
     public boolean isBtAvailable() {
-        return  mBluetoothRouteManager.isBluetoothAvailable();
+        if (com.android.internal.telecom.flags.Flags.checkHfpForBtAvailable() && mCallAudioRouteAdapter != null) {
+            return mCallAudioRouteAdapter.isHfpDeviceAvailable();
+        }
+        return mBluetoothRouteManager.isBluetoothAvailable();
     }
 
     /**
