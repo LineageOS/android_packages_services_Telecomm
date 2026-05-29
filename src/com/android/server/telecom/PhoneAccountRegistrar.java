@@ -1444,17 +1444,14 @@ public class PhoneAccountRegistrar {
         Log.d(this, "addOrReplacePhoneAccount(%s -> %s)",
                 account.getAccountHandle(), account);
 
-        // Start _enabled_ property as false.
-        // !!! IMPORTANT !!! It is important that we do not read the enabled state that the
-        // source app provides or else an third party app could enable itself.
-        boolean isEnabled = false;
-        boolean isNewAccount;
+        PhoneAccount oldAccount = getPhoneAccountUnchecked(account.getAccountHandle());
+        PhoneAccount candidateAccount = account;
 
         // add self-managed capability for transactional accounts that are missing it
-        if (hasTransactionalCallCapabilities(account)
-                && !account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
-            account = account.toBuilder()
-                    .setCapabilities(account.getCapabilities()
+        if (hasTransactionalCallCapabilities(candidateAccount)
+                && !candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+            candidateAccount = candidateAccount.toBuilder()
+                    .setCapabilities(candidateAccount.getCapabilities()
                             | PhoneAccount.CAPABILITY_SELF_MANAGED)
                     .build();
             // Note: below we will automatically remove CAPABILITY_CONNECTION_MANAGER,
@@ -1462,67 +1459,80 @@ public class PhoneAccountRegistrar {
             // a self-managed phone account here.
         }
 
-        PhoneAccount oldAccount = getPhoneAccountUnchecked(account.getAccountHandle());
-        if (oldAccount != null) {
-            enforceSelfManagedAccountUnmodified(account, oldAccount);
-            mState.accounts.remove(oldAccount);
-            isEnabled = oldAccount.isEnabled();
-            Log.i(this, "Modify account: %s", getAccountDiffString(account, oldAccount));
-            isNewAccount = false;
-        } else {
-            Log.i(this, "New phone account registered: " + account);
-            isNewAccount = true;
-        }
-
         // When registering a self-managed PhoneAccount we enforce the rule that the label that the
         // app uses is also its phone account label.  Also ensure it does not attempt to declare
         // itself as a sim acct, call manager or call provider.
-        if (account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+        if (candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
             // Turn off bits we don't want to be able to set (TelecomServiceImpl protects against
             // this but we'll also prevent it from happening here, just to be safe).
-            if ((account.getCapabilities() & (PhoneAccount.CAPABILITY_CALL_PROVIDER
+            if ((candidateAccount.getCapabilities() & (PhoneAccount.CAPABILITY_CALL_PROVIDER
                     | PhoneAccount.CAPABILITY_CONNECTION_MANAGER
                     | PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) > 0) {
                 Log.w(this, "addOrReplacePhoneAccount: attempt to register a "
                         + "VoIP phone account with call provider/cm/sim sub capabilities.");
             }
-            int newCapabilities = account.getCapabilities() &
+            int newCapabilities = candidateAccount.getCapabilities() &
                     ~(PhoneAccount.CAPABILITY_CALL_PROVIDER |
                         PhoneAccount.CAPABILITY_CONNECTION_MANAGER |
                         PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION);
 
             // Ensure name is correct.
             CharSequence newLabel = mAppLabelProxy.getAppLabel(
-                    account.getAccountHandle().getComponentName().getPackageName(),
+                    candidateAccount.getAccountHandle().getComponentName().getPackageName(),
                     UserUtil.getAssociatedUserForCall(this, UserHandle.CURRENT,
-                            account.getAccountHandle()));
+                            candidateAccount.getAccountHandle()));
 
-            account = account.toBuilder()
+            candidateAccount = candidateAccount.toBuilder()
                     .setLabel(newLabel)
                     .setCapabilities(newCapabilities)
                     .build();
         }
 
-        mState.accounts.add(account);
-        // Set defaults and replace based on the group Id.
-        maybeReplaceOldAccount(account);
+        // Start _enabled_ property as false.
+        // !!! IMPORTANT !!! It is important that we do not read the enabled state that the
+        // source app provides or else a third party app could enable itself.
+        boolean isNewAccount = (oldAccount == null);
+        boolean isEnabled = !isNewAccount && oldAccount.isEnabled();
+
         // Reset enabled state to whatever the value was if the account was already registered,
         // or _true_ if this is a SIM-based account.  All SIM-based accounts are always enabled,
         // as are all self-managed phone accounts.
-        account.setIsEnabled(
-                isEnabled || account.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
-                || account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED));
+        candidateAccount.setIsEnabled(
+                isEnabled
+                || candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
+                || candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED));
+
+        // Optimize: Check if the account has actually changed before proceeding.
+        if (android.telecom.flags.Flags.phoneAccountChangedBroadcast()
+                && oldAccount != null && candidateAccount.equals(oldAccount)) {
+            Log.i(this, "addOrReplacePhoneAccount: No changes detected for %s",
+                    candidateAccount.getAccountHandle());
+            return;
+        }
+
+        // Proceed with modifying state if there are changes.
+        if (oldAccount != null) {
+            enforceSelfManagedAccountUnmodified(candidateAccount, oldAccount);
+            mState.accounts.remove(oldAccount);
+            Log.i(this, "Modify account: %s", getAccountDiffString(candidateAccount, oldAccount));
+        } else {
+            Log.i(this, "New phone account registered: " + candidateAccount);
+        }
+
+        mState.accounts.add(candidateAccount);
+        // Set defaults and replace based on the group Id.
+        maybeReplaceOldAccount(candidateAccount);
 
         write();
         fireAccountsChanged();
         if (isNewAccount) {
-            fireAccountRegistered(account.getAccountHandle());
+            fireAccountRegistered(candidateAccount.getAccountHandle());
         } else {
-            fireAccountChanged(account);
+            fireAccountChanged(candidateAccount);
         }
         // If this is the SIM call manager, tell telephony when the voice ServiceState override
         // needs to be updated.
-        maybeNotifyTelephonyForVoiceServiceState(account, /* registered= */ true);
+        maybeNotifyTelephonyForVoiceServiceState(candidateAccount, /* registered= */ true);
     }
 
     public void unregisterPhoneAccount(PhoneAccountHandle accountHandle) {

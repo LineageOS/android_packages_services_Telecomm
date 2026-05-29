@@ -57,6 +57,7 @@ import android.telecom.Log;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
+import android.telecom.flags.Flags;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -2515,6 +2516,62 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 .put(userHandle, new DefaultPhoneAccountHandle(userHandle, phoneAccountHandle,
                         "testGroup"));
         return s;
+    }
+
+    @SmallTest
+    @Test
+    public void testAddSamePhoneAccount_FlagEnabled_NoCallbacks() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        mComponentContextFixture.addConnectionService(makeQuickConnectionServiceComponentName(),
+                Mockito.mock(IConnectionService.class));
+
+        PhoneAccountRegistrar.Listener listener = mock(PhoneAccountRegistrar.Listener.class);
+        mRegistrar.addListener(listener);
+
+        PhoneAccount account = makeQuickAccountBuilder("id0", 0, null)
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build();
+
+        // First registration
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountRegistered(
+                eq(mRegistrar), eq(account.getAccountHandle()));
+        clearInvocations(listener);
+
+        // Second registration of exact same account
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, never()).onAccountsChanged(any());
+        verify(listener, never()).onPhoneAccountChanged(any(), any());
+        verify(listener, never()).onPhoneAccountRegistered(any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testAddSamePhoneAccount_FlagDisabled_CallbacksTriggered() throws Exception {
+        mSetFlagsRule.disableFlags(Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        mComponentContextFixture.addConnectionService(makeQuickConnectionServiceComponentName(),
+                Mockito.mock(IConnectionService.class));
+
+        PhoneAccountRegistrar.Listener listener = mock(PhoneAccountRegistrar.Listener.class);
+        mRegistrar.addListener(listener);
+
+        PhoneAccount account = makeQuickAccountBuilder("id0", 0, null)
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build();
+
+        // First registration
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountRegistered(
+                eq(mRegistrar), eq(account.getAccountHandle()));
+        clearInvocations(listener);
+
+        // Second registration of exact same account
+        mRegistrar.registerPhoneAccount(account);
+        // When flag is disabled, it should still trigger callbacks
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountChanged(eq(mRegistrar), eq(account));
     }
 
     private Icon createTestBitmapIcon(int width, int height, int color) {
