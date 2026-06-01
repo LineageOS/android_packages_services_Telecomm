@@ -68,8 +68,7 @@ public class VerifyCallStateChangeTransaction extends CallTransaction {
             // call is being destroyed. However, as a refined check, only fail on
             // disconnecting/disconnected if the transaction does NOT explicitly accept
             // DISCONNECTED.
-            if (mFeatureFlags.cleanupVerifyCallState() &&
-                    isDisconnectingOrDisconnected(newCallState) &&
+            if (isDisconnectingOrDisconnected(newCallState) &&
                     !mTargetCallStates.contains(CallState.DISCONNECTED)) {
                 if (!mTransactionResult.isDone()) {
                     mTransactionResult.complete(new CallTransactionResult(
