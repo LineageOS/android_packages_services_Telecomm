@@ -2,14 +2,3 @@ package: "com.android.server.telecom.flags"
 container: "system"
 
 
-# OWNER=arunrajms TARGET=26Q2
-flag {
-   name: "bulk_state_update_call"
-   namespace: "telecom"
-   description: "Improving Phone App KPI by optimizing the InCall updates to Bulk mode"
-   bug: "428702212"
-   metadata {
-        purpose: PURPOSE_FEATURE
-   }
-}
-

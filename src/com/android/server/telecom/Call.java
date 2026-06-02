@@ -3021,17 +3021,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         for (String id : connection.getConferenceableConnectionIds()) {
             mConferenceableCalls.add(idMapper.getCall(id));
         }
-        if(mFlags.bulkStateUpdateCall()) {
-            setCallerNumberVerificationStatus(connection.getCallerNumberVerificationStatus());
-        }
+        setCallerNumberVerificationStatus(connection.getCallerNumberVerificationStatus());
         mIsBulkStateUpdateInProgress = false;
 
         switch (mCallDirection) {
             case CALL_DIRECTION_INCOMING:
-                if(!mFlags.bulkStateUpdateCall()) {
-                    setCallerNumberVerificationStatus(
-                            connection.getCallerNumberVerificationStatus());
-                }
                 // Listeners (just CallsManager for now) will be responsible for checking whether
                 // the call should be blocked.
                 for (Listener l : mListeners) {
