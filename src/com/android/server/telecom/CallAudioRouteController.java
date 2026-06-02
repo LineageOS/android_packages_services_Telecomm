@@ -30,6 +30,7 @@ import static com.android.server.telecom.AudioRoute.TYPE_WIRED;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
@@ -2183,45 +2184,85 @@ public class CallAudioRouteController extends CallsManagerListenerBase
      */
     private boolean containsHearingAidPair(
             @AudioRoute.AudioRouteType int type, BluetoothDevice bluetoothDevice) {
-        // Check if it is a hearing aid pair and skip connecting to the other device in this case.
-        // Traverse mBluetoothRoutes backwards as the most recently active device will be inserted
-        // last.
-        String existingHearingAidAddress = null;
-        AudioRoute existingHearingAidRoute = null;
-        List<AudioRoute> bluetoothRoutes = mBluetoothRoutes.keySet().stream().toList();
-        for (int i = bluetoothRoutes.size() - 1; i >= 0; i--) {
-            AudioRoute audioRoute = bluetoothRoutes.get(i);
-            if (audioRoute.getType() == AudioRoute.TYPE_BLUETOOTH_HA) {
-                existingHearingAidRoute = audioRoute;
-                existingHearingAidAddress = audioRoute.getBluetoothAddress();
-                break;
+        if (com.android.internal.telecom.flags.Flags.multiAshaRoutingFix()) {
+            if (type != AudioRoute.TYPE_BLUETOOTH_HA || bluetoothDevice == null) {
+                return false;
             }
-        }
 
-        // Check that route is for hearing aid and that there exists another hearing aid route
-        // created for the first device (of the pair) that was connected.
-        if (type == AudioRoute.TYPE_BLUETOOTH_HA && existingHearingAidAddress != null) {
-            BluetoothAdapter bluetoothAdapter =
-                    mBluetoothRouteManager.getDeviceManager().getBluetoothAdapter();
-            if (bluetoothAdapter != null) {
-                List<BluetoothDevice> activeHearingAids =
-                        bluetoothAdapter.getActiveDevices(BluetoothProfile.HEARING_AID);
-                for (BluetoothDevice hearingAid : activeHearingAids) {
-                    if (hearingAid != null && hearingAid.getAddress() != null) {
-                        String address = hearingAid.getAddress();
-                        if (address.equals(bluetoothDevice.getAddress())
-                                || address.equals(existingHearingAidAddress)) {
-                            Log.i(this, "containsHearingAidPair: Detected a hearing aid "
-                                    + "pair, ignoring creating a new AudioRoute.");
-                            // Track the pair as part of the existing HA audio route.
-                            trackHearingAidPair(existingHearingAidRoute, bluetoothDevice);
-                            return true;
+            BluetoothHearingAid hearingAidService =
+                    mBluetoothRouteManager.getDeviceManager().getBluetoothHearingAid();
+            if (hearingAidService == null) {
+                return false;
+            }
+
+            long newDeviceSyncId = hearingAidService.getHiSyncId(bluetoothDevice);
+            if (newDeviceSyncId == BluetoothHearingAid.HI_SYNC_ID_INVALID) {
+                return false;
+            }
+
+            AudioRoute matchingHearingAidRoute = null;
+            for (Map.Entry<AudioRoute, BluetoothDevice> entry : mBluetoothRoutes.entrySet()) {
+                AudioRoute audioRoute = entry.getKey();
+                if (audioRoute.getType() == AudioRoute.TYPE_BLUETOOTH_HA) {
+                    BluetoothDevice routeDevice = entry.getValue();
+                    if (routeDevice != null) {
+                        long routeDeviceSyncId = hearingAidService.getHiSyncId(routeDevice);
+                        if (routeDeviceSyncId == newDeviceSyncId) {
+                            matchingHearingAidRoute = audioRoute;
+                            break;
                         }
                     }
                 }
             }
+
+            if (matchingHearingAidRoute != null) {
+                Log.i(this, "containsHearingAidPair: Detected a hearing aid pair "
+                        + "for hiSyncId %d, ignoring creating a new AudioRoute.", newDeviceSyncId);
+                trackHearingAidPair(matchingHearingAidRoute, bluetoothDevice);
+                return true;
+            }
+            return false;
+        } else {
+            // Check if it is a hearing aid pair and skip connecting to the other device in this
+            // case. Traverse mBluetoothRoutes backwards as the most recently active device will be
+            // inserted last.
+            String existingHearingAidAddress = null;
+            AudioRoute existingHearingAidRoute = null;
+            List<AudioRoute> bluetoothRoutes = mBluetoothRoutes.keySet().stream().toList();
+            for (int i = bluetoothRoutes.size() - 1; i >= 0; i--) {
+                AudioRoute audioRoute = bluetoothRoutes.get(i);
+                if (audioRoute.getType() == AudioRoute.TYPE_BLUETOOTH_HA) {
+                    existingHearingAidRoute = audioRoute;
+                    existingHearingAidAddress = audioRoute.getBluetoothAddress();
+                    break;
+                }
+            }
+
+            // Check that route is for hearing aid and that there exists another hearing aid route
+            // created for the first device (of the pair) that was connected.
+            if (type == AudioRoute.TYPE_BLUETOOTH_HA && existingHearingAidAddress != null) {
+                BluetoothAdapter bluetoothAdapter =
+                        mBluetoothRouteManager.getDeviceManager().getBluetoothAdapter();
+                if (bluetoothAdapter != null) {
+                    List<BluetoothDevice> activeHearingAids =
+                            bluetoothAdapter.getActiveDevices(BluetoothProfile.HEARING_AID);
+                    for (BluetoothDevice hearingAid : activeHearingAids) {
+                        if (hearingAid != null && hearingAid.getAddress() != null) {
+                            String address = hearingAid.getAddress();
+                            if (address.equals(bluetoothDevice.getAddress())
+                                    || address.equals(existingHearingAidAddress)) {
+                                Log.i(this, "containsHearingAidPair: Detected a hearing aid "
+                                        + "pair, ignoring creating a new AudioRoute.");
+                                // Track the pair as part of the existing HA audio route.
+                                trackHearingAidPair(existingHearingAidRoute, bluetoothDevice);
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
         }
-        return false;
     }
 
     private void trackHearingAidPair(AudioRoute existingHaRoute, BluetoothDevice newHaDevice) {
