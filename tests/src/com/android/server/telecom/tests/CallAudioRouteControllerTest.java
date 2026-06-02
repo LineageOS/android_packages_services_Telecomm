@@ -695,6 +695,45 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testStuckSpeakerOffClearedOnSpeakerSwitch() {
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_SPEAKER,
+                CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_SPEAKER, null,
+                new HashSet<>());
+        verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                any(CallAudioState.class), eq(expectedState));
+
+        mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        PendingAudioRoute pendingRoute = mController.getPendingAudioRoute();
+        boolean hasSpeakerOff = false;
+        for (Pair<Integer, String> msg : pendingRoute.getPendingMessages()) {
+            if (msg.first == SPEAKER_OFF) {
+                hasSpeakerOff = true;
+                break;
+            }
+        }
+        assertTrue(hasSpeakerOff);
+
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        hasSpeakerOff = false;
+        for (Pair<Integer, String> msg : pendingRoute.getPendingMessages()) {
+            if (msg.first == SPEAKER_OFF) {
+                hasSpeakerOff = true;
+                break;
+            }
+        }
+        assertFalse(hasSpeakerOff);
+    }
+
+    @SmallTest
+    @Test
     public void testSpeakerToggleWhenDockConnected() {
         mController.initialize();
         mController.setActive(true);

@@ -1056,7 +1056,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 mPendingAudioRoute.clearPendingMessage(new Pair<>(SPEAKER_ON, null));
             } else if (pendingDestRoute.getType() == TYPE_SPEAKER) {
                 Log.i(this, "maybeClearPendingMessage: Clearing all BT_AUDIO_CONNECTED "
-                        + "pending messages.");
+                        + "and SPEAKER_OFF pending messages.");
                 // Don't wait for BT_AUDIO_CONNECTED msgs if pending route is not BT_SCO.
                 for (Pair<Integer, String> pendingMessage :
                         mPendingAudioRoute.getPendingMessages()) {
@@ -1064,6 +1064,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                         mPendingAudioRoute.clearPendingMessage(pendingMessage);
                     }
                 }
+                mPendingAudioRoute.clearPendingMessage(new Pair<>(SPEAKER_OFF, null));
             }
         }
     }
