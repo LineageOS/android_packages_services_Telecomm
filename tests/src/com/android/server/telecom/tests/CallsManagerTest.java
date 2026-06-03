@@ -4538,6 +4538,105 @@ public class CallsManagerTest extends TelecomTestCase {
         return result;
     }
 
+    @SmallTest
+    @Test
+    public void testPostCallScreeningIntentSuppressedFromAudioProcessing() {
+        Call call = addSpyCall(CallState.AUDIO_PROCESSING);
+        when(call.getPostCallPackageName()).thenReturn("com.foo.call_screen_app");
+        when(call.isEmergencyCall()).thenReturn(false);
+        when(call.isNetworkIdentifiedEmergencyCall()).thenReturn(false);
+        doReturn(true).when(call).setState(anyInt(), anyString());
+
+        mCallsManager.markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.LOCAL));
+
+        verify(mContext, never()).startActivityAsUser(any(Intent.class), any(UserHandle.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testPostCallScreeningIntentSentFromActive() {
+        Call call = addSpyCall(CallState.ACTIVE);
+        when(call.getPostCallPackageName()).thenReturn("com.foo.call_screen_app");
+        when(call.isEmergencyCall()).thenReturn(false);
+        when(call.isNetworkIdentifiedEmergencyCall()).thenReturn(false);
+        doReturn(true).when(call).setState(anyInt(), anyString());
+
+        mCallsManager.markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.LOCAL));
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), any(UserHandle.class));
+        Intent intent = intentCaptor.getValue();
+        assertEquals(TelecomManager.ACTION_POST_CALL, intent.getAction());
+        assertEquals("com.foo.call_screen_app", intent.getPackage());
+    }
+
+    @SmallTest
+    @Test
+    public void testProcessIncomingTransactionalCall() {
+        Bundle extras = new Bundle();
+        extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_123");
+        extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, TEST_ADDRESS);
+
+        when(mPhoneAccountRegistrar.getPhoneAccountUnchecked(SELF_MANAGED_HANDLE))
+                .thenReturn(SELF_MANAGED_ACCOUNT);
+
+        Call newCall = mCallsManager.processIncomingCallIntent(
+                SELF_MANAGED_HANDLE, extras, false);
+
+        assertTrue(newCall.isTransactionalCall());
+        assertEquals(CallState.RINGING, newCall.getState());
+        assertTrue(newCall.isCreateConnectionComplete());
+        assertTrue(mCallsManager.getCalls().contains(newCall));
+    }
+
+    @SmallTest
+    @Test
+    public void testHoldActiveCallForNewCall_SameSourceHoldCase() {
+        // Setup an active call that cannot be held normally but supports hold
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        doReturn(false).when(activeCall).can(Connection.CAPABILITY_HOLD);
+        doReturn(true).when(activeCall).can(Connection.CAPABILITY_SUPPORT_HOLD);
+        when(mConnectionSvrFocusMgr.getCurrentFocusCall()).thenReturn(activeCall);
+
+        // Setup a held call from the same connection service
+        Call heldCall = addSpyCall(SIM_1_HANDLE, CallState.ON_HOLD);
+
+        // Setup a new incoming call from the same source
+        Call newCall = createSpyCall(SIM_1_HANDLE, CallState.RINGING);
+
+        boolean result = mCallsManager.holdActiveCallForNewCall(newCall);
+
+        assertTrue(result);
+        // Verify the held call is disconnected
+        verify(heldCall).disconnect();
+        // Verify the active call is held
+        verify(activeCall).hold();
+    }
+
+    @SmallTest
+    @Test
+    public void testDisconnectSelfManagedCallsOnEmergencyCall() {
+        // Add a self-managed call
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.ACTIVE);
+        when(selfManagedCall.isSelfManaged()).thenReturn(true);
+
+        // Add a managed call
+        Call managedCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        when(managedCall.isSelfManaged()).thenReturn(false);
+
+        // Create an emergency outgoing call
+        Call emergencyCall = createSpyCall(SIM_1_HANDLE, CallState.NEW);
+        when(emergencyCall.isEmergencyCall()).thenReturn(true);
+
+        // Place the emergency call
+        mCallsManager.placeOutgoingCall(emergencyCall, TEST_ADDRESS, null, false, VideoProfile.STATE_AUDIO_ONLY);
+
+        // Verify self-managed call is disconnected
+        verify(selfManagedCall).disconnect(anyString());
+        // Verify managed call is NOT disconnected
+        verify(managedCall, never()).disconnect(anyString());
+        verify(managedCall, never()).disconnect();
+    }
 
     @SmallTest
     @Test
