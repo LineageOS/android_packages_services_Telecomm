@@ -80,6 +80,7 @@ import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -189,6 +190,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Mock
     BluetoothLeAudio mBluetoothLeAudio;
     @Mock
+    BluetoothHearingAid mBluetoothHearingAid;
+    @Mock
     CallAudioManager mCallAudioManager;
     @Mock
     Call mCall;
@@ -244,6 +247,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
 
         when(mWiredHeadsetManager.isPluggedIn()).thenReturn(false);
         when(mEarpieceDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE);
@@ -272,6 +277,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .thenReturn(true);
         when(mBluetoothDeviceManager.getBluetoothAdapter()).thenReturn(mBluetoothAdapter);
         when(mBluetoothAdapter.getActiveDevices(anyInt())).thenReturn(List.of(BLUETOOTH_DEVICE_1));
+        when(mBluetoothDeviceManager.getBluetoothHearingAid()).thenReturn(mBluetoothHearingAid);
+        when(mBluetoothHearingAid.getHiSyncId(eq(BLUETOOTH_DEVICE_1))).thenReturn(12345L);
+        when(mBluetoothHearingAid.getHiSyncId(eq(HEARING_AID_PAIR_DEVICE))).thenReturn(12345L);
         when(mBluetoothDeviceManager.getLeAudioService()).thenReturn(mBluetoothLeAudio);
         when(mBluetoothLeAudio.getGroupId(any(BluetoothDevice.class))).thenReturn(1);
         when(mBluetoothLeAudio.getConnectedGroupLeadDevice(anyInt()))
@@ -3028,6 +3036,58 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         ArgumentCaptor<CallAudioState> stateCaptor = ArgumentCaptor.forClass(CallAudioState.class);
         verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), stateCaptor.capture());
         assertEquals(CallAudioState.ROUTE_EARPIECE, stateCaptor.getValue().getRoute());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_FlagEnabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+
+        // 1. Add first HA pair (BLUETOOTH_DEVICE_1 and HEARING_AID_PAIR_DEVICE)
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1.getBluetoothHaPairDevice().getAddress());
+
+        // 2. Add second HA pair (different hiSyncId)
+        BluetoothDevice hearingAidDevice3 = makeBluetoothDevice("00:00:00:00:00:03");
+        BluetoothDevice hearingAidDevice4 = makeBluetoothDevice("00:00:00:00:00:04");
+        when(mBluetoothHearingAid.getHiSyncId(eq(hearingAidDevice3))).thenReturn(67890L);
+        when(mBluetoothHearingAid.getHiSyncId(eq(hearingAidDevice4))).thenReturn(67890L);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                hearingAidDevice3);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                hearingAidDevice4);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that the first route is intact
+        AudioRoute route1After = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1After);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1After.getBluetoothHaPairDevice().getAddress());
+
+        // Verify that a separate second route is created for the second pair
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, "00:00:00:00:00:03");
+        assertNotNull(route2);
+        assertEquals("00:00:00:00:00:04", route2.getBluetoothHaPairDevice().getAddress());
+
+        // Check they are distinct
+        assertTrue(route1 != route2);
     }
 
     private void turnOffShouldControlCrsWithParameters() {
