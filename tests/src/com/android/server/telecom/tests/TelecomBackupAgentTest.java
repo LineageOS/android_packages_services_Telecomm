@@ -98,9 +98,6 @@ public class TelecomBackupAgentTest extends TelecomTestCase {
     @Test
     @SmallTest
     public void testAddQuickResponsesSharedPrefBackup() {
-        if (!com.android.internal.telecom.flags.Flags.quickResponsesBackup()) {
-            return;
-        }
         mTestBackupAgent.onCreate();
         // Verify that addHelper was called for quick responses backup key
         assertTrue(mTestBackupAgent.containsBackupKey(
