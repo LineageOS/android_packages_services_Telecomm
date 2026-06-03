@@ -3764,9 +3764,6 @@ public class InCallController extends CallsManagerListenerBase implements
      * audio style updates from being sent at the end of the call.
      */
     private boolean shouldSkipUpdateIcs() {
-        if (!com.android.internal.telecom.flags.Flags.skipAudioUpdateToIcs()) {
-            return false;
-        }
         Collection<Call> calls = mCallsManager.getCalls();
         boolean allCallsAreDisconnected = true;
         for (Call call : calls) {
