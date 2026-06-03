@@ -1276,18 +1276,25 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     /** {@inheritDoc} */
     @Override
     public String toString() {
+        if (mId == null) {
+            return "[Call (mock)]";
+        }
+        int state = mState;
+        if (mIsLocallyDisconnecting && (mState != android.telecom.Call.STATE_DISCONNECTED)) {
+            state = CallState.DISCONNECTING;
+        }
         return String.format(Locale.US, "[Call id=%s, state=%s, tpac=%s, cmgr=%s, handle=%s, "
                         + "vidst=%s, childs(%d), has_parent(%b), cap=%s, prop=%s], voip=%b",
                 mId,
-                CallState.toString(getParcelableCallState()),
-                getTargetPhoneAccount(),
-                getConnectionManagerPhoneAccount(),
+                CallState.toString(state),
+                mTargetPhoneAccountHandle,
+                mConnectionManagerPhoneAccountHandle,
                 Log.piiHandle(mHandle),
-                getVideoStateDescription(getVideoState()),
-                getChildCalls().size(),
-                getParentCall() != null,
-                Connection.capabilitiesToStringShort(getConnectionCapabilities()),
-                Connection.propertiesToStringShort(getConnectionProperties()),
+                getVideoStateDescription(mVideoState),
+                mChildCalls == null ? 0 : mChildCalls.size(),
+                mParentCall != null,
+                Connection.capabilitiesToStringShort(mConnectionCapabilities),
+                Connection.propertiesToStringShort(mConnectionProperties),
                 mIsVoipAudioMode);
     }
 
@@ -1399,7 +1406,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
      * @param videoState The video state.
      * @return A string indicating which bits are set in the video state.
      */
-    private String getVideoStateDescription(int videoState) {
+    private static String getVideoStateDescription(int videoState) {
         StringBuilder sb = new StringBuilder();
         sb.append("A");
 

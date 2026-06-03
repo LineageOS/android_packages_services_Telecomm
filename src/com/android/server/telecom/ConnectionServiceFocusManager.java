@@ -172,7 +172,8 @@ public class ConnectionServiceFocusManager {
 
     public static final Set<Integer> PRIORITY_FOCUS_CALL_STATE
             = Set.of(CallState.ACTIVE, CallState.CONNECTING, CallState.DIALING,
-            CallState.AUDIO_PROCESSING, CallState.RINGING);
+            CallState.AUDIO_PROCESSING, CallState.RINGING, CallState.ANSWERED,
+            CallState.SIMULATED_RINGING, CallState.PULLING);
 
     private static final int MSG_REQUEST_FOCUS = 1;
     private static final int MSG_RELEASE_CONNECTION_FOCUS = 2;
