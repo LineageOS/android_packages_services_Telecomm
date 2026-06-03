@@ -2355,15 +2355,6 @@ public class CallsManager extends Call.ListenerBase
                     finalCall.setTargetPhoneAccount(phoneAccountHandle);
                 }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.sOCPA", mLock));
 
-
-        // This composes the future containing the potential phone accounts with code that queries
-        // the suggestion service if necessary (i.e. if the list is longer than 1).
-        // If the suggestion service is queried, the inner lambda will return a future that
-        // completes when the suggestion service calls the callback.
-        if (!com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            suggestionFuture = getSuggestionFuture(accountsForCall, handle, outgoingCallHandler);
-        }
-
         return selectOutgoingPhoneAccount(finalCall, handle, originalIntent, initiatingUser,
                 extras, isSelfManaged,isReusedCall, isConference, outgoingCallHandler,
                 setAccountHandle, suggestionFuture);
@@ -3062,13 +3053,8 @@ public class CallsManager extends Call.ListenerBase
             boolean isEmergency, UserHandle initiatingUser, boolean isConference) {
 
         if (isSelfManaged(targetPhoneAccountHandle, initiatingUser)) {
-            if (com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-                return getSuggestionFuture(CompletableFuture.completedFuture(Arrays.asList(
-                                targetPhoneAccountHandle)), handle, null /* handler */);
-            } else {
-                return CompletableFuture.completedFuture(Arrays.asList(new PhoneAccountSuggestion(
-                        targetPhoneAccountHandle, PhoneAccountSuggestion.REASON_NONE, true)));
-            }
+            return getSuggestionFuture(CompletableFuture.completedFuture(Arrays.asList(
+                            targetPhoneAccountHandle)), handle, null /* handler */);
         }
 
         List<PhoneAccountHandle> accounts;
@@ -3087,36 +3073,23 @@ public class CallsManager extends Call.ListenerBase
         // the suggestion service if necessary (i.e. if the list is longer than 1).
         // If the suggestion service is queried, the inner lambda will return a future that
         // completes when the suggestion service calls the callback.
-        if (com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture = getSuggestionFuture(
-                    CompletableFuture.completedFuture(accounts), handle, null /* handler */);
-            // Ensure we check the PhoneAccountSuggestion service before proceeding to select
-            // another account (i.e. target account or the default outgoing account).
-            return suggestionFuture.thenCompose((suggestedAccounts) -> {
-                Log.i(this, "findOutgoingCallPhoneAccount: suggested accounts = %s",
-                        suggestedAccounts);
-                // Ensure the order of the suggestions is preserved.
-                Map<PhoneAccountHandle, PhoneAccountSuggestion> suggestedAccountsMap =
-                        suggestedAccounts.stream().collect(Collectors.toMap(
-                                PhoneAccountSuggestion::getPhoneAccountHandle,
-                                Function.identity(),
-                                (oldValue, newValue) -> oldValue,
-                                LinkedHashMap::new));
-                return findOutgoingCallPhoneAccount(suggestedAccountsMap, targetPhoneAccountHandle,
-                        handle, initiatingUser);
-            });
-        } else {
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture = getSuggestionFuture(
+                CompletableFuture.completedFuture(accounts), handle, null /* handler */);
+        // Ensure we check the PhoneAccountSuggestion service before proceeding to select
+        // another account (i.e. target account or the default outgoing account).
+        return suggestionFuture.thenCompose((suggestedAccounts) -> {
+            Log.i(this, "findOutgoingCallPhoneAccount: suggested accounts = %s",
+                    suggestedAccounts);
             // Ensure the order of the suggestions is preserved.
             Map<PhoneAccountHandle, PhoneAccountSuggestion> suggestedAccountsMap =
-                    accounts.stream().collect(Collectors.toMap(
+                    suggestedAccounts.stream().collect(Collectors.toMap(
+                            PhoneAccountSuggestion::getPhoneAccountHandle,
                             Function.identity(),
-                            accountHandle -> new PhoneAccountSuggestion(accountHandle,
-                                    PhoneAccountSuggestion.REASON_NONE, true),
                             (oldValue, newValue) -> oldValue,
                             LinkedHashMap::new));
             return findOutgoingCallPhoneAccount(suggestedAccountsMap, targetPhoneAccountHandle,
                     handle, initiatingUser);
-        }
+        });
     }
 
     private CompletableFuture<List<PhoneAccountSuggestion>> findOutgoingCallPhoneAccount(

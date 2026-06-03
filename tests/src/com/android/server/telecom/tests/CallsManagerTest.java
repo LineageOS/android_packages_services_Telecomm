@@ -918,9 +918,6 @@ public class CallsManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testUseSuggestionServiceProvidedAccount() throws Exception {
-        if(!com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            return;
-        }
         setupCallerInfoLookupHelper();
         when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
                 any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
