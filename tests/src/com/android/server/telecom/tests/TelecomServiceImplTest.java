@@ -64,6 +64,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Binder;
@@ -89,6 +90,7 @@ import java.util.Arrays;
 import com.android.server.telecom.LocalVoicemailController;
 import com.android.internal.telecom.ICallEventCallback;
 import com.android.internal.telecom.ITelecomService;
+import com.android.modules.utils.ParceledListSlice;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
@@ -853,6 +855,37 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testGetPhoneAccountCleansesIcon() throws Exception {
+        // GIVEN
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "packageName", "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .setGroupId("testGroupId")
+                .build();
+        doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
+                eq(phHandle), any(UserHandle.class), anyBoolean());
+        doNothing().when(mAppOpsManager).checkPackage(anyInt(), anyString());
+
+        // Grant UI_ACCESS
+        doReturn(PackageManager.PERMISSION_GRANTED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingPermission(anyString());
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        // WHEN
+        PhoneAccount result = mTSIBinder.getPhoneAccount(phHandle, "packageName");
+
+        // THEN
+        assertNull(result.getIcon());
+        assertEquals("testGroupId", result.getGroupId());
+    }
+
+    @SmallTest
+    @Test
     public void testGetPhoneAccount_CrossUser_WithPermission() throws Exception {
         // Mock UI access and modify phone state to avoid MockContext UnsupportedOperationException
         doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
@@ -960,6 +993,80 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testGetRegisteredPhoneAccountsCleansesIcon() throws RemoteException {
+        String packageNameToUse = "com.android.officialpackage";
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                packageNameToUse, "cs"), "test", Binder.getCallingUserHandle());
+        // Note: we use a TYPE_URI icon here to test cleansing, even though registration
+        // would now reject it. This covers already-registered accounts.
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .build();
+
+        when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(), anyString(),
+                anyBoolean(), any(), anyBoolean(), anyBoolean()))
+                .thenReturn(List.of(phoneAccount));
+
+        // Deny MODIFY_PHONE_STATE to trigger cleansing
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        // Deny UI_ACCESS
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
+        ParceledListSlice<PhoneAccount> result = mTSIBinder.getRegisteredPhoneAccounts(
+                CALLING_PACKAGE, null);
+
+        assertEquals(1, result.getList().size());
+        assertNull(result.getList().get(0).getIcon());
+    }
+
+    @SmallTest
+    @Test
+    public void testGetRegisteredPhoneAccountsCleansesIconWithPermission() throws RemoteException {
+        String packageNameToUse = "com.android.officialpackage";
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                packageNameToUse, "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .setGroupId("testGroupId")
+                .build();
+
+        when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(), anyString(),
+                anyBoolean(), any(), anyBoolean(), anyBoolean()))
+                .thenReturn(List.of(phoneAccount));
+
+        // Grant MODIFY_PHONE_STATE to skip cleansing
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        // Deny UI_ACCESS
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
+        ParceledListSlice<PhoneAccount> result = mTSIBinder.getRegisteredPhoneAccounts(
+                CALLING_PACKAGE, null);
+
+        assertEquals(1, result.getList().size());
+        assertNull(result.getList().get(0).getIcon());
+        assertEquals("testGroupId", result.getList().get(0).getGroupId());
+    }
+
+    @SmallTest
+    @Test
     public void testGetAllPhoneAccounts() throws RemoteException {
         List<PhoneAccount> phoneAccountList = List.of(
                 makePhoneAccount(TEL_PA_HANDLE_16).build(),
@@ -1039,6 +1146,39 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
 
         registerPhoneAccountTestHelper(phoneAccount, true);
+    }
+
+    @SmallTest
+    @Test
+    public void testRegisterPhoneAccountWithUriIcon() throws RemoteException {
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "package", "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .build();
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.registerPhoneAccount(phoneAccount, CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testRegisterPhoneAccountWithBitmapIcon() throws RemoteException {
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "package", "cs"), "test", Binder.getCallingUserHandle());
+        Icon bitmapIcon = Icon.createWithBitmap(
+                Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(bitmapIcon)
+                .build();
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        mTSIBinder.registerPhoneAccount(phoneAccount, CALLING_PACKAGE);
+        verify(mFakePhoneAccountRegistrar).registerPhoneAccount(phoneAccount);
     }
 
     @SmallTest
@@ -1302,8 +1442,8 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         String currentUserUri = "content://" + callingUserId + "@media/external/images/media/";
         icon = Icon.createWithContentUri(currentUserUri);
         phoneAccount = makePhoneAccount(phHandle).setIcon(icon).build();
-        // This should succeed.
-        registerPhoneAccountTestHelper(phoneAccount, true);
+        // This should fail; security exception will be thrown.
+        registerPhoneAccountTestHelper(phoneAccount, false);
     }
 
     @SmallTest
@@ -2943,6 +3083,17 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 makePhoneAccount(TEL_PA_HANDLE_16).build(),
                 makePhoneAccount(SIP_PA_HANDLE_17).build());
 
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
         when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(),
                 anyString(), anyBoolean(), any(UserHandle.class), anyBoolean(), anyBoolean()))
                 .thenReturn(phoneAccountList);
@@ -3221,6 +3372,10 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         // GIVEN
         doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
                 eq(Manifest.permission.INTERACT_ACROSS_USERS), nullable(String.class));
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(anyString());
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(anyString());
 
         // WHEN
         mTSIBinder.getRegisteredPhoneAccounts(CALLING_PACKAGE, null);

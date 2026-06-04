@@ -2576,6 +2576,13 @@ public class PhoneAccountRegistrar {
                 return null;
             }
 
+            // Never resolve caller-supplied URIs inside system_server. loadDrawable()
+            // for TYPE_URI opens the URI as uid 1000 — confused-deputy.
+            if (icon.getType() == Icon.TYPE_URI
+                    || icon.getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP) {
+                return null;
+            }
+
             // Step 1: Load the icon as a Drawable. This is the key step that
             // abstracts away the underlying type of the Icon (resource, uri, etc.).
             Drawable drawable = icon.loadDrawable(context);

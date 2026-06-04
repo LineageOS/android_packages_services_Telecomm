@@ -103,6 +103,7 @@ import java.io.PrintWriter;
 import java.util.Collections;
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -775,10 +776,7 @@ public class TelecomServiceImpl {
                         PhoneAccount account = mPhoneAccountRegistrar
                                 .getPhoneAccount(accountHandle, userHandleToQuery,
                                         /* acrossProfiles */ true);
-                        if (hasUiAccess) {
-                            return account;
-                        }
-                        return maybeCleansePhoneAccount(account, permissions);
+                        return cleansePhoneAccount(account, permissions, !hasUiAccess);
                     } catch (Exception e) {
                         event.setResult(ApiStats.RESULT_EXCEPTION);
                         Log.e(this, e, "getPhoneAccount %s", accountHandle);
@@ -818,13 +816,14 @@ public class TelecomServiceImpl {
                     // pass through
                 }
 
+                Set<String> permissions = computePermissionsForBoundPackage(
+                        Set.of(MODIFY_PHONE_STATE), null);
                 synchronized (mLock) {
                     final UserHandle callingUserHandle = Binder.getCallingUserHandle();
                     long token = Binder.clearCallingIdentity();
                     event.setResult(ApiStats.RESULT_NORMAL);
                     try {
-                        return new ParceledListSlice<>(
-                                mPhoneAccountRegistrar.getPhoneAccounts(
+                        List<PhoneAccount> accounts = mPhoneAccountRegistrar.getPhoneAccounts(
                                         0 /* capabilities */,
                                         0 /* excludedCapabilities */,
                                         null /* UriScheme */,
@@ -832,7 +831,12 @@ public class TelecomServiceImpl {
                                         true /* includeDisabledAccounts */,
                                         callingUserHandle,
                                         hasCrossUserAccess /* crossUserAccess */,
-                                        false /* includeAll */));
+                                        false /* includeAll */);
+                        List<PhoneAccount> cleansedAccounts = new ArrayList<>(accounts.size());
+                        for (PhoneAccount account : accounts) {
+                            cleansedAccounts.add(cleansePhoneAccount(account, permissions, false));
+                        }
+                        return new ParceledListSlice<>(cleansedAccounts);
                     } catch (Exception e) {
                         event.setResult(ApiStats.RESULT_EXCEPTION);
                         Log.e(this, e, "getRegisteredPhoneAccounts");
@@ -1085,8 +1089,8 @@ public class TelecomServiceImpl {
                                     .build();
                         }
 
-                        // Validate the profile boundary of the given image URI.
-                        validateAccountIconUserBoundary(account.getIcon());
+                        // Validate the icon.
+                        validateAccountIcon(account.getIcon());
 
                         if (account.hasSimultaneousCallingRestriction()) {
                             validateSimultaneousCallingPackageNames(
@@ -3916,18 +3920,23 @@ public class TelecomServiceImpl {
      * This method should be used to clear {@link PhoneAccount} properties based on a
      * callingPackages permissions.
      *
-     * @param account     to clear properties from
-     * @param permissions the list of permissions the callingPackge has
+     * @param account           to clear properties from
+     * @param permissions       the list of permissions the callingPackge has
+     * @param shouldMaskGroupId true if the groupId should be masked if MODIFY_PHONE_STATE is absent
      * @return the account that callingPackage will receive
      */
-    private PhoneAccount maybeCleansePhoneAccount(PhoneAccount account,
-            Set<String> permissions) {
+    private PhoneAccount cleansePhoneAccount(PhoneAccount account,
+            Set<String> permissions, boolean shouldMaskGroupId) {
         if (account == null) {
             return null;
         }
         PhoneAccount.Builder accountBuilder = new PhoneAccount.Builder(account);
-        if (!permissions.contains(MODIFY_PHONE_STATE)) {
+        if (shouldMaskGroupId && !permissions.contains(MODIFY_PHONE_STATE)) {
             accountBuilder.setGroupId("***");
+        }
+        if (account.getIcon() != null && (account.getIcon().getType() == Icon.TYPE_URI
+                || account.getIcon().getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP)) {
+            accountBuilder.setIcon(null);
         }
         return accountBuilder.build();
     }
@@ -4324,19 +4333,16 @@ public class TelecomServiceImpl {
         }
     }
 
-    private void validateAccountIconUserBoundary(Icon icon) {
+    private void validateAccountIcon(Icon icon) {
         // Refer to Icon#getUriString for context. The URI string is invalid for icons of
         // incompatible types.
         if (icon != null && (icon.getType() == Icon.TYPE_URI
                 || icon.getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP)) {
-            int callingUserId = Binder.getCallingUserHandle().getIdentifier();
-            int requestingUserId = StatusHints.getUserIdFromAuthority(
-                    icon.getUri().getAuthority(), callingUserId);
-            if(callingUserId != requestingUserId) {
-                // If we are transcending the profile boundary, throw an error.
-                throw new IllegalArgumentException("Attempting to register a phone account with"
-                        + " an image icon belonging to another user.");
-            }
+            // Reject TYPE_URI icons to prevent system_server from resolving attacker-supplied
+            // URIs as UID 1000 (confused deputy), which could exfiltrate protected data.
+            throw new SecurityException("PhoneAccount icons of TYPE_URI / "
+                    + "TYPE_URI_ADAPTIVE_BITMAP are not permitted; use "
+                    + "Icon.createWithResource() or Icon.createWithBitmap().");
         }
     }
 
