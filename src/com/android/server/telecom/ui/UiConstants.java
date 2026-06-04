@@ -45,6 +45,9 @@ public class UiConstants {
     public static final String COMPONENT_CALL_BLOCK_DISABLED_DIALOG =
         "com.android.server.telecomui.settings.CallBlockDisabledActivity";
 
+    public static final String COMPONENT_CALL_FORWARDING_CONFIRMATION_DIALOG =
+            "com.android.server.telecomui.components.CallForwardingConfirmationDialogActivity";
+
     /**
      * Missed call notification label, used when there's exactly one missed call from work
      * contact.
@@ -60,6 +63,8 @@ public class UiConstants {
     public static final String EXTRA_OUTGOING_CALL_ID = "android.telecom.extra.OUTGOING_CALL_ID";
     public static final String EXTRA_REDIRECTION_APP_NAME =
         "android.telecom.extra.REDIRECTION_APP_NAME";
+    public static final String EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER =
+            "android.telecom.extra.CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER";
 
     /**
      * Permission for Telecom UI access.

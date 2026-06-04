@@ -33,31 +33,44 @@ import android.content.pm.ComponentInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
 import android.os.UserHandle;
 import android.os.UserManager;
 
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallIntentProcessor;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.DefaultDialerCache;
 import com.android.server.telecom.PhoneNumberUtilsAdapter;
 import com.android.server.telecom.TelephonyUtil;
+import com.android.server.telecom.ui.UiConstants;
 
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoSession;
 
 import java.util.concurrent.CompletableFuture;
 
-/** Unit tests for CollIntentProcessor class. */
+/** Unit tests for CallIntentProcessor class. */
 @RunWith(JUnit4.class)
 public class CallIntentProcessorTest extends TelecomTestCase {
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock
     private CallsManager mCallsManager;
@@ -124,6 +137,97 @@ public class CallIntentProcessorTest extends TelecomTestCase {
         // Verify startOutgoingCall IS called
         verify(mCallsManager).startOutgoingCall(any(Uri.class), any(), any(Bundle.class),
                 eq(UserHandle.CURRENT), eq(intent), eq(TEST_PACKAGE_NAME));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    public void testDangerousCall_dialerPrivileged_callForwarding_DialogProceed() {
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.setData(Uri.fromParts("tel", "*21*1234567#", null));
+        intent.putExtra(CallIntentProcessor.KEY_INITIATING_USER, UserHandle.CURRENT);
+
+        // Default dialer
+        when(mDefaultDialerCache.isDefaultOrSystemDialer(eq(TEST_PACKAGE_NAME),
+                anyInt())).thenReturn(true);
+
+        mCallIntentProcessor.processIntent(intent, TEST_PACKAGE_NAME);
+
+        // Verify that the dialog is launched via startActivityAsUser
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+
+        // Extract the ResultReceiver
+        Intent dialogIntent = intentCaptor.getValue();
+        ResultReceiver receiver = dialogIntent.getParcelableExtra(
+                UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+                ResultReceiver.class);
+
+        // Verify that startOutgoingCall is not called yet
+        verify(mCallsManager, never()).startOutgoingCall(any(), any(), any(), any(), any(),
+                anyString());
+
+        // Simulate user tapping the Forward Calls
+        receiver.send(Activity.RESULT_OK, null);
+
+        // Flush the handler associated with the ResultReceiver
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), 5000);
+
+        // Verify startOutgoingCall IS called
+        verify(mCallsManager).startOutgoingCall(any(Uri.class), any(), any(Bundle.class),
+                eq(UserHandle.CURRENT), eq(intent), eq(TEST_PACKAGE_NAME));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    public void testDangerousCall_dialerPrivileged_callForwarding_DialogCancel() {
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.setData(Uri.fromParts("tel", "*21*1234567#", null));
+        intent.putExtra(CallIntentProcessor.KEY_INITIATING_USER, UserHandle.CURRENT);
+
+        // Default dialer
+        when(mDefaultDialerCache.isDefaultOrSystemDialer(eq(TEST_PACKAGE_NAME),
+                anyInt())).thenReturn(true);
+
+        mCallIntentProcessor.processIntent(intent, TEST_PACKAGE_NAME);
+
+        // Verify that the dialog is launched via startActivityAsUser
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+
+        // Extract the ResultReceiver
+        Intent dialogIntent = intentCaptor.getValue();
+        ResultReceiver receiver = dialogIntent.getParcelableExtra(
+                UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+                ResultReceiver.class);
+
+        // Simulate user tapping the Cancel button
+        receiver.send(Activity.RESULT_CANCELED, null);
+
+        // Flush the handler associated with the ResultReceiver
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), 5000);
+
+        /// Verify that the call does not proceed as normal
+        verify(mCallsManager, never()).startOutgoingCall(any(), any(), any(), any(), any(),
+                anyString());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    public void testDangerousCall_dialerPrivileged_otherDangerousCode_noDialog() {
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.setData(Uri.parse("tel:*60"));
+        intent.putExtra(CallIntentProcessor.KEY_INITIATING_USER, UserHandle.CURRENT);
+
+        // Default dialer
+        when(mDefaultDialerCache.isDefaultOrSystemDialer(eq(TEST_PACKAGE_NAME),
+                anyInt())).thenReturn(true);
+
+        mCallIntentProcessor.processIntent(intent, TEST_PACKAGE_NAME);
+
+        // Verify startOutgoingCall IS called immediately (no dialog shown)
+        verify(mCallsManager).startOutgoingCall(any(Uri.class), any(), any(Bundle.class),
+                eq(UserHandle.CURRENT), eq(intent), eq(TEST_PACKAGE_NAME));
+        verify(mContext, never()).startActivityAsUser(any(), any());
     }
 
     @Test

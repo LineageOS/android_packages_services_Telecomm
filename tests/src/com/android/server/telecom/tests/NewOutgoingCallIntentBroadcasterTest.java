@@ -19,6 +19,7 @@ package com.android.server.telecom.tests;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -54,6 +55,7 @@ import android.telephony.TelephonyManager;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.DefaultDialerCache;
@@ -69,14 +71,21 @@ import com.android.server.telecom.flags.FeatureFlags;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+
 @RunWith(JUnit4.class)
 public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
+
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final Uri TEST_URI = Uri.parse("tel:16505551212");
 
     @Mock private CallsManager mCallsManager;
@@ -334,6 +343,30 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
         int result = processIntent(intent, false).disconnectCause;
         assertEquals(DisconnectCause.NOT_DISCONNECTED, result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    public void testDangerousMmiCodeWithDefaultDialer_showCallForwardingConfirmationDialog() {
+        Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
+        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertTrue(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    public void testDangerousVerticalCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.parse("tel:*77");
+        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
     }
 
     @SmallTest

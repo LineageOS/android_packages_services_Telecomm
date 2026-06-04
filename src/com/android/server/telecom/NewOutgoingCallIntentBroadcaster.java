@@ -17,9 +17,6 @@
 package com.android.server.telecom;
 
 import android.Manifest;
-import android.app.Activity;
-import android.app.BroadcastOptions;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -35,6 +32,7 @@ import android.telephony.DisconnectCause;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 
+import com.android.internal.telecom.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.callredirection.CallRedirectionProcessor;
@@ -55,7 +53,7 @@ import com.android.server.telecom.callredirection.CallRedirectionProcessor;
  * Calls to emergency numbers are still broadcast for informative purposes. The call is placed
  * prior to sending ACTION_NEW_OUTGOING_CALL and cannot be redirected nor prevented.
  */
-@VisibleForTesting
+@VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
 public class NewOutgoingCallIntentBroadcaster {
     /**
      * Legacy string constants used to retrieve gateway provider extras from intents. These still
@@ -91,12 +89,14 @@ public class NewOutgoingCallIntentBroadcaster {
         public boolean sendBroadcast = true;
         // True for requesting call redirection, false for not requesting it.
         public boolean requestRedirection = true;
+        // True for call forwarding USSD codes.
+        public boolean showCallForwardingConfirmationDialog = false;
         public int disconnectCause = DisconnectCause.NOT_DISCONNECTED;
         String number;
         Uri callingAddress;
     }
 
-    @VisibleForTesting
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     public NewOutgoingCallIntentBroadcaster(Context context, CallsManager callsManager,
             Intent intent, PhoneNumberUtilsAdapter phoneNumberUtilsAdapter,
             boolean isDefaultPhoneApp, DefaultDialerCache defaultDialerCache, MmiUtils mmiUtils,
@@ -125,7 +125,7 @@ public class NewOutgoingCallIntentBroadcaster {
      * @return {@link DisconnectCause#NOT_DISCONNECTED} if the call succeeded, and an appropriate
      *         {@link DisconnectCause} if the call did not, describing why it failed.
      */
-    @VisibleForTesting
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     public CallDisposition evaluateCall() {
         CallDisposition result = new CallDisposition();
 
@@ -210,8 +210,7 @@ public class NewOutgoingCallIntentBroadcaster {
                     result.requestRedirection = false;
                 }
             } else if (mMmiUtils.isDangerousMmiOrVerticalCode(Uri.fromParts(
-                    handle.getScheme(),
-                    number, null))) {
+                    handle.getScheme(), number, null))) {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this,
                             "Potentially dangerous MMI code %s with CALL Intent %s can only be "
@@ -221,6 +220,10 @@ public class NewOutgoingCallIntentBroadcaster {
                     launchSystemDialer(intent.getData());
                     result.disconnectCause = DisconnectCause.OUTGOING_CANCELED;
                     return result;
+                } else if (Flags.callForwardingConfirmationDialog()
+                        && MmiUtils.isCallForwardingMmiCode(Uri.fromParts(
+                                handle.getScheme(), number, null))) {
+                    result.showCallForwardingConfirmationDialog = true;
                 }
             }
         } else if (Intent.ACTION_CALL_EMERGENCY.equals(action)) {
