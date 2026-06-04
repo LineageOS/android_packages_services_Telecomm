@@ -20,6 +20,8 @@ import static com.android.server.telecom.callfiltering.CallFilteringResult.DND_N
 import static com.android.server.telecom.callfiltering.CallFilteringResult.DND_NOT_SUPPRESSED;
 import static com.android.server.telecom.callfiltering.CallFilteringResult.DND_SUPPRESSED;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.android.server.telecom.callfiltering.CallFilteringResult;
 
@@ -66,5 +68,21 @@ public class CallFilteringResultTest {
         assertEquals(DND_NOT_SUPPRESSED,
                 CallFilteringResult.getCombinedDndSuppressionStatus(
                         DND_NOT_SUPPRESSED, DND_NOT_SUPPRESSED));
+    }
+
+    @Test
+    public void testCombineRejectAsMissed() {
+        CallFilteringResult r1 = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setShouldRejectAsMissed(true)
+                .build();
+        CallFilteringResult r2 = new CallFilteringResult.Builder()
+                .setShouldAllowCall(true)
+                .build();
+        CallFilteringResult combined = r1.combine(r2);
+        assertFalse(combined.shouldAllowCall);
+        assertTrue(combined.shouldReject);
+        assertTrue(combined.shouldRejectAsMissed);
     }
 }

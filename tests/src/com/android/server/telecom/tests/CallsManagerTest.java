@@ -96,6 +96,9 @@ import android.telephony.PhoneCapability;
 import android.telephony.TelephonyManager;
 import android.util.ArraySet;
 import android.util.Pair;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.annotations.DisableFlags;
+import com.android.server.telecom.CallLogManager;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
@@ -356,6 +359,7 @@ public class CallsManagerTest extends TelecomTestCase {
     @Mock private FeatureFlags mFeatureFlags;
     @Mock private com.android.internal.telephony.flags.FeatureFlags mTelephonyFlags;
     @Mock private IncomingCallFilterGraph mIncomingCallFilterGraph;
+    @Mock private CallLogManager mCallLogManagerMock;
     @Mock private Context mMockCreateContextAsUser;
     @Mock private UserManager mMockCurrentUserManager;
     @Mock private IConnectionService mIConnectionService;
@@ -372,6 +376,7 @@ public class CallsManagerTest extends TelecomTestCase {
     @Mock private Resources mMockResources;
     private CallsManager mCallsManager;
     private TestScheduledExecutorService mTestScheduledExecutorService;
+
 
     @Override
     @Before
@@ -4531,6 +4536,55 @@ public class CallsManagerTest extends TelecomTestCase {
             // Pass through
         }
         return result;
+    }
+
+
+    @SmallTest
+    @Test
+    @EnableFlags(android.telecom.flags.Flags.FLAG_REJECT_AS_MISSED_API)
+    public void testCallScreeningServiceRejectAsMissed_FlagEnabled() throws Exception {
+        mCallsManager.setCallLogManager(mCallLogManagerMock);
+
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallScreeningComponentName("com.foo/.Blah")
+                .setCallScreeningAppName("Blah")
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .setShouldRejectAsMissed(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        verify(mCallLogManagerMock).logCallIfNotSelfManaged(eq(callSpy),
+                eq(android.provider.CallLog.Calls.MISSED_TYPE),
+                eq(true), eq(result));
+    }
+
+    @SmallTest
+    @Test
+    @DisableFlags(android.telecom.flags.Flags.FLAG_REJECT_AS_MISSED_API)
+    public void testCallScreeningServiceRejectAsMissed_FlagDisabled() throws Exception {
+        mCallsManager.setCallLogManager(mCallLogManagerMock);
+
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallScreeningComponentName("com.foo/.Blah")
+                .setCallScreeningAppName("Blah")
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .setShouldRejectAsMissed(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        verify(mCallLogManagerMock).logCallIfNotSelfManaged(eq(callSpy),
+                eq(android.provider.CallLog.Calls.BLOCKED_TYPE),
+                eq(true), eq(result));
     }
 
     protected interface Condition {

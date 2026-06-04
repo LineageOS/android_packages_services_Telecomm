@@ -28,6 +28,7 @@ import android.provider.CallLog;
 import android.telecom.Log;
 import android.telecom.ParcelableCallResponse;
 import android.telecom.TelecomManager;
+import android.telecom.flags.Flags;
 
 import com.android.internal.telecom.ICallScreeningAdapter;
 import com.android.internal.telecom.ICallScreeningService;
@@ -126,6 +127,8 @@ public class CallScreeningServiceFilter extends CallFilter {
                             .setShouldAddToCallLog(!response.shouldSkipCallLog()
                                     || packageTypeShouldAdd(mPackageType))
                             .setShouldShowNotification(!response.shouldSkipNotification())
+                            .setShouldRejectAsMissed(Flags.rejectAsMissedApi()
+                                    && response.shouldRejectAsMissed())
                             .setCallBlockReason(CallLog.Calls.BLOCK_REASON_CALL_SCREENING_SERVICE)
                             .setCallScreeningAppName(mAppName)
                             .setCallScreeningComponentName(componentName.flattenToString())
