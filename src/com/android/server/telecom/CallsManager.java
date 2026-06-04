@@ -19,6 +19,7 @@ package com.android.server.telecom;
 import static android.provider.CallLog.Calls.AUTO_MISSED_EMERGENCY_CALL;
 import static android.provider.CallLog.Calls.AUTO_MISSED_MAXIMUM_DIALING;
 import static android.provider.CallLog.Calls.AUTO_MISSED_MAXIMUM_RINGING;
+import static android.provider.CallLog.Calls.AUTO_MISSED_UNWANTED;
 import static android.provider.CallLog.Calls.MISSED_REASON_NOT_MISSED;
 import static android.provider.CallLog.Calls.USER_MISSED_CALL_FILTERS_TIMEOUT;
 import static android.provider.CallLog.Calls.USER_MISSED_CALL_SCREENING_SERVICE_SILENCED;
@@ -4629,7 +4630,11 @@ public class CallsManager extends Call.ListenerBase
         }
         if (call.getState() == CallState.RINGING
                 || call.getState() == CallState.SIMULATED_RINGING) {
-            if (call.getStartRingTime() > 0
+            if (android.telecom.flags.Flags.unwantedCallIndication()
+                    && DisconnectCause.REASON_UNWANTED.equals(disconnectCause.getReason())) {
+                Log.i(this, "markCallAsDisconnected; callid=%s, unwanted call.", call.getId());
+                call.setMissedReason(AUTO_MISSED_UNWANTED);
+            } else if (call.getStartRingTime() > 0
                     && (mClockProxy.elapsedRealtime() - call.getStartRingTime())
                     < SHORT_RING_THRESHOLD) {
                 Log.i(this, "markCallAsDisconnected; callid=%s, short ring.", call.getId());

@@ -308,6 +308,12 @@ public class MissedCallNotifierImpl extends CallsManagerListenerBase implements 
                     callInfo == null ? null : callInfo.getPhoneNumber())
             .putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                     callInfo == null ? null : callInfo.getPhoneAccountHandle());
+
+        if (android.telecom.flags.Flags.unwantedCallIndication() && callInfo != null) {
+            intent.putExtra(TelecomManager.EXTRA_NOTIFICATION_MISSED_REASON,
+                    callInfo.getMissedReason());
+        }
+
         if (missedCallCount == 1 && callInfo != null) {
             final Uri handleUri = callInfo.getHandle();
             String handle = handleUri == null ? null : handleUri.getSchemeSpecificPart();
