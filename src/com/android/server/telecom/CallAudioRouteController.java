@@ -224,15 +224,9 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                                 () -> {
                                     AudioRoute telecomRoute =
                                             mapAudioModeRouteToTelecomRoute(newRoute);
-                                    if (telecomRoute != null) {
-                                        Log.i(CallAudioRouteController.this,
-                                                "External route change to %s", telecomRoute);
-                                        mIsPending = true;
-                                        mPendingAudioRoute.overrideDestRoute(telecomRoute);
-                                        mPendingAudioRoute.setActive(mIsActive);
-                                        setCurrentCommunicationDevice(telecomRoute.getInfo());
-                                        handleExitPendingRoute();
-                                    }
+                                    Log.i(CallAudioRouteController.this,
+                                            "External route change to %s", telecomRoute);
+                                    setAudioRouteResult(telecomRoute);
                                 });
                     }
                 }
@@ -267,12 +261,9 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                                     if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
                                         AudioRoute telecomRoute =
                                                 mapAudioModeRouteToTelecomRoute(route);
-                                        if (telecomRoute != null) {
-                                            getPendingAudioRoute().overrideDestRoute(telecomRoute);
-                                            getPendingAudioRoute().setActive(mIsActive);
-                                            setCurrentCommunicationDevice(telecomRoute.getInfo());
-                                        }
-                                        handleExitPendingRoute();
+                                        Log.i(CallAudioRouteController.this,
+                                                "Routing success: %s", telecomRoute);
+                                        setAudioRouteResult(telecomRoute);
                                     } else {
                                         Log.w(CallAudioRouteController.this,
                                                 "Routing failed: %d", status);
@@ -294,7 +285,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private AnomalyReporterAdapter mAnomalyReporterAdapter;
     private boolean mIsScoManagedByAudio;
 
-    private boolean isCallAudioRouteRf() {
+    public boolean isCallAudioRouteRf() {
         return com.android.internal.telecom.flags.Flags.callAudioRouteRf() && mIsScoManagedByAudio;
     }
 
@@ -927,6 +918,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
 
                 mIsActive = isDestRouteActive;
                 mIsPending = true;
+                mPendingAudioRoute.overrideDestRoute(destRoute);
+                mPendingAudioRoute.setActive(mIsActive);
                 return;
             } else {
                 // should not happen
@@ -2991,6 +2984,18 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             return new AudioModeSession.AudioRoute.Builder(new AudioDeviceAttributes(info)).build();
         }
         return null;
+    }
+
+    @VisibleForTesting
+    public void setAudioRouteResult(AudioRoute telecomRoute) {
+        Log.i(this, "setAudioRouteResult to " + telecomRoute);
+        if (telecomRoute != null) {
+            mIsPending = true;
+            mPendingAudioRoute.overrideDestRoute(telecomRoute);
+            mPendingAudioRoute.setActive(mIsActive);
+            setCurrentCommunicationDevice(telecomRoute.getInfo());
+            handleExitPendingRoute();
+        }
     }
 
     private boolean isValidRoute(AudioRoute route) {

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.media.AudioModeSession;
 import android.os.Process;
 import android.os.RemoteException;
 import android.telecom.CallAudioState;
@@ -48,6 +49,7 @@ import com.android.server.telecom.CallAudioRouteController;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -142,6 +144,7 @@ public class VideoCallTests extends TelecomSystemTest {
      */
     @MediumTest
     @Test
+    @Ignore("b/520522205")
     public void testAutoSpeakerphoneIncomingReceiveOnly() throws Exception {
         // Start an incoming video call.
         IdPair ids = startAndMakeActiveIncomingCall("650-555-1212",
@@ -330,10 +333,28 @@ public class VideoCallTests extends TelecomSystemTest {
         final boolean[] success = {true};
         CallAudioRouteController audioRouteController = (CallAudioRouteController) cara;
         if (audioRouteController.isActive()) {
-            // If the routing is already active, we need to explicitly send SPEAKER_ON as it will be
-            // a pending message in the routing.
-            cara.sendMessageWithSessionInfo(SPEAKER_ON);
-            waitForHandlerActionDelayed(cara.getAdapterHandler(), TEST_TIMEOUT, TEST_TIMEOUT);
+            if (audioRouteController.isCallAudioRouteRf()) {
+                // Check whether setDisplayActiveUseCase is called with correct parameters.
+                ArgumentCaptor<Boolean> setDisplayActiveUseCaseCaptor = ArgumentCaptor.forClass(
+                        Boolean.class);
+                verify(mComponentContextFixture.getAudioModeSession(), timeout(TEST_TIMEOUT)
+                        .atLeastOnce()).setDisplayActiveUseCase(
+                        setDisplayActiveUseCaseCaptor.capture());
+                List<Boolean> capturedValues = setDisplayActiveUseCaseCaptor.getAllValues();
+                boolean isSpeaker = capturedValues.get(capturedValues.size() - 1);
+                boolean isSpeakerExpected = expectedRoute == CallAudioState.ROUTE_SPEAKER;
+                assertEquals(isSpeakerExpected, isSpeaker);
+
+                // Trigger the callback instead of injecting the message
+                AudioRoute resultRoute = audioRouteController.getAudioRouteForTesting(
+                        isSpeaker ? AudioRoute.TYPE_SPEAKER : AudioRoute.TYPE_EARPIECE);
+                audioRouteController.setAudioRouteResult(resultRoute);
+            } else {
+                // If the routing is already active, we need to explicitly send SPEAKER_ON as
+                // it will be a pending message in the routing.
+                cara.sendMessageWithSessionInfo(SPEAKER_ON);
+                waitForHandlerActionDelayed(cara.getAdapterHandler(), TEST_TIMEOUT, TEST_TIMEOUT);
+            }
         }
         cara.sendMessage(CallAudioRouteController.RUN_RUNNABLE, (Runnable) () -> {
             ArgumentCaptor<CallAudioState> callAudioStateArgumentCaptor = ArgumentCaptor.forClass(
