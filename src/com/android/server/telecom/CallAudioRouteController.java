@@ -1986,14 +1986,17 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             boolean isExplicitUserRequest, boolean includeBluetooth, String btAddressToExclude) {
         if (shouldIgnoreActionForCrs("getPreferredAudioRouteFromDefault")) return mSpeakerDockRoute;
         boolean skipEarpiece = false;
-        Call foregroundCall = mCallAudioManager.getForegroundCall();
         if (!isExplicitUserRequest) {
             synchronized (mTelecomLock) {
+                Call foregroundCall = mCallAudioManager.getForegroundCall();
                 skipEarpiece =
                         foregroundCall != null
                                 && foregroundCall.isActiveFocus()
                                 && VideoProfile.isVideo(foregroundCall.getVideoState());
-                Log.i(this, "skipEarpiece for video call?" + skipEarpiece);
+                Log.i(this, "skip earpiece for video call: fg: %s, has active focus: %b, isVideo: "
+                        + "%b", foregroundCall, foregroundCall != null ?
+                        foregroundCall.isActiveFocus() : false, foregroundCall != null
+                        ? VideoProfile.isVideo(foregroundCall.getVideoState()) : false);
             }
         }
         // Route to earpiece, wired, or speaker route if there are not bluetooth routes or if there
