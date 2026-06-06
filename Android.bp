@@ -19,41 +19,305 @@ filegroup {
     path: "src",
 }
 
+filegroup {
+    name: "service-telecom-api-internal-srcs",
+    srcs: ["src/android/**/*.java"],
+    path: "src",
+}
+
+filegroup {
+    name: "service-telecom-internal-srcs",
+    srcs: ["src/com/**/*.java"],
+    path: "src",
+}
+
+soong_config_module_type {
+    name: "telecom_am_availability_src_config",
+    module_type: "filegroup_defaults",
+    config_namespace: "ANDROID",
+    bool_variables: [
+        "release_telecom_mainline_module",
+    ],
+    properties: [
+        "srcs",
+    ],
+}
+
+telecom_am_availability_src_config {
+    name: "telecom_am_mainline_deps_src_default",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            srcs: [],
+            conditions_default: {
+                srcs: [
+                    "legacy-src/com/android/server/telecom/callsequencing/voip/VoipCallMonitor.java",
+                ],
+            },
+        },
+    },
+}
+
+telecom_am_availability_src_config {
+    name: "telecom_am_mainline_test_deps_src_default",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            srcs: [
+                "tests/src/com/android/server/telecom/tests/VoipCallMonitorTest.java",
+            ],
+            conditions_default: {
+                srcs: [
+                    "tests/legacy-src/com/android/server/telecom/tests/VoipCallMonitorTest.java",
+                ],
+            },
+        },
+    },
+}
+
+telecom_am_availability_src_config {
+    name: "telecom_am_mainline_exclude_test_deps_src_default",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            srcs: [
+                "tests/legacy-src/com/android/server/telecom/tests/VoipCallMonitorTest.java",
+            ],
+            conditions_default: {
+                srcs: [
+                    "tests/src/com/android/server/telecom/tests/VoipCallMonitorTest.java",
+                ],
+            },
+        },
+    },
+}
+
+soong_config_module_type {
+    name: "telecom_ut_availability_jarjar_config",
+    module_type: "java_defaults",
+    config_namespace: "ANDROID",
+    bool_variables: [
+        "release_telecom_mainline_module",
+    ],
+    properties: [
+        "jarjar_rules",
+        "static_libs",
+    ],
+}
+
+telecom_ut_availability_jarjar_config {
+    name: "telecom_ut_mainline_jarjar_default",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            jarjar_rules: ":framework-telecom-jarjar-rules",
+            static_libs: [
+                "modules-utils-binary-xml",
+                "modules-utils-shell-command-handler",
+                "android.app.privatecompute.flags-aconfig-java-export",
+                "modules-utils-build",
+                "modules-utils-infra",
+            ],
+        },
+    },
+}
+
+soong_config_module_type {
+    name: "telecom_ut_fwk_internal_deps_config",
+    module_type: "filegroup_defaults",
+    config_namespace: "ANDROID",
+    bool_variables: [
+        "release_telecom_mainline_module",
+    ],
+    properties: [
+        "srcs",
+    ],
+}
+
+telecom_ut_fwk_internal_deps_config {
+    name: "telecom_ut_fwk_internal_deps_srcs_default",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            srcs: [":framework-telecom-internal-sources"],
+        },
+    },
+}
+
+filegroup {
+    name: "telecom_am_mainline_deps_srcs",
+    defaults: [
+        "telecom_am_mainline_deps_src_default",
+    ],
+}
+
+filegroup {
+    name: "telecom_am_mainline_test_deps_srcs",
+    defaults: [
+        "telecom_am_mainline_test_deps_src_default",
+    ],
+}
+
+filegroup {
+    name: "telecom_am_mainline_exclude_test_deps_srcs",
+    defaults: [
+        "telecom_am_mainline_exclude_test_deps_src_default",
+    ],
+}
+
+filegroup {
+    name: "telecom_ut_fwk_internal_deps_srcs",
+    defaults: [
+        "telecom_ut_fwk_internal_deps_srcs_default",
+    ],
+}
+
+java_library {
+    name: "telecom-proto-enums",
+    srcs: [
+        ":srcs_telecom_proto_enums",
+    ],
+    libs: [
+        "framework-statsd.stubs.module_lib",
+        "androidx.annotation_annotation",
+    ],
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "36",
+    sdk_version: "system_server_current",
+    visibility: [
+        "//packages/modules/Telephony/telecom:__subpackages__",
+    ],
+    proto: {
+        type: "stream",
+    },
+}
+
+java_library {
+    name: "telecom-proto",
+    srcs: [
+        ":statslog-telecom-java-gen",
+        "proto/**/*.proto",
+    ],
+    libs: [
+        "framework-statsd.stubs.module_lib",
+        "androidx.annotation_annotation",
+    ],
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "36",
+    sdk_version: "system_server_current",
+    visibility: [
+        "//packages/modules/Telephony/telecom:__subpackages__",
+    ],
+    proto: {
+        type: "nano",
+        local_include_dirs: ["proto/"],
+        output_params: ["optional_field_style=accessors"],
+    },
+}
+
+android_library {
+    name: "telecom-resources",
+    manifest: "AndroidManifestLib.xml",
+    resource_dirs: ["res"],
+    min_sdk_version: "36",
+    sdk_version: "system_server_current",
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    // Do not try to optimize out resources in this library.
+    use_resource_processor: false,
+    visibility: [
+        "//packages/modules/Telephony/telecom:__subpackages__",
+    ],
+}
+
 android_library {
     name: "TelecomLib",
     manifest: "AndroidManifestLib.xml",
     srcs: [
         "src/**/*.java",
+        "legacy-src/com/android/server/telecom/components/TelecomService.java", // This is needed for the platform path.
         ":statslog-telecom-java-gen",
         "proto/**/*.proto",
+        ":framework-telecom-aidl-internal-sources",
+        ":framework-telecom-aidl-export-sources",
+        ":telecom_ut_fwk_internal_deps_srcs",
     ],
+    exclude_srcs: [
+        "src/com/android/server/telecom/components/TelecomService.java", // This should only be used by the mainline path.
+    ],
+    aidl: {
+        include_dirs: [
+            "frameworks/native/aidl/gui", // For Surface.java
+            "frameworks/libs/modules-utils/java", // ParceledListSlice
+        ],
+    },
     static_libs: [
         "androidx.annotation_annotation",
         "androidx.core_core",
-        "telecom_flags_core_java_lib",
         "modules-utils-handlerexecutor",
+        "modules-utils-list-slice",
+        "telecom_module_bugfix_flags-java",
     ],
+    libs: [
+        "framework-telecom.impl",
+        "services.core",
+        "android.app.privatecompute.flags-aconfig-java-export",
+    ],
+    min_sdk_version: "36",
     resource_dirs: ["res"],
     proto: {
         type: "nano",
         local_include_dirs: ["proto/"],
         output_params: ["optional_field_style=accessors"],
     },
-    platform_apis: true,
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
+}
+
+// Build the Telecom service.
+android_app {
+    name: "TelecomShim",
+    manifest: "shim/AndroidManifest.xml",
+    resource_dirs: [],
+    srcs: [
+        "shim/src/com/android/server/telecom/components/UserCallActivity.java",
+        "src/com/android/server/telecom/components/TelecomService.java",
+        ":telecom-service-init-sources",
+    ],
+    libs: [
+        "framework-annotations-lib",
+        "framework-telecom.stubs.module_lib",
+        "telecom_module_flags-java",
+    ],
+    min_sdk_version: "36",
+    sdk_version: "module_current",
+    certificate: "platform",
+    privileged: true,
+    optimize: {
+        enabled: false,
+    },
 }
 
 // Build the Telecom service.
 android_app {
     name: "Telecom",
     srcs: [
+        ":telecom_am_mainline_deps_srcs",
     ],
     static_libs: [
         "TelecomLib",
+        "android.app.privatecompute.flags-aconfig-java-export",
     ],
+    jarjar_rules: "jarjar-rules.txt",
     libs: [
         "services",
     ],
     resource_dirs: [],
+    min_sdk_version: "36",
     platform_apis: true,
     certificate: "platform",
     privileged: true,
@@ -62,16 +326,150 @@ android_app {
     },
 }
 
+android_app {
+    name: "TelecomUi",
+    manifest: "TelecomUi/AndroidManifest.xml",
+    srcs: [
+        "TelecomUi/src/**/*.java",
+    ],
+    resource_dirs: [
+        "TelecomUi/res",
+    ],
+    static_libs: [
+        "androidx.core_core",
+        "shared-telecom-lib",
+        "telecom-strings", // All strings and translations
+        "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
+    ],
+    libs: [
+        "framework-telecom.stubs.module_lib",
+        "framework-annotations-lib", // For @Nullable, @VisibleForTesting
+    ],
+    certificate: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ":com.android.telecomui.certificate",
+        default: "platform",
+    }),
+    preinstall_allowlist: ":preinstalled-packages-com.android.server.telecomui.xml",
+    privileged: true,
+    privapp_allowlist: ":privapp_allowlist_com.android.server.telecomui",
+    sdk_version: "module_current",
+    optimize: {
+        proguard_flags_files: ["proguard.flags"],
+        optimize: true,
+        shrink_resources: true,
+    },
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "36",
+    updatable: true,
+}
+
+// APK to hold all the telecom overlayable resources.
+android_app {
+    name: "TelecomServiceResources",
+    manifest: "AndroidManifestServiceResources.xml",
+    sdk_version: "module_current",
+    min_sdk_version: "36",
+    resource_dirs: ["res"],
+    privileged: true,
+    export_package_resources: true,
+    certificate: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ":com.android.telecom.resources.certificate",
+        default: "platform",
+    }),
+    preinstall_allowlist: ":preinstalled-packages-com.android.server.telecom.resources.xml",
+    updatable: true,
+    apex_available: [
+        "com.android.telephonycore",
+    ],
+}
+
+android_library {
+    name: "shared-telecom-lib",
+    manifest: "AndroidManifestLib.xml",
+    srcs: [
+        "src/com/android/server/telecom/settings/BlockedNumbersUtil.java",
+        "src/com/android/server/telecom/ui/UiConstants.java",
+        "src/com/android/server/telecom/QuickResponseUtils.java",
+    ],
+    static_libs: [
+        "telecom-resource-id-lib",
+        "telecom_flags_core_java_lib",
+    ],
+    libs: [
+        "framework-annotations-lib",
+        "framework-telecom.stubs.module_lib",
+        "telecom-strings",
+    ],
+    sdk_version: "module_current",
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "36",
+}
+
+// Contains all Strings and translations
+android_library {
+    name: "telecom-strings",
+    manifest: "AndroidManifestLib.xml",
+    srcs: [
+        "res/values*/strings.xml",
+    ],
+    sdk_version: "module_current",
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "36",
+}
+
 // Build telecom util static lib
 java_library_static {
     name: "telecom-util-lib",
     srcs: [
         "src/com/android/server/telecom/util/*.java",
     ],
+    libs: [
+        "framework-annotations-lib",
+        "framework-telecom.stubs.module_lib",
+        "android.app.privatecompute.flags-aconfig-java-export",
+    ],
+    static_libs: [
+        "telecom_flags_core_java_lib",
+        "telecom_module_flags-java",
+        "telecom-resource-id-lib",
+    ],
+    sdk_version: "module_current",
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.telephonycore",
+    ],
+    min_sdk_version: "36",
+}
+
+java_library_static {
+    name: "telecom-resource-id-lib",
+    srcs: [
+        "src/com/android/server/telecom/TelecomResourceId.java",
+    ],
+    libs: [
+        "framework-annotations-lib",
+    ],
+    sdk_version: "module_current",
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.telephonycore",
+    ],
+    min_sdk_version: "36",
 }
 
 android_test {
     name: "TelecomUnitTests",
+    defaults: ["telecom_ut_mainline_jarjar_default"],
     static_libs: [
         "TelecomLib",
         "android-ex-camera2",
@@ -85,9 +483,17 @@ android_test {
         "androidx.fragment_fragment",
         "androidx.test.ext.junit",
         "platform-compat-test-rules",
+        "services.core",
+        "android.app.privatecompute.flags-aconfig-java-export",
     ],
     srcs: [
         "tests/src/**/*.java",
+        ":telecom_am_mainline_deps_srcs",
+        ":telecom_am_mainline_test_deps_srcs",
+        ":telecom_ut_fwk_internal_deps_srcs",
+    ],
+    exclude_srcs: [
+        ":telecom_am_mainline_exclude_test_deps_srcs",
     ],
     resource_dirs: [
         "tests/res",
@@ -107,12 +513,12 @@ android_test {
     optimize: {
         enabled: false,
     },
+    min_sdk_version: "36",
     platform_apis: true,
     certificate: "platform",
     jacoco: {
         include_filter: ["com.android.server.telecom.**"],
         exclude_filter: ["com.android.server.telecom.tests.**"],
     },
-    test_suites: ["device-tests"],
-    defaults: ["SettingsLibDefaults"],
+    test_suites: ["general-tests"],
 }

@@ -21,9 +21,9 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.telecom.Log;
+import android.util.IndentingPrintWriter;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.util.IndentingPrintWriter;
 
 import java.util.Collections;
 import java.util.Set;
@@ -77,12 +77,19 @@ public class WiredHeadsetManager {
      */
     private final Set<Listener> mListeners = Collections.newSetFromMap(
             new ConcurrentHashMap<>(8, 0.9f, 1));
+    private boolean mIsScoManagedByAudio;
 
     public WiredHeadsetManager(Context context) {
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mIsPluggedIn = isWiredHeadsetPluggedIn();
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
 
-        mAudioManager.registerAudioDeviceCallback(new WiredHeadsetCallback(), null);
+        if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && mIsScoManagedByAudio)) {
+            mAudioManager.registerAudioDeviceCallback(new WiredHeadsetCallback(), null);
+        }
     }
 
     @VisibleForTesting
@@ -101,6 +108,14 @@ public class WiredHeadsetManager {
         return mIsPluggedIn;
     }
 
+    public void refreshHeadsetStatus() {
+        boolean isPluggedIn = isWiredHeadsetPluggedIn();
+        if (mIsPluggedIn != isPluggedIn) {
+            Log.i(this, "refreshHeadsetStatus: plugged in: %b -> %b", mIsPluggedIn, isPluggedIn);
+            onHeadsetPluggedInChanged(isPluggedIn);
+        }
+    }
+
     private boolean isWiredHeadsetPluggedIn() {
         AudioDeviceInfo[] devices = mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL);
         boolean isPluggedIn = false;
@@ -110,6 +125,8 @@ public class WiredHeadsetManager {
                 case AudioDeviceInfo.TYPE_WIRED_HEADSET:
                 case AudioDeviceInfo.TYPE_USB_HEADSET:
                 case AudioDeviceInfo.TYPE_USB_DEVICE:
+                case AudioDeviceInfo.TYPE_LINE_ANALOG:
+                case AudioDeviceInfo.TYPE_AUX_LINE:
                     isPluggedIn = true;
             }
             if (isPluggedIn) {

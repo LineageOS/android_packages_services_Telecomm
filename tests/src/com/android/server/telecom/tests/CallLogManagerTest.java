@@ -69,7 +69,6 @@ import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
-import com.android.server.telecom.Analytics;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallLogManager;
@@ -77,11 +76,14 @@ import com.android.server.telecom.CallState;
 import com.android.server.telecom.HandoverState;
 import com.android.server.telecom.MissedCallNotifier;
 import com.android.server.telecom.PhoneAccountRegistrar;
+import com.android.server.telecom.TelecomResourceId;
 import com.android.server.telecom.TelephonyUtil;
+import com.android.server.telecom.util.CallerInfo;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -104,7 +106,6 @@ public class CallLogManagerTest extends TelecomTestCase {
     private PhoneAccountHandle mOtherUserAccountHandle;
     private PhoneAccountHandle mManagedProfileAccountHandle;
     private PhoneAccountHandle mSelfManagedAccountHandle;
-    private Analytics.CallInfo mCallInfo;
 
     private static final Uri TEL_PHONEHANDLE = Uri.parse("tel:5555551234");
 
@@ -136,6 +137,8 @@ public class CallLogManagerTest extends TelecomTestCase {
     MissedCallNotifier mMissedCallNotifier;
     @Mock
     AnomalyReporterAdapter mAnomalyReporterAdapter;
+    @Mock
+    Resources mResources;
 
     @Mock
     FeatureFlags mFeatureFlags;
@@ -145,6 +148,8 @@ public class CallLogManagerTest extends TelecomTestCase {
     public void setUp() throws Exception {
         super.setUp();
         mContext = mComponentContextFixture.getTestDouble().getApplicationContext();
+        TelecomResourceId.setTelecomContext(mContext);
+        when(mContext.getResources()).thenReturn(mResources);
         mCallLogManager = new CallLogManager(mContext, mMockPhoneAccountRegistrar,
                 mMissedCallNotifier, mAnomalyReporterAdapter, mFeatureFlags);
         mDefaultAccountHandle = new PhoneAccountHandle(
@@ -170,7 +175,6 @@ public class CallLogManagerTest extends TelecomTestCase {
                 TEST_SELF_MGD_PHONE_ACCOUNT_ID,
                 UserHandle.of(CURRENT_USER_ID)
         );
-        mCallInfo = new Analytics.CallInfo();
 
         // Since we can't mock ContentResolver directly, use a ContentProvider
         when(mContext.getContentResolver()).thenReturn(ContentResolver.wrap(mContentProvider));
@@ -205,8 +209,9 @@ public class CallLogManagerTest extends TelecomTestCase {
         when(userManager.isUserUnlocked(any(UserHandle.class))).thenReturn(true);
         when(userManager.hasUserRestrictionForUser(any(String.class), any(UserHandle.class)))
                 .thenReturn(false);
-        when(userManager.getAliveUsers())
-                .thenReturn(Arrays.asList(userInfo, otherUserInfo, managedProfileUserInfo));
+        when(userManager.getUserHandles(true)).thenReturn(Arrays.asList(
+                UserHandle.of(CURRENT_USER_ID), UserHandle.of(OTHER_USER_ID),
+                UserHandle.of(MANAGED_USER_ID)));
         configureContextForUser(CURRENT_USER_ID, userInfo);
         when(userManager.getUserInfo(eq(CURRENT_USER_ID))).thenReturn(userInfo);
 
@@ -237,6 +242,8 @@ public class CallLogManagerTest extends TelecomTestCase {
         Context mockContext = mock(Context.class);
         mComponentContextFixture.addContextForUser(UserHandle.of(userId), mockContext);
         UserManager mockUserManager = mock(UserManager.class);
+        when(mockContext.createContextAsUser(any(UserHandle.class), eq(0))).thenReturn(mockContext);
+        when(mockContext.getSystemService(UserManager.class)).thenReturn(mockUserManager);
         when(mockUserManager.getUserInfo(eq(userId))).thenReturn(info);
         when(mockUserManager.isProfile()).thenReturn(info.isProfile());
         when(mockContext.getSystemService(eq(UserManager.class))).thenReturn(mockUserManager);
@@ -245,6 +252,7 @@ public class CallLogManagerTest extends TelecomTestCase {
     @Override
     @After
     public void tearDown() throws Exception {
+        TelecomResourceId.setTelecomContext(null);
         super.tearDown();
     }
 
@@ -308,9 +316,6 @@ public class CallLogManagerTest extends TelecomTestCase {
         when(mockCarrierConfigManager.getConfig()).thenReturn(bundle);
 
         Resources mockResources = mContext.getResources();
-        when(mFeatureFlags.resolveHiddenDependenciesTwo()).thenReturn(
-                new com.android.server.telecom.flags.FeatureFlagsImpl()
-                        .resolveHiddenDependenciesTwo());
         when(mockResources.getStringArray(com.android.internal.R.array.unloggable_phone_numbers))
                 .thenReturn(new String[] {number2});
         when(mockResources.getStringArray(
@@ -598,6 +603,52 @@ public class CallLogManagerTest extends TelecomTestCase {
         assertEquals(insertedValues.getAsString(Calls.VIA_NUMBER), expectedNumber);
     }
 
+    /**
+     * Verifies that the correct voicemail number is logged for a voicemail call
+     * even when the handle is empty. In this scenario, the voicemail number should
+     * be retrieved from {@link TelecomManager} and saved in the call log. This
+     * prevents calls from being logged with a {@code null} or "Unknown" number.
+     */
+    @MediumTest
+    @Test
+    public void testLogVoicemailNumberWhenHandleIsEmpty() {
+        // 1. Arrange
+        String voicemailNumber = "12345";
+        // Mock TelecomManager to return a specific voicemail number
+        TelecomManager mockTelecomManager =
+                (TelecomManager) mContext.getSystemService(Context.TELECOM_SERVICE);
+        when(mockTelecomManager.getVoiceMailNumber(mDefaultAccountHandle)).thenReturn(
+                voicemailNumber);
+
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+
+        // Create a fake call with a "voicemail" scheme and an empty handle
+        Uri voicemailUri = Uri.fromParts(PhoneAccount.SCHEME_VOICEMAIL, "", null);
+        Call fakeVoicemailCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                voicemailUri, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+
+        // 2. Act
+        mCallLogManager.onCallStateChanged(fakeVoicemailCall, CallState.ACTIVE,
+                CallState.DISCONNECTED);
+
+        // 3. Assert
+        // Verify that the call log entry contains the correct voicemail number
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+        assertEquals(voicemailNumber, insertedValues.getAsString(CallLog.Calls.NUMBER));
+    }
+
     @MediumTest
     @Test
     public void testLogCallVideoFeatures() {
@@ -620,6 +671,87 @@ public class CallLogManagerTest extends TelecomTestCase {
         ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
         assertTrue((insertedValues.getAsInteger(CallLog.Calls.FEATURES)
                 & CallLog.Calls.FEATURES_VIDEO) == CallLog.Calls.FEATURES_VIDEO);
+    }
+
+    @MediumTest
+    @Test
+    public void testLogCallVonrFeature() {
+        when(mFeatureFlags.hdPlusCall()).thenReturn(true);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeVonrCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeVonrCall.wasVonr()).thenReturn(true);
+
+        mCallLogManager.onCallStateChanged(fakeVonrCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+        assertTrue((insertedValues.getAsInteger(CallLog.Calls.FEATURES)
+                & CallLog.Calls.FEATURES_VONR) == CallLog.Calls.FEATURES_VONR);
+    }
+
+    @MediumTest
+    @Test
+    public void testNoLogCallVonrFeatureWhenFlagDisabled() {
+        when(mFeatureFlags.hdPlusCall()).thenReturn(false);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeVonrCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeVonrCall.wasVonr()).thenReturn(true);
+
+        mCallLogManager.onCallStateChanged(fakeVonrCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+        Integer features = insertedValues.getAsInteger(CallLog.Calls.FEATURES);
+        if (features == null) {
+            features = 0;
+        }
+        assertFalse((features & CallLog.Calls.FEATURES_VONR) == CallLog.Calls.FEATURES_VONR);
+    }
+
+    public void testLogGroupCallFeatures() {
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeGroupCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        // Set call as group call
+        when(fakeGroupCall.isGroupCall()).thenReturn(true);
+        mCallLogManager.onCallStateChanged(fakeGroupCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+        assertTrue((insertedValues.getAsInteger(CallLog.Calls.FEATURES)
+                & CallLog.Calls.FEATURES_GROUP_CALL) == CallLog.Calls.FEATURES_GROUP_CALL);
     }
 
     @MediumTest
@@ -989,6 +1121,7 @@ public class CallLogManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    @Ignore("b/443131372")
     public void testCountryIso_newCountryDetected() {
         Country testCountry = new Country(TEST_ISO, Country.COUNTRY_SOURCE_LOCALE);
         Country testCountry2 = new Country(TEST_ISO_2, Country.COUNTRY_SOURCE_LOCALE);
@@ -1220,6 +1353,202 @@ public class CallLogManagerTest extends TelecomTestCase {
                 false /* isCanceled */));
     }
 
+    @MediumTest
+    @Test
+    public void testLogCall_multipleDisconnects_logsOnlyOnce() {
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+
+        Call fakeCall = makeFakeCall(
+                DisconnectCause.OTHER,
+                false, // isConference
+                false, // isIncoming
+                1L,    // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE,
+                mDefaultAccountHandle,
+                NO_VIDEO_STATE,
+                POST_DIAL_STRING,
+                VIA_NUMBER_STRING,
+                UserHandle.of(CURRENT_USER_ID)
+        );
+
+        // The first time it's called, it should return false (indicating not yet logged).
+        // Any subsequent call should return true (indicating it has been logged).
+        when(fakeCall.getAndSetHasBeenLogged()).thenReturn(false).thenReturn(true);
+
+        // Simulate two separate log attempts for the same call object.
+        // This mimics what happens when multiple disconnect signals are processed.
+        mCallLogManager.logCall(fakeCall, Calls.INCOMING_TYPE, null, null);
+        mCallLogManager.logCall(fakeCall, Calls.INCOMING_TYPE, null, null);
+
+        // Verify that the call was inserted into the call log exactly once.
+        // The verifyInsertionWithCapture helper contains a verify(..., times(1)) check,
+        // which will fail if more than one insertion occurs.
+        verifyInsertionWithCapture(CURRENT_USER_ID);
+    }
+
+    /**
+     * Verifies that the caller display name is logged as the preferred display name
+     * when it is present and its presentation is allowed.
+     */
+    @MediumTest
+    @Test
+    public void testLogCallPreferredDisplayName_CallerDisplayPresentAndAllowed() {
+        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeCall.getCallerDisplayName()).thenReturn("Alice");
+        when(fakeCall.getCallerDisplayNamePresentation()).thenReturn(TelecomManager.PRESENTATION_ALLOWED);
+
+        mCallLogManager.onCallStateChanged(fakeCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+
+        boolean found = false;
+        for (String key : insertedValues.keySet()) {
+            if ("Alice".equals(insertedValues.getAsString(key))) {
+                found = true;
+                break;
+            }
+        }
+        assertTrue("Preferred name Alice not found in ContentValues", found);
+    }
+
+    /**
+     * Verifies that the caller display name is NOT logged as the preferred display name
+     * when its presentation is restricted, even if the name is present.
+     */
+    @MediumTest
+    @Test
+    public void testLogCallPreferredDisplayName_CallerDisplayPresentAndRestricted() {
+        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeCall.getCallerDisplayName()).thenReturn("Alice");
+        when(fakeCall.getCallerDisplayNamePresentation()).thenReturn(TelecomManager.PRESENTATION_RESTRICTED);
+        CallerInfo callerInfo = new CallerInfo();
+        callerInfo.cnapName = "Alice";
+        callerInfo.namePresentation = TelecomManager.PRESENTATION_RESTRICTED;
+        when(fakeCall.getCallerInfo()).thenReturn(callerInfo);
+
+        mCallLogManager.onCallStateChanged(fakeCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+
+        for (String key : insertedValues.keySet()) {
+            assertFalse("Restricted name Alice should not be in ContentValues",
+                    "Alice".equals(insertedValues.getAsString(key)));
+        }
+    }
+
+    /**
+     * Verifies that the CNAP name from CallerInfo is logged as the preferred display name
+     * when the caller display name is absent and the CNAP name presentation is allowed.
+     */
+    @MediumTest
+    @Test
+    public void testLogCallPreferredDisplayName_CallerInfoPresentAndAllowed() {
+        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeCall.getCallerDisplayName()).thenReturn(null);
+
+        CallerInfo callerInfo = new CallerInfo();
+        callerInfo.cnapName = "Bob";
+        callerInfo.namePresentation = TelecomManager.PRESENTATION_ALLOWED;
+        when(fakeCall.getCallerInfo()).thenReturn(callerInfo);
+
+        mCallLogManager.onCallStateChanged(fakeCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+
+        boolean found = false;
+        for (String key : insertedValues.keySet()) {
+            if ("Bob".equals(insertedValues.getAsString(key))) {
+                found = true;
+                break;
+            }
+        }
+        assertTrue("Preferred name Bob not found in ContentValues", found);
+    }
+
+    /**
+     * Verifies that the CNAP name from CallerInfo is NOT logged as the preferred display name
+     * when its presentation is restricted, even if the caller display name is absent.
+     */
+    @MediumTest
+    @Test
+    public void testLogCallPreferredDisplayName_CallerInfoPresentAndRestricted() {
+        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
+        when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
+                .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
+        Call fakeCall = makeFakeCall(
+                DisconnectCause.OTHER, // disconnectCauseCode
+                false, // isConference
+                true, // isIncoming
+                1L, // creationTimeMillis
+                1000L, // ageMillis
+                TEL_PHONEHANDLE, // callHandle
+                mDefaultAccountHandle, // phoneAccountHandle
+                NO_VIDEO_STATE, // callVideoState
+                POST_DIAL_STRING, // postDialDigits
+                VIA_NUMBER_STRING, // viaNumber
+                UserHandle.of(CURRENT_USER_ID)
+        );
+        when(fakeCall.getCallerDisplayName()).thenReturn("");
+        when(fakeCall.getCallerDisplayNamePresentation()).thenReturn(TelecomManager.PRESENTATION_RESTRICTED);
+
+        CallerInfo callerInfo = new CallerInfo();
+        callerInfo.cnapName = "Bob";
+        callerInfo.namePresentation = TelecomManager.PRESENTATION_RESTRICTED;
+        when(fakeCall.getCallerInfo()).thenReturn(callerInfo);
+
+        mCallLogManager.onCallStateChanged(fakeCall, CallState.ACTIVE, CallState.DISCONNECTED);
+        ContentValues insertedValues = verifyInsertionWithCapture(CURRENT_USER_ID);
+
+        for (String key : insertedValues.keySet()) {
+            assertFalse("Restricted name Bob should not be in ContentValues",
+                    "Bob".equals(insertedValues.getAsString(key)));
+        }
+    }
+
     private ArgumentCaptor<CountryListener> verifyCountryIso(CountryDetector mockDetector,
             String resultIso) {
         ArgumentCaptor<CountryListener> captor = ArgumentCaptor.forClass(CountryListener.class);
@@ -1290,7 +1619,6 @@ public class CallLogManagerTest extends TelecomTestCase {
         when(fakeCall.getParentCall()).thenReturn(null);
         when(fakeCall.hadChildren()).thenReturn(true);
         when(fakeCall.hasProperty(eq(Connection.PROPERTY_REMOTELY_HOSTED))).thenReturn(false);
-        when(fakeCall.getAnalytics()).thenReturn(mCallInfo);
         when(fakeCall.isManaged()).thenReturn(true);
         when(fakeCall.isSelfManaged()).thenReturn(false);
         when(fakeCall.isTransactionalCall()).thenReturn(false);

@@ -24,6 +24,7 @@ import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.UserHandle;
@@ -34,11 +35,12 @@ import android.telecom.VideoProfile;
 import android.telephony.PhoneNumberUtils;
 
 import com.android.server.telecom.CallIntentProcessor;
-import com.android.server.telecom.R;
+import com.android.server.telecom.TelecomResourceId;
 import com.android.server.telecom.TelecomSystem;
 import com.android.server.telecom.TelephonyUtil;
 import com.android.server.telecom.UserUtil;
-import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.EventStats;
+import com.android.server.telecom.metrics.EventStats.CriticalEvent;
 
 /**
  * Handles system CALL actions and forwards them to {@link CallIntentProcessor}.
@@ -58,16 +60,16 @@ import com.android.server.telecom.flags.FeatureFlags;
  * work on all non-emergency numbers just like it did pre-L.
  */
 public class UserCallIntentProcessor {
-
+    private static final int INVALID_CALL_TYPE = -1;
     private final Context mContext;
     private final UserHandle mUserHandle;
-    private FeatureFlags mFeatureFlags;
+    private final String mTelecomUiPackageName;
 
     public UserCallIntentProcessor(Context context, UserHandle userHandle,
-            FeatureFlags featureFlags) {
+            String telecomUiPackageName) {
         mContext = context;
         mUserHandle = userHandle;
-        mFeatureFlags = featureFlags;
+        mTelecomUiPackageName = telecomUiPackageName;
     }
 
     /**
@@ -112,15 +114,16 @@ public class UserCallIntentProcessor {
         }
 
        if (UserUtil.hasOutgoingCallsUserRestriction(mContext, mUserHandle, handle, isSelfManaged,
-               UserCallIntentProcessor.class.getCanonicalName(), mFeatureFlags)) {
+               mTelecomUiPackageName, UserCallIntentProcessor.class.getCanonicalName())) {
            return;
        }
 
         if (!isSelfManaged && !canCallNonEmergency &&
                 !TelephonyUtil.shouldProcessAsEmergency(mContext, handle)) {
             String reason = android.Manifest.permission.CALL_PHONE + " permission is not granted.";
-            UserUtil.showErrorDialogForRestrictedOutgoingCall(mContext,
-                    R.string.outgoing_call_not_allowed_no_permission,
+            UserUtil.showErrorDialogForRestrictedOutgoingCall(mContext, mTelecomUiPackageName,
+                    TelecomResourceId.getString(mContext,
+                            "outgoing_call_not_allowed_no_permission"),
                     this.getClass().getCanonicalName(), reason);
             return;
         }
@@ -133,7 +136,18 @@ public class UserCallIntentProcessor {
         // See if this is an action callback from the default dialer to initiate a VOIP call from
         // the call log. If so, don't continue processing this call in Telecom. The corresponding
         // VOIP app will initiate the call themselves via {@link TelecomManager#addCall}.
-        if (isProcessingCallbackAction(handle)) {
+        if (isProcessingCallbackAction(handle, intent)) {
+            try {
+                int uid = mContext.getPackageManager().getPackageUid(
+                        callingPackageName, PackageManager.PackageInfoFlags.of(0));
+                TelecomSystem.getInstance().getMetricsController().getEventStats().log(
+                        new CriticalEvent(
+                                EventStats.ID_CALL_BACK, uid,
+                                EventStats.CAUSE_GENERIC_SUCCESS));
+            } catch (PackageManager.NameNotFoundException e) {
+                Log.w(this, "unable to find the uid for " + callingPackageName);
+            }
+
             return;
         }
 
@@ -183,51 +197,53 @@ public class UserCallIntentProcessor {
      * @return {@code true} if the call log entry was able to be located and the intent sent to the
      *         calling package.
      */
-    private boolean isProcessingCallbackAction(Uri handle) {
-        if (mFeatureFlags.integratedCallLogs()) {
-            String authority = handle != null ? handle.getAuthority() : null;
-            // Check to see if the provided handle's authority corresponds to the call log content
-            // URI authority.
-            if (handle == null || !CONTENT_URI.getAuthority().equals(authority)) {
-                Log.i(this, "Passed in handle's authority doesn't match up with call log "
-                        + "content uri authority: %s.", authority);
-                return false;
-            }
+    private boolean isProcessingCallbackAction(Uri handle, Intent intent) {
+        int callType = intent.getIntExtra(TelecomManager.EXTRA_CALL_TYPE, INVALID_CALL_TYPE);
+        String authority = handle != null ? handle.getAuthority() : null;
+        // Check to see if the provided handle's authority corresponds to the call log content
+        // URI authority.
+        if (handle == null || !CONTENT_URI.getAuthority().equals(authority)) {
+            Log.i(this, "Passed in handle's authority doesn't match up with call log "
+                    + "content uri authority: %s.", authority);
+            return false;
+        }
 
-            ContentResolver resolver = mContext.getContentResolver();
-            Cursor c = null;
-            try {
-                Log.i(this, "Attempting to query call log entry with handle{%s}.",
-                        handle);
-                c = resolver.query(handle, new String[]{UUID, PHONE_ACCOUNT_COMPONENT_NAME},
-                        null, null, null);
-                // Moves cursor to first row found
-                if (c != null && c.moveToFirst()) {
-                    int uuidIndex = c.getColumnIndex(UUID);
-                    String uuid = c.getString(uuidIndex);
-                    int componentNameIndex = c.getColumnIndex(PHONE_ACCOUNT_COMPONENT_NAME);
-                    String componentName = c.getString(componentNameIndex);
-                    ComponentName unflattenedComponentName = componentName != null
-                            ? ComponentName.unflattenFromString(componentName) : null;
-                    String pkgName = unflattenedComponentName != null
-                            ? unflattenedComponentName.getPackageName() : null;
-                    if (uuid != null && !uuid.isEmpty() && pkgName != null) {
-                        Log.i(this, "Found call log entry with uuid %s for %s.", uuid, pkgName);
-                        Intent actionCallbackIntent = new Intent().setPackage(pkgName)
-                                .setAction(TelecomManager.ACTION_CALL_BACK);
-                        actionCallbackIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        actionCallbackIntent.putExtra(TelecomManager.EXTRA_UUID, uuid);
-                        mContext.startActivity(actionCallbackIntent);
-                        return true;
+        ContentResolver resolver = mContext.getContentResolver();
+        Cursor c = null;
+        try {
+            Log.i(this, "Attempting to query call log entry with handle{%s}.",
+                    handle);
+            c = resolver.query(handle, new String[]{UUID, PHONE_ACCOUNT_COMPONENT_NAME},
+                    null, null, null);
+            // Moves cursor to first row found
+            if (c != null && c.moveToFirst()) {
+                int uuidIndex = c.getColumnIndex(UUID);
+                String uuid = c.getString(uuidIndex);
+                int componentNameIndex = c.getColumnIndex(PHONE_ACCOUNT_COMPONENT_NAME);
+                String componentName = c.getString(componentNameIndex);
+                ComponentName unflattenedComponentName = componentName != null
+                        ? ComponentName.unflattenFromString(componentName) : null;
+                String pkgName = unflattenedComponentName != null
+                        ? unflattenedComponentName.getPackageName() : null;
+                if (uuid != null && !uuid.isEmpty() && pkgName != null) {
+                    Log.i(this, "Found call log entry with uuid %s for %s.", uuid, pkgName);
+                    Intent actionCallbackIntent = new Intent().setPackage(pkgName)
+                            .setAction(TelecomManager.ACTION_CALL_BACK);
+                    actionCallbackIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    actionCallbackIntent.putExtra(TelecomManager.EXTRA_UUID, uuid);
+                    if (callType != INVALID_CALL_TYPE) {
+                        actionCallbackIntent.putExtra(TelecomManager.EXTRA_CALL_TYPE, callType);
                     }
+                    mContext.startActivity(actionCallbackIntent);
+                    return true;
                 }
-            } catch (Exception e) {
-                // Handle any exception due to incorrect URI formatting
-                Log.e(this, e, "Unable to query the provided content URI:");
-            } finally {
-                if (c != null) {
-                    c.close();
-                }
+            }
+        } catch (Exception e) {
+            // Handle any exception due to incorrect URI formatting
+            Log.e(this, e, "Unable to query the provided content URI:");
+        } finally {
+            if (c != null) {
+                c.close();
             }
         }
         return false;

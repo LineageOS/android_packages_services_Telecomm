@@ -29,6 +29,8 @@ import static org.mockito.Mockito.when;
 
 import androidx.test.filters.SmallTest;
 
+import java.util.LinkedList;
+
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallsManager;
@@ -327,6 +329,51 @@ public class ConnectionServiceFocusManagerTest extends TelecomTestCase {
         assertEquals(mActiveCall, mFocusManagerUT.getCurrentFocusCall());
     }
 
+    @SmallTest
+    @Test
+    public void testPriorityFocusCallStates() {
+        int[] priorityStates = {
+                CallState.ACTIVE,
+                CallState.CONNECTING,
+                CallState.DIALING,
+                CallState.AUDIO_PROCESSING,
+                CallState.RINGING,
+                CallState.ANSWERED,
+                CallState.SIMULATED_RINGING,
+                CallState.PULLING
+        };
+
+        for (int state : priorityStates) {
+            CallFocus call = createFakeCall(mActiveConnectionService, state);
+            requestFocus(call, null);
+            assertEquals("State " + CallState.toString(state) + " should have focus",
+                    call, mFocusManagerUT.getCurrentFocusCall());
+            mCallsManagerListener.onCallRemoved((Call) call);
+            waitForHandlerAction(mFocusManagerUT.getHandler(), CHECK_HANDLER_INTERVAL_MS);
+        }
+    }
+
+    @SmallTest
+    @Test
+    public void testNonPriorityFocusCallStates() {
+        int[] nonPriorityStates = {
+                CallState.NEW,
+                CallState.ON_HOLD,
+                CallState.DISCONNECTED,
+                CallState.DISCONNECTING,
+                CallState.SELECT_PHONE_ACCOUNT
+        };
+
+        for (int state : nonPriorityStates) {
+            CallFocus call = createFakeCall(mActiveConnectionService, state);
+            requestFocus(call, null);
+            assertNull("State " + CallState.toString(state) + " should not have focus",
+                    mFocusManagerUT.getCurrentFocusCall());
+            mCallsManagerListener.onCallRemoved((Call) call);
+            waitForHandlerAction(mFocusManagerUT.getHandler(), CHECK_HANDLER_INTERVAL_MS);
+        }
+    }
+
     private void requestFocus(CallFocus call, RequestFocusCallback callback) {
         mCallsManagerListener.onCallAdded((Call) call);
         mFocusManagerUT.requestFocus(call, callback);
@@ -365,6 +412,7 @@ public class ConnectionServiceFocusManagerTest extends TelecomTestCase {
         when(call.getConnectionServiceWrapper()).thenReturn(connSvr);
         when(call.getState()).thenReturn(state);
         when(call.isFocusable()).thenReturn(true);
+
         return call;
     }
 }

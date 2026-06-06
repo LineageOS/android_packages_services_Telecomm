@@ -98,6 +98,11 @@ public class VideoProviderTest extends TelecomSystemTest {
         super.setUp();
         mContext = mComponentContextFixture.getTestDouble().getApplicationContext();
         mAppOpsManager = (AppOpsManager) mContext.getSystemService(Context.APP_OPS_SERVICE);
+
+        doNothing().when(mContext).enforcePermission(anyString(), anyInt(), anyInt(), anyString());
+        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
+                anyString());
+
         mConnectionServiceFixtureA.mConnectionServiceDelegate.mCapabilities
                 |= Connection.CAPABILITY_SUPPORTS_VT_LOCAL_BIDIRECTIONAL;
         mCallIds = startAndMakeActiveOutgoingCall(
@@ -124,10 +129,6 @@ public class VideoProviderTest extends TelecomSystemTest {
         mConnectionInfo = mConnectionServiceFixtureA.mConnectionById.get(mCallIds.mConnectionId);
         mVerificationLock = new CountDownLatch(1);
         mTelecomSystem.getCallsManager().waitOnHandlers();
-
-        doNothing().when(mContext).enforcePermission(anyString(), anyInt(), anyInt(), anyString());
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
-                anyString());
 
     }
 
@@ -212,8 +213,8 @@ public class VideoProviderTest extends TelecomSystemTest {
         // Wait until the callback has been received before performing verification.
         doAnswer(mVerification).when(mVideoCallCallback).onCallSessionEvent(anyInt());
 
-        // ensure app ops check fails.
-        doReturn(AppOpsManager.MODE_ERRORED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
+        // ensure app ops check failsatest Basic.
+        doReturn(AppOpsManager.MODE_ERRORED).when(mAppOpsManager).noteOp(anyString(), anyInt(),
                 anyString());
 
         // Set the target SDK version to > N-MR1.
@@ -243,7 +244,7 @@ public class VideoProviderTest extends TelecomSystemTest {
         doAnswer(mVerification).when(mVideoCallCallback).onCallSessionEvent(anyInt());
 
         // ensure app ops check fails.
-        doReturn(AppOpsManager.MODE_ERRORED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
+        doReturn(AppOpsManager.MODE_ERRORED).when(mAppOpsManager).noteOp(anyString(), anyInt(),
                 anyString());
 
         // Set the target SDK version to below N-MR1

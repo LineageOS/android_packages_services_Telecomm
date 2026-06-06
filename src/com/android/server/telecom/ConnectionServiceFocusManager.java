@@ -25,12 +25,12 @@ import android.os.Message;
 import android.telecom.Log;
 import android.telecom.Logging.Session;
 import android.text.TextUtils;
+import android.util.IndentingPrintWriter;
 import android.util.LocalLog;
 import android.util.LogPrinter;
 import android.util.Printer;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.util.IndentingPrintWriter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -172,7 +172,8 @@ public class ConnectionServiceFocusManager {
 
     public static final Set<Integer> PRIORITY_FOCUS_CALL_STATE
             = Set.of(CallState.ACTIVE, CallState.CONNECTING, CallState.DIALING,
-            CallState.AUDIO_PROCESSING, CallState.RINGING);
+            CallState.AUDIO_PROCESSING, CallState.RINGING, CallState.ANSWERED,
+            CallState.SIMULATED_RINGING, CallState.PULLING);
 
     private static final int MSG_REQUEST_FOCUS = 1;
     private static final int MSG_RELEASE_CONNECTION_FOCUS = 2;
@@ -400,7 +401,18 @@ public class ConnectionServiceFocusManager {
                 .filter(call -> mCurrentFocus.equals(call.getConnectionServiceWrapper())
                         && call.isFocusable())
                 .collect(Collectors.toList());
-
+        int numCallsWithFocus = 0;
+        for (CallFocus call : calls) {
+            if (PRIORITY_FOCUS_CALL_STATE.contains(call.getState())) {
+                Log.d(this, "updateCurrentFocusCall call with " +
+                        "PRIORITY_FOCUS_CALL_STATE = %s", call);
+                numCallsWithFocus++;
+            }
+        }
+        if (numCallsWithFocus > 1) {
+            Log.w(this, "updateCurrentFocusCall: multiple calls with " +
+                    "PRIORITY_FOCUS_CALL_STATE: %s", calls);
+        }
         for (CallFocus call : calls) {
             if (PRIORITY_FOCUS_CALL_STATE.contains(call.getState())) {
                 mCurrentFocusCall = call;
@@ -448,17 +460,7 @@ public class ConnectionServiceFocusManager {
         // The ConnectionService can call onConnectionServiceFocusReleased even if it's not the
         // current focus connection service, nothing will be changed in this case.
         if (Objects.equals(mCurrentFocus, connectionServiceFocus)) {
-            mEventHandler.removeMessages(MSG_RELEASE_FOCUS_TIMEOUT);
-            ConnectionServiceFocus newCSF = null;
-            if (mCurrentFocusRequest != null) {
-                newCSF = mCurrentFocusRequest.call.getConnectionServiceWrapper();
-            }
-            updateConnectionServiceFocus(newCSF);
-            updateCurrentFocusCall();
-            if (mCurrentFocusRequest != null) {
-                onRequestFocusDone(mCurrentFocusRequest);
-                mCurrentFocusRequest = null;
-            }
+            processReleasedFocusTransition();
         }
     }
 
@@ -474,8 +476,26 @@ public class ConnectionServiceFocusManager {
     private void handleConnectionServiceDeath(ConnectionServiceFocus connectionServiceFocus) {
         Log.d(this, "handleConnectionServiceDeath %s", connectionServiceFocus);
         if (Objects.equals(connectionServiceFocus, mCurrentFocus)) {
-            updateConnectionServiceFocus(null);
-            updateCurrentFocusCall();
+            if (com.android.internal.telecom.flags.Flags.transitionFocusOnDeath()) {
+                processReleasedFocusTransition();
+            } else {
+                updateConnectionServiceFocus(null);
+                updateCurrentFocusCall();
+            }
+        }
+    }
+
+    private void processReleasedFocusTransition() {
+        mEventHandler.removeMessages(MSG_RELEASE_FOCUS_TIMEOUT);
+        ConnectionServiceFocus newCSF = null;
+        if (mCurrentFocusRequest != null) {
+            newCSF = mCurrentFocusRequest.call.getConnectionServiceWrapper();
+        }
+        updateConnectionServiceFocus(newCSF);
+        updateCurrentFocusCall();
+        if (mCurrentFocusRequest != null) {
+            onRequestFocusDone(mCurrentFocusRequest);
+            mCurrentFocusRequest = null;
         }
     }
 

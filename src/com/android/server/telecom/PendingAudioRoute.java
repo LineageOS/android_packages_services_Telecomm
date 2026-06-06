@@ -59,6 +59,7 @@ public class PendingAudioRoute {
      * The device that has been set for communication by Telecom
      */
     private @AudioRoute.AudioRouteType int mCommunicationDeviceType = AudioRoute.TYPE_INVALID;
+    private final Object mLock = new Object();
 
     PendingAudioRoute(CallAudioRouteController controller, AudioManager audioManager,
             BluetoothRouteManager bluetoothRouteManager, FeatureFlags featureFlags) {
@@ -102,10 +103,14 @@ public class PendingAudioRoute {
     }
 
     void setDestRoute(boolean active, AudioRoute destRoute, BluetoothDevice device,
-            boolean isScoAlreadyConnected, boolean isDestRouteCommunicationDevice) {
+            boolean isScoAlreadyConnected, boolean isDestRouteCommunicationDevice,
+            boolean isMovingToActiveRouting) {
         // Skip setting the communication device when the audio fwk reported communication device
-        // matches up with the destination route.
-        if (!isDestRouteCommunicationDevice) {
+        // matches up with the destination route unless it's the start of the call. When Telecom
+        // becomes the mode owner, we must always set the communication device due to the previous
+        // focus owner clearing the request (clearCommunicationDevice). We'll just not add the
+        // pending message if the update isn't reflected in the communicate device update callback.
+        if (!isDestRouteCommunicationDevice || isMovingToActiveRouting) {
             destRoute.onDestRouteAsPendingRoute(active, this, device,
                     mAudioManager, mBluetoothRouteManager, isScoAlreadyConnected);
         } else {
@@ -120,46 +125,53 @@ public class PendingAudioRoute {
     }
 
     public void addMessage(int message, String bluetoothDevice) {
-        mPendingMessages.add(new Pair<>(message, bluetoothDevice));
+        synchronized (mLock) {
+            mPendingMessages.add(new Pair<>(message, bluetoothDevice));
+        }
     }
 
     public void onMessageReceived(Pair<Integer, String> message, String btAddressToExclude) {
         Log.i(this, "onMessageReceived: message - %s", message);
         if (message.first == PENDING_ROUTE_FAILED) {
             // Fallback to base route
-            if (mFeatureFlags.telecomMetricsSupport()) {
-                mCallAudioRouteController.fallBack(btAddressToExclude);
-            } else {
-                mCallAudioRouteController.sendMessageWithSessionInfo(
-                        SWITCH_BASELINE_ROUTE, INCLUDE_BLUETOOTH_IN_BASELINE, btAddressToExclude);
-            }
+            mCallAudioRouteController.fallBack(btAddressToExclude);
             return;
         }
 
-        // Removes the first occurrence of the specified message from this list, if it is present.
-        mPendingMessages.remove(message);
-        evaluatePendingState();
+        synchronized (mLock) {
+            // Removes the first occurrence of the specified message from this list, if it is present.
+            mPendingMessages.remove(message);
+            evaluatePendingState();
+        }
     }
 
     public void evaluatePendingState() {
-        if (mPendingMessages.isEmpty()) {
-            mCallAudioRouteController.sendMessageWithSessionInfo(
-                    CallAudioRouteAdapter.EXIT_PENDING_ROUTE);
-        } else {
-            Log.i(this, "evaluatePendingState: mPendingMessages - %s", mPendingMessages);
+        synchronized (mLock) {
+            if (mPendingMessages.isEmpty()) {
+                mCallAudioRouteController.sendMessageWithSessionInfo(
+                        CallAudioRouteAdapter.EXIT_PENDING_ROUTE);
+            } else {
+                Log.i(this, "evaluatePendingState: mPendingMessages - %s", mPendingMessages);
+            }
         }
     }
 
     public void clearPendingMessages() {
-        mPendingMessages.clear();
+        synchronized (mLock) {
+            mPendingMessages.clear();
+        }
     }
 
     public void clearPendingMessage(Pair<Integer, String> message) {
-        mPendingMessages.remove(message);
+        synchronized (mLock) {
+            mPendingMessages.remove(message);
+        }
     }
 
     public Set<Pair<Integer, String>> getPendingMessages() {
-        return mPendingMessages;
+        synchronized (mLock) {
+            return new ArraySet<>(mPendingMessages);
+        }
     }
 
     /**
@@ -181,6 +193,10 @@ public class PendingAudioRoute {
 
     public void overrideDestRoute(AudioRoute route) {
         mDestRoute = route;
+    }
+
+    public void setActive(boolean active) {
+        mActive = active;
     }
 
     public FeatureFlags getFeatureFlags() {

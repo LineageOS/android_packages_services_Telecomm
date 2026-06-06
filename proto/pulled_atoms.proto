@@ -20,6 +20,8 @@ message PulledAtoms {
   optional int64 call_sequencing_stats_pull_timestamp_millis = 12;
   repeated CallSequencingOperationStats call_sequencing_operation_stats = 13;
   optional int64 call_sequencing_operations_stats_pull_timestamp_millis = 14;
+  repeated CallEndPointStats call_endpoint_stats = 15;
+  optional int64 call_endpoint_stats_pull_timestamp_millis = 16;
 }
 
 /**
@@ -66,6 +68,15 @@ message CallStats {
 
     // True if it is a video call
     optional bool video_call = 11;
+
+    // Radio network type on call ended
+    optional int32 rat_on_end = 12;
+
+    // Call durations
+    repeated int32 repeated_int_durations = 13;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 14;
 }
 
 /**
@@ -92,6 +103,9 @@ message CallAudioRouteStats {
 
     // Average time from the audio route start to complete
     optional int32 average_latency_ms = 6;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 7;
 }
 
 /**
@@ -112,6 +126,9 @@ message TelecomApiStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -129,6 +146,9 @@ message TelecomErrorStats {
 
     // The number of times this error occurs
     optional int32 count = 3;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 4;
 }
 
 /**
@@ -148,6 +168,9 @@ message TelecomEventStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -179,6 +202,9 @@ message CallSequencingStats {
 
   // The number of times this stat occurs
   optional int32 count = 8;
+
+  // True if the module is the Google module
+  optional bool is_google_module = 9;
 }
 
 /**
@@ -237,4 +263,36 @@ message CallSequencingOperationStats {
 
   // Duration (ms) taken for operation to complete
   optional int32 operation_duration_ms = 14;
+}
+
+/**
+ * Pulled atom to capture stats of telecom call endpoint changes
+ */
+message CallEndPointStats {
+    // The call audio endpoint type requested. They are defined in
+    // frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 endpoint_requested = 1;
+
+    // The call audio endpoint type notified. They are defined in
+    // frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 endpoint_notified = 2;
+
+    // UID of the package to request the call endpoint.
+    optional int32 uid = 3;
+
+    // The result of the audio endpoint change. The types are defined
+    // in frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 result = 4;
+
+    // True if it is timeout without receiving an endpoint change
+    optional bool timeout = 5;
+
+    // Average time from the request to notification
+    optional int32 average_latency_ms = 6;
+
+    // The number of times this stat occurs
+    optional int32 count = 7;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 8;
 }

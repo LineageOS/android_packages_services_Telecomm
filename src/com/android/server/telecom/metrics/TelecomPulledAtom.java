@@ -42,32 +42,34 @@ public abstract class TelecomPulledAtom extends Handler {
     protected static final int DELAY_FOR_PERSISTENT_MILLIS = 30000;
     protected static final int EVENT_SUB_BASE = 1000;
     private static final String TAG = TelecomPulledAtom.class.getSimpleName();
-    private static final long MIN_PULL_INTERVAL_MILLIS = 23L * 60 * 60 * 1000;
+    private static final long MIN_PULL_INTERVAL_MILLIS = 5L * 60 * 60 * 1000;
     private static final int EVENT_SAVE = 1;
     protected final Context mContext;
     protected final boolean mIsTestMode;
+    protected final boolean mIsGoogleModule;
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
-    public PulledAtoms mPulledAtoms;
-    protected long mLastPulledTimestamps;
+    public volatile PulledAtoms mPulledAtoms;
+    protected volatile long mLastPulledTimestamps;
 
     protected TelecomPulledAtom(@NonNull Context context, @NonNull Looper looper,
-                                boolean isTestMode) {
+                                boolean isTestMode, boolean isGoogleModule) {
         super(looper);
         mContext = context;
         mIsTestMode = isTestMode;
-        mPulledAtoms = loadAtomsFromFile();
-        onLoad();
+        mIsGoogleModule = isGoogleModule;
     }
 
-    public synchronized int pull(final List<StatsEvent> data) {
-        if (!mIsTestMode) {
-            long cur = System.currentTimeMillis();
-            if (cur - mLastPulledTimestamps < MIN_PULL_INTERVAL_MILLIS) {
-                return StatsManager.PULL_SUCCESS;
+    public int pull(final List<StatsEvent> data) {
+        synchronized (this) {
+            if (!mIsTestMode) {
+                long cur = System.currentTimeMillis();
+                if (cur - mLastPulledTimestamps < MIN_PULL_INTERVAL_MILLIS) {
+                    return StatsManager.PULL_SUCCESS;
+                }
+                mLastPulledTimestamps = cur;
             }
-            mLastPulledTimestamps = cur;
+            return onPull(data);
         }
-        return onPull(data);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -87,15 +89,15 @@ public abstract class TelecomPulledAtom extends Handler {
 
     protected abstract String getFileName();
 
-    private synchronized PulledAtoms loadAtomsFromFile() {
+    private PulledAtoms loadAtomsFromFile() {
         if (!mIsTestMode) {
             try {
                 return PulledAtoms.parseFrom(
                         Files.readAllBytes(mContext.getFileStreamPath(getFileName()).toPath()));
             } catch (NoSuchFileException e) {
-                Log.e(TAG, e, "the atom file not found");
+                Log.w(TAG, "the atom file not found " + e);
             } catch (IOException | NullPointerException e) {
-                Log.e(TAG, e, "cannot load/parse the atom file");
+                Log.w(TAG, "cannot load/parse the atom file " + e);
             }
         }
         return makeNewPulledAtoms();
@@ -112,11 +114,21 @@ public abstract class TelecomPulledAtom extends Handler {
                 Log.d(TAG, "save " + getTag());
                 stream.write(PulledAtoms.toByteArray(mPulledAtoms));
             } catch (IOException e) {
-                Log.e(TAG, e, "cannot save the atom to file");
+                Log.w(TAG, "cannot save the atom to file " + e);
             } catch (UnsupportedOperationException e) {
-                Log.e(TAG, e, "cannot open the file");
+                Log.w(TAG, "cannot open the file" + e);
             }
         }
+    }
+
+    protected void loadAtoms() {
+        mPulledAtoms = makeNewPulledAtoms();
+        post(() -> {
+            synchronized (this) {
+                mPulledAtoms = loadAtomsFromFile();
+                onLoad();
+            }
+        });
     }
 
     private PulledAtoms makeNewPulledAtoms() {

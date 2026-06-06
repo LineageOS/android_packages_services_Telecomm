@@ -476,8 +476,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                     logIncoming("removeCall %s", callId);
                     Call call = mCallIdMapper.getCall(callId);
                     if (call != null) {
-                        boolean isRemovalPending = mFlags.cancelRemovalOnEmergencyRedial()
-                                && call.isRemovalPending();
+                        boolean isRemovalPending = call.isRemovalPending();
                         if (call.isAlive() && !call.isDisconnectHandledViaFuture()
                                 && !isRemovalPending) {
                             Log.w(this, "call not disconnected when removeCall"
@@ -909,20 +908,25 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         public void queryRemoteConnectionServices(RemoteServiceCallback callback,
                 String callingPackage, Session.Info sessionInfo) {
             final UserHandle callingUserHandle = Binder.getCallingUserHandle();
+            final int callingUid = Binder.getCallingUid();
             Log.startSession(sessionInfo, "CSW.qRCS", mPackageAbbreviation);
-            long token = Binder.clearCallingIdentity();
             try {
-                synchronized (mLock) {
-                    logIncoming("queryRemoteConnectionServices callingPackage=" + callingPackage);
-                    ConnectionServiceWrapper.this
-                            .queryRemoteConnectionServices(callingUserHandle, callingPackage,
-                                    callback);
+                mAppOpsManager.checkPackage(callingUid, callingPackage);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        logIncoming("queryRemoteConnectionServices callingPackage="
+                                + callingPackage);
+                        ConnectionServiceWrapper.this.queryRemoteConnectionServices(
+                                callingUserHandle, callingPackage, callback);
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
                 throw t;
             } finally {
-                Binder.restoreCallingIdentity(token);
                 Log.endSession();
             }
         }
@@ -973,12 +977,13 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         public void setAudioRoute(String callId, int audioRoute,
                 String bluetoothAddress, Session.Info sessionInfo) {
             Log.startSession(sessionInfo, "CSW.sAR", mPackageAbbreviation);
+            int uid = Binder.getCallingUid();
             long token = Binder.clearCallingIdentity();
             try {
                 synchronized (mLock) {
                     logIncoming("setAudioRoute %s %s", callId,
                             CallAudioState.audioRouteToString(audioRoute));
-                    mCallsManager.setAudioRoute(audioRoute, bluetoothAddress);
+                    mCallsManager.setAudioRoute(uid, audioRoute, bluetoothAddress);
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
@@ -993,12 +998,13 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         public void requestCallEndpointChange(String callId, CallEndpoint endpoint,
                 ResultReceiver callback, Session.Info sessionInfo) {
             Log.startSession(sessionInfo, "CSW.rCEC", mPackageAbbreviation);
+            int uid = Binder.getCallingUid();
             long token = Binder.clearCallingIdentity();
             try {
                 synchronized (mLock) {
                     logIncoming("requestCallEndpointChange %s %s", callId,
                             endpoint.getEndpointName());
-                    mCallsManager.requestCallEndpointChange(endpoint, callback);
+                    mCallsManager.requestCallEndpointChange(uid, endpoint, callback);
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
@@ -1044,11 +1050,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
             long token = Binder.clearCallingIdentity();
             try {
                 synchronized (mLock) {
-                    if (mFlags.resolveHiddenDependenciesTwo()) {
-                        extras = TelecomBundleUtils.defuse(extras);
-                    } else {
-                        Bundle.setDefusable(extras, true);
-                    }
+                    extras = TelecomBundleUtils.defuse(extras);
                     Call call = mCallIdMapper.getCall(callId);
                     if (call != null) {
                         call.putConnectionServiceExtras(extras);
@@ -1332,11 +1334,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
             long token = Binder.clearCallingIdentity();
             try {
                 synchronized (mLock) {
-                    if (mFlags.resolveHiddenDependenciesTwo()) {
-                        extras = TelecomBundleUtils.defuse(extras);
-                    } else {
-                        Bundle.setDefusable(extras, true);
-                    }
+                    extras = TelecomBundleUtils.defuse(extras);
                     Call call = mCallIdMapper.getCall(callId);
                     if (call != null) {
                         call.onConnectionEvent(event, extras);
@@ -1649,10 +1647,11 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         if (telephonyManager != null) {
             try {
                 CellIdentity lastKnownCellIdentity = telephonyManager.getLastKnownCellIdentity();
-                mAppOpsManager.noteOp(AppOpsManager.OP_FINE_LOCATION,
+                mAppOpsManager.noteOp(AppOpsManager.OPSTR_FINE_LOCATION,
                         mContext.getPackageManager().getPackageUid(
                                 getComponentName().getPackageName(), 0),
-                        getComponentName().getPackageName());
+                        getComponentName().getPackageName(),
+                        null /* attributionTag */, null /* message */);
                 return lastKnownCellIdentity;
             } catch (UnsupportedOperationException ignored) {
                 Log.w(this, "getLastKnownCellIdentity - no telephony on this device");
@@ -1726,13 +1725,15 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         });
     }
 
-    private Bundle getQueryLocationResult(Location location) {
+    @VisibleForTesting
+    public Bundle getQueryLocationResult(Location location) {
         Bundle extras = new Bundle();
         extras.putParcelable(Connection.EXTRA_KEY_QUERY_LOCATION, location);
         return extras;
     }
 
-    private Bundle getQueryLocationErrorResult(int result) {
+    @VisibleForTesting
+    public Bundle getQueryLocationErrorResult(int result) {
         String message;
 
         switch (result) {
@@ -1767,7 +1768,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
      *
      * returns true if the binder_uid matches the packageManager_uid records
      */
-    private boolean callingUidMatchesPackageManagerRecords(String packageName) {
+    @VisibleForTesting
+    public boolean callingUidMatchesPackageManagerRecords(String packageName) {
         int packageUid = -1;
         int callingUid = Binder.getCallingUid();
 
@@ -1884,9 +1886,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                             Log.getExternalSession(TELECOM_ABBREVIATION));
                 } catch (RemoteException e) {
                     Log.e(this, e, "Failure to createConference -- %s", getComponentName());
-                    if (mFlags.dontTimeoutDestroyedCalls()) {
-                        maybeRemoveCleanupFuture(call);
-                    }
+                    maybeRemoveCleanupFuture(call);
                     mPendingResponses.remove(callId).handleCreateConferenceFailure(
                             new DisconnectCause(DisconnectCause.ERROR, e.toString()));
                 }
@@ -1917,9 +1917,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                     Log.i(ConnectionServiceWrapper.this, "Call not present"
                             + " in call id mapper, maybe it was aborted before the bind"
                             + " completed successfully?");
-                    if (mFlags.dontTimeoutDestroyedCalls()) {
-                        maybeRemoveCleanupFuture(call);
-                    }
+                    maybeRemoveCleanupFuture(call);
                     response.handleCreateConnectionFailure(
                             new DisconnectCause(DisconnectCause.CANCELED));
                     return;
@@ -1928,9 +1926,16 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
 
                 GatewayInfo gatewayInfo = call.getGatewayInfo();
                 Bundle extras = call.getIntentExtras();
+                if (extras != null) {
+                    // always call extras.clone() to avoid causing crash if the extra is empty
+                    // immutable
+                    extras = (Bundle) extras.clone();
+                } else {
+                    extras = new Bundle();
+                }
+
                 if (gatewayInfo != null && gatewayInfo.getGatewayProviderPackageName() != null &&
                         gatewayInfo.getOriginalAddress() != null) {
-                    extras = (Bundle) extras.clone();
                     extras.putString(
                             TelecomManager.GATEWAY_PROVIDER_PACKAGE,
                             gatewayInfo.getGatewayProviderPackageName());
@@ -1941,10 +1946,6 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
 
                 if (call.isIncoming() && mCallsManager.getEmergencyCallHelper()
                         .getLastEmergencyCallTimeMillis() > 0) {
-                  // Add the last emergency call time to the connection request for incoming calls
-                  if (extras == call.getIntentExtras()) {
-                    extras = (Bundle) extras.clone();
-                  }
                   extras.putLong(android.telecom.Call.EXTRA_LAST_EMERGENCY_CALLBACK_TIME_MILLIS,
                       mCallsManager.getEmergencyCallHelper().getLastEmergencyCallTimeMillis());
                 }
@@ -2020,13 +2021,14 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         NULL_SCHEDULED_EXECUTOR_ERROR_MSG);
                 }
                 try {
-                    if (mFlags.cswServiceInterfaceIsNull() && mServiceInterface == null) {
-                        if (mFlags.dontTimeoutDestroyedCalls()) {
-                            maybeRemoveCleanupFuture(call);
+                    if (mServiceInterface == null) {
+                        maybeRemoveCleanupFuture(call);
+                        CreateConnectionResponse response = mPendingResponses.remove(callId);
+                        if (response != null) {
+                            response.handleCreateConnectionFailure(
+                                    new DisconnectCause(DisconnectCause.ERROR,
+                                            "CSW#oCC ServiceInterface is null"));
                         }
-                        mPendingResponses.remove(callId).handleCreateConnectionFailure(
-                                new DisconnectCause(DisconnectCause.ERROR,
-                                        "CSW#oCC ServiceInterface is null"));
                     } else {
                         mServiceInterface.createConnection(
                                 call.getConnectionManagerPhoneAccount(),
@@ -2038,9 +2040,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                     }
                 } catch (RemoteException e) {
                     Log.e(this, e, "Failure to createConnection -- %s", getComponentName());
-                    if (mFlags.dontTimeoutDestroyedCalls()) {
-                        maybeRemoveCleanupFuture(call);
-                    }
+                    maybeRemoveCleanupFuture(call);
                     mPendingResponses.remove(callId).handleCreateConnectionFailure(
                             new DisconnectCause(DisconnectCause.ERROR, e.toString()));
                 }
@@ -2110,7 +2110,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
      * create a conference has been denied or failed.
      * @param call The call.
      */
-    void createConferenceFailed(final Call call) {
+    @VisibleForTesting
+    public void createConferenceFailed(final Call call) {
         Log.d(this, "createConferenceFailed(%s) via %s.", call, getComponentName());
         BindCallback callback = new BindCallback() {
             @Override
@@ -2152,7 +2153,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
 
-    void handoverFailed(final Call call, final int reason) {
+    @VisibleForTesting
+    public void handoverFailed(final Call call, final int reason) {
         Log.d(this, "handoverFailed(%s) via %s.", call, getComponentName());
         BindCallback callback = new BindCallback() {
             @Override
@@ -2192,7 +2194,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         mBinder.bind(callback, call);
     }
 
-    void handoverComplete(final Call call) {
+    @VisibleForTesting
+    public void handoverComplete(final Call call) {
         Log.d(this, "handoverComplete(%s) via %s.", call, getComponentName());
         BindCallback callback = new BindCallback() {
             @Override
@@ -2223,7 +2226,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#abort(String, Session.Info)  */
-    void abort(Call call) {
+    @VisibleForTesting
+    public void abort(Call call) {
         // Clear out any pending outgoing call data
         final String callId = mCallIdMapper.getCallId(call);
 
@@ -2240,7 +2244,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#silence(String, Session.Info) */
-    void silence(Call call) {
+    @VisibleForTesting
+    public void silence(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("silence")) {
             try {
@@ -2252,7 +2257,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#hold(String, Session.Info) */
-    void hold(Call call) {
+    @VisibleForTesting
+    public void hold(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("hold")) {
             try {
@@ -2264,7 +2270,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#unhold(String, Session.Info) */
-    void unhold(Call call) {
+    @VisibleForTesting
+    public void unhold(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("unhold")) {
             try {
@@ -2389,7 +2396,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#answer(String, Session.Info) */
-    void answer(Call call, int videoState) {
+    @VisibleForTesting
+    public void answer(Call call, int videoState) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("answer")) {
             try {
@@ -2406,7 +2414,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#deflect(String, Uri , Session.Info) */
-    void deflect(Call call, Uri address) {
+    @VisibleForTesting
+    public void deflect(Call call, Uri address) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("deflect")) {
             try {
@@ -2419,7 +2428,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#reject(String, Session.Info) */
-    void reject(Call call, boolean rejectWithMessage, String message) {
+    @VisibleForTesting
+    public void reject(Call call, boolean rejectWithMessage, String message) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("reject")) {
             try {
@@ -2438,7 +2448,9 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#reject(String, Session.Info) */
-    void rejectWithReason(Call call, @android.telecom.Call.RejectReason int rejectReason) {
+    @VisibleForTesting
+    public void rejectWithReason(Call call,
+            /*@android.telecom.Call.RejectReason*/ int rejectReason) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("rejectReason")) {
             try {
@@ -2452,7 +2464,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#transfer(String, Uri , boolean, Session.Info) */
-    void transfer(Call call, Uri number, boolean isConfirmationRequired) {
+    @VisibleForTesting
+    public void transfer(Call call, Uri number, boolean isConfirmationRequired) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("transfer")) {
             try {
@@ -2465,7 +2478,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#consultativeTransfer(String, String, Session.Info) */
-    void transfer(Call call, Call otherCall) {
+    @VisibleForTesting
+    public void transfer(Call call, Call otherCall) {
         final String callId = mCallIdMapper.getCallId(call);
         final String otherCallId = mCallIdMapper.getCallId(otherCall);
         if (callId != null && otherCallId != null && isServiceValid("consultativeTransfer")) {
@@ -2479,7 +2493,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#playDtmfTone(String, char, Session.Info) */
-    void playDtmfTone(Call call, char digit) {
+    @VisibleForTesting
+    public void playDtmfTone(Call call, char digit) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("playDtmfTone")) {
             try {
@@ -2492,7 +2507,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     }
 
     /** @see IConnectionService#stopDtmfTone(String, Session.Info) */
-    void stopDtmfTone(Call call) {
+    @VisibleForTesting
+    public void stopDtmfTone(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("stopDtmfTone")) {
             try {
@@ -2511,43 +2527,36 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    /**
-     * Associates newCall with this connection service by replacing callToReplace.
-     */
-    void replaceCall(Call newCall, Call callToReplace) {
-        Preconditions.checkState(callToReplace.getConnectionService() == this);
-        mCallIdMapper.replaceCall(newCall, callToReplace);
-    }
-
-    void removeCall(Call call) {
+    @VisibleForTesting
+    public void removeCall(Call call) {
         removeCall(call, new DisconnectCause(DisconnectCause.ERROR));
     }
 
-    void removeCall(String callId, DisconnectCause disconnectCause) {
+    @VisibleForTesting
+    public void removeCall(String callId, DisconnectCause disconnectCause) {
         CreateConnectionResponse response = mPendingResponses.remove(callId);
         if (response != null) {
             response.handleCreateConnectionFailure(disconnectCause);
         }
-        if (mFlags.dontTimeoutDestroyedCalls()) {
-            maybeRemoveCleanupFuture(mCallIdMapper.getCall(callId));
-        }
+        maybeRemoveCleanupFuture(mCallIdMapper.getCall(callId));
+
 
         mCallIdMapper.removeCall(callId);
     }
 
-    void removeCall(Call call, DisconnectCause disconnectCause) {
+    @VisibleForTesting
+    public void removeCall(Call call, DisconnectCause disconnectCause) {
         CreateConnectionResponse response = mPendingResponses.remove(mCallIdMapper.getCallId(call));
         if (response != null) {
             response.handleCreateConnectionFailure(disconnectCause);
         }
-        if (mFlags.dontTimeoutDestroyedCalls()) {
-            maybeRemoveCleanupFuture(call);
-        }
+        maybeRemoveCleanupFuture(call);
 
         mCallIdMapper.removeCall(call);
     }
 
-    void onPostDialContinue(Call call, boolean proceed) {
+    @VisibleForTesting
+    public void onPostDialContinue(Call call, boolean proceed) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("onPostDialContinue")) {
             try {
@@ -2559,7 +2568,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void conference(final Call call, Call otherCall) {
+    @VisibleForTesting
+    public void conference(final Call call, Call otherCall) {
         final String callId = mCallIdMapper.getCallId(call);
         final String otherCallId = mCallIdMapper.getCallId(otherCall);
         if (callId != null && otherCallId != null && isServiceValid("conference")) {
@@ -2572,7 +2582,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void splitFromConference(Call call) {
+    @VisibleForTesting
+    public void splitFromConference(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("splitFromConference")) {
             try {
@@ -2584,7 +2595,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void mergeConference(Call call) {
+    @VisibleForTesting
+    public void mergeConference(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("mergeConference")) {
             try {
@@ -2596,7 +2608,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void swapConference(Call call) {
+    @VisibleForTesting
+    public void swapConference(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("swapConference")) {
             try {
@@ -2608,7 +2621,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void addConferenceParticipants(Call call, List<Uri> participants) {
+    @VisibleForTesting
+    public void addConferenceParticipants(Call call, List<Uri> participants) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("addConferenceParticipants")) {
             try {
@@ -2646,7 +2660,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void onCallFilteringCompleted(Call call,
+    @VisibleForTesting
+    public void onCallFilteringCompleted(Call call,
             Connection.CallFilteringCompletionInfo completionInfo) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("onCallFilteringCompleted")) {
@@ -2668,7 +2683,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void onExtrasChanged(Call call, Bundle extras) {
+    @VisibleForTesting
+    public void onExtrasChanged(Call call, Bundle extras) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("onExtrasChanged")) {
             try {
@@ -2680,7 +2696,9 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void startRtt(Call call, ParcelFileDescriptor fromInCall, ParcelFileDescriptor toInCall) {
+    @VisibleForTesting
+    public void startRtt(Call call, ParcelFileDescriptor fromInCall,
+            ParcelFileDescriptor toInCall) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("startRtt")) {
             try {
@@ -2692,7 +2710,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void stopRtt(Call call) {
+    @VisibleForTesting
+    public void stopRtt(Call call) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("stopRtt")) {
             try {
@@ -2703,7 +2722,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    void respondToRttRequest(
+    @VisibleForTesting
+    public void respondToRttRequest(
             Call call, ParcelFileDescriptor fromInCall, ParcelFileDescriptor toInCall) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("respondToRttRequest")) {
@@ -2862,7 +2882,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
      */
     private void handleConnectionServiceDeath() {
         if (!mPendingResponses.isEmpty()) {
-            Collection<CreateConnectionResponse> responses = mPendingResponses.values();
+            List<CreateConnectionResponse> responses = new ArrayList<>(mPendingResponses.values());
             mPendingResponses.clear();
             for (CreateConnectionResponse response : responses) {
                 response.handleCreateConnectionFailure(new DisconnectCause(DisconnectCause.ERROR,
@@ -3021,5 +3041,24 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
         future.cancel(false /* interrupt */);
 
+    }
+
+    @VisibleForTesting
+    public IConnectionServiceAdapter.Stub getAdapter() {
+        return mAdapter;
+    }
+
+    @VisibleForTesting
+    public void setServiceInterfaceForTesting(IConnectionService service) {
+        mServiceInterface = service;
+    }
+    @VisibleForTesting
+    public CallIdMapper getCallIdMapper() {
+        return mCallIdMapper;
+    }
+
+    @VisibleForTesting
+    public void addPendingResponse(String callId, CreateConnectionResponse response) {
+        mPendingResponses.put(callId, response);
     }
 }

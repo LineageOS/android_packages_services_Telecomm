@@ -42,6 +42,7 @@ import java.util.stream.IntStream;
 public class VerifyCallStateChangeTransaction extends CallTransaction {
     private static final String TAG = VerifyCallStateChangeTransaction.class.getSimpleName();
     private static final long CALL_STATE_TIMEOUT_MILLISECONDS = 5000L;
+    private static final long DISCONNECT_TRANSITION_TIMEOUT_MILLISECONDS = 1000L;
     public static final String DISC_FINISH_TRANSACTION_MSG = "call disconnected while"
             + " trying to verify the following call state";
     private final Call mCall;
@@ -64,9 +65,11 @@ public class VerifyCallStateChangeTransaction extends CallTransaction {
 
             // unless the call state is disconnecting / disconnected.The transaction should be
             // cleaned up in this case because all other call states do not matter since the
-            // call is being destroyed.
-            if (mFeatureFlags.cleanupVerifyCallState() &&
-                    isDisconnectingOrDisconnected(newCallState)) {
+            // call is being destroyed. However, as a refined check, only fail on
+            // disconnecting/disconnected if the transaction does NOT explicitly accept
+            // DISCONNECTED.
+            if (isDisconnectingOrDisconnected(newCallState) &&
+                    !mTargetCallStates.contains(CallState.DISCONNECTED)) {
                 if (!mTransactionResult.isDone()) {
                     mTransactionResult.complete(new CallTransactionResult(
                             CallException.CODE_ERROR_UNKNOWN, String.format("%s=[%d]",
@@ -89,6 +92,33 @@ public class VerifyCallStateChangeTransaction extends CallTransaction {
         @Override
         public void onCallHoldFailed(Call call) {
             if (call.equals(mCall) && mTargetCallStates.contains(CallState.ON_HOLD)) {
+                // If the transaction accepts DISCONNECTED as a target state, delay failure by 1
+                // second to see if a concurrent disconnect propagates.
+                if (com.android.internal.telecom.flags.Flags.disconnectedDuringHold()
+                        && mTargetCallStates.contains(CallState.DISCONNECTED)) {
+                    Log.i(TAG, "onCallHoldFailed: hold failed but transaction accepts "
+                            + "DISCONNECTED. Delaying failure to see if call disconnects.");
+                    mHandler.postDelayed(() -> {
+                        synchronized (mLock) {
+                            if (!mTransactionResult.isDone()) {
+                                if (mCall.isLocallyDisconnecting() || mCall.isDisconnected()) {
+                                    Log.i(TAG, "onCallHoldFailed delayed check: call is "
+                                            + "disconnecting/disconnected. "
+                                            + "Succeeding transaction.");
+                                    mTransactionResult.complete(new CallTransactionResult(
+                                            CallTransactionResult.RESULT_SUCCEED, TAG));
+                                } else {
+                                    Log.i(TAG, "onCallHoldFailed delayed check: call "
+                                            + "still active. Failing transaction.");
+                                    mTransactionResult.complete(new CallTransactionResult(
+                                            CallException.CODE_CANNOT_HOLD_CURRENT_ACTIVE_CALL,
+                                            "error holding call"));
+                                }
+                            }
+                        }
+                    }, DISCONNECT_TRANSITION_TIMEOUT_MILLISECONDS);
+                    return;
+                }
                 // Fail the transaction if a call hold failure is received.
                 mTransactionResult.complete(new CallTransactionResult(
                         CallException.CODE_CANNOT_HOLD_CURRENT_ACTIVE_CALL, "error holding call"));
@@ -156,5 +186,10 @@ public class VerifyCallStateChangeTransaction extends CallTransaction {
     @VisibleForTesting
     public Call.CallStateListener getCallStateListenerImpl() {
         return mCallStateListenerImpl;
+    }
+
+    @VisibleForTesting
+    public Call.ListenerBase getCallListenerImpl() {
+        return mCallListenerImpl;
     }
 }

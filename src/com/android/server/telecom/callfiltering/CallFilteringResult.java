@@ -20,7 +20,7 @@ import android.annotation.IntDef;
 import android.net.Uri;
 import android.provider.CallLog;
 import android.provider.CallLog.Calls;
-import android.telecom.CallScreeningService;
+import android.telecom.ParcelableCallResponse;
 import android.text.TextUtils;
 
 import java.lang.annotation.Retention;
@@ -57,6 +57,7 @@ public class CallFilteringResult {
         private boolean mShouldAllowCall;
         private boolean mShouldReject;
         private boolean mShouldAddToCallLog;
+        private boolean mShouldRejectAsMissed = false;
         private boolean mShouldShowNotification;
         private boolean mDndSuppressed = false;
         private int mDndSuppressionStatus = DND_NOT_DETERMINED;
@@ -66,7 +67,7 @@ public class CallFilteringResult {
         private int mCallBlockReason = Calls.BLOCK_REASON_NOT_BLOCKED;
         private CharSequence mCallScreeningAppName = null;
         private String mCallScreeningComponentName = null;
-        private CallScreeningService.ParcelableCallResponse mCallScreeningResponse = null;
+        private ParcelableCallResponse mCallScreeningResponse = null;
         private boolean mIsResponseFromSystemDialer = false;
 
         public Builder setShouldAllowCall(boolean shouldAllowCall) {
@@ -76,6 +77,11 @@ public class CallFilteringResult {
 
         public Builder setShouldReject(boolean shouldReject) {
             mShouldReject = shouldReject;
+            return this;
+        }
+
+        public Builder setShouldRejectAsMissed(boolean shouldRejectAsMissed) {
+            mShouldRejectAsMissed = shouldRejectAsMissed;
             return this;
         }
 
@@ -130,7 +136,7 @@ public class CallFilteringResult {
         }
 
         public Builder setCallScreeningResponse(
-                CallScreeningService.ParcelableCallResponse response, boolean isFromSystemDialer) {
+                ParcelableCallResponse response, boolean isFromSystemDialer) {
             mCallScreeningResponse = response;
             mIsResponseFromSystemDialer = isFromSystemDialer;
             return this;
@@ -156,7 +162,8 @@ public class CallFilteringResult {
                     .setCallScreeningComponentName(result.mCallScreeningComponentName)
                     .setCallScreeningResponse(result.mCallScreeningResponse,
                             result.mIsResponseFromSystemDialer)
-                    .setContactExists(result.contactExists);
+                    .setContactExists(result.contactExists)
+                    .setShouldRejectAsMissed(result.shouldRejectAsMissed);
         }
 
         public CallFilteringResult build() {
@@ -164,7 +171,8 @@ public class CallFilteringResult {
                     mShouldAddToCallLog, mShouldShowNotification,
                     mDndSuppressed, mDndSuppressionStatus, mCallBlockReason, mCallScreeningAppName,
                     mCallScreeningComponentName, mCallScreeningResponse,
-                    mIsResponseFromSystemDialer, mShouldScreenViaAudio, mContactExists);
+                    mIsResponseFromSystemDialer, mShouldScreenViaAudio, mContactExists,
+                    mShouldRejectAsMissed);
         }
     }
 
@@ -172,6 +180,7 @@ public class CallFilteringResult {
     public boolean shouldReject;
     public boolean shouldSilence;
     public boolean shouldAddToCallLog;
+    public boolean shouldRejectAsMissed;
     public boolean shouldScreenViaAudio = false;
     public boolean shouldShowNotification;
     public boolean shouldSuppressCallDueToDndStatus = false;
@@ -179,7 +188,7 @@ public class CallFilteringResult {
     public int mCallBlockReason;
     public CharSequence mCallScreeningAppName;
     public String mCallScreeningComponentName;
-    public CallScreeningService.ParcelableCallResponse mCallScreeningResponse;
+    public ParcelableCallResponse mCallScreeningResponse;
     public boolean mIsResponseFromSystemDialer;
     public boolean contactExists;
 
@@ -187,9 +196,10 @@ public class CallFilteringResult {
             shouldSilence, boolean shouldAddToCallLog, boolean shouldShowNotification, boolean
             shouldSuppress, @DndSuppressionStatus int dndSuppressionStatus, int callBlockReason,
             CharSequence callScreeningAppName, String callScreeningComponentName,
-            CallScreeningService.ParcelableCallResponse callScreeningResponse,
+            ParcelableCallResponse callScreeningResponse,
             boolean isResponseFromSystemDialer,
-            boolean shouldScreenViaAudio, boolean contactExists) {
+            boolean shouldScreenViaAudio, boolean contactExists,
+            boolean shouldRejectAsMissed) {
         this.shouldAllowCall = shouldAllowCall;
         this.shouldReject = shouldReject;
         this.shouldSilence = shouldSilence;
@@ -204,6 +214,7 @@ public class CallFilteringResult {
         this.mCallScreeningResponse = callScreeningResponse;
         this.mIsResponseFromSystemDialer = isResponseFromSystemDialer;
         this.contactExists = contactExists;
+        this.shouldRejectAsMissed = shouldRejectAsMissed;
     }
 
     /**
@@ -258,6 +269,7 @@ public class CallFilteringResult {
                 .setShouldScreenViaAudio(shouldScreenViaAudio || other.shouldScreenViaAudio)
                 .setDndSuppressed(shouldSuppressCallDueToDndStatus
                         || other.shouldSuppressCallDueToDndStatus)
+                .setShouldRejectAsMissed(shouldRejectAsMissed || other.shouldRejectAsMissed)
                 .setDndSuppressionStatus(getCombinedDndSuppressionStatus(dndSuppressionStatus,
                         other.dndSuppressionStatus))
                 .setContactExists(contactExists || other.contactExists);
@@ -332,7 +344,8 @@ public class CallFilteringResult {
                 .setCallBlockReason(callBlockReason)
                 .setCallScreeningAppName(callScreeningAppName)
                 .setCallScreeningComponentName(callScreeningComponentName)
-                .setContactExists(contactExists || other.contactExists);
+                .setContactExists(contactExists || other.contactExists)
+                .setShouldRejectAsMissed(shouldRejectAsMissed || other.shouldRejectAsMissed);
         combineScreeningResponses(b, this, other);
         return b.build();
     }
@@ -375,6 +388,7 @@ public class CallFilteringResult {
         if (shouldSuppressCallDueToDndStatus != that.shouldSuppressCallDueToDndStatus) return false;
         if (mCallBlockReason != that.mCallBlockReason) return false;
         if (contactExists != that.contactExists) return false;
+        if (shouldRejectAsMissed != that.shouldRejectAsMissed) return false;
 
         if (!Objects.equals(mCallScreeningAppName, that.mCallScreeningAppName)) return false;
         if (!Objects.equals(mCallScreeningComponentName, that.mCallScreeningComponentName)) {
@@ -390,6 +404,7 @@ public class CallFilteringResult {
         result = 31 * result + (shouldSilence ? 1 : 0);
         result = 31 * result + (shouldAddToCallLog ? 1 : 0);
         result = 31 * result + (shouldShowNotification ? 1 : 0);
+        result = 31 * result + (shouldRejectAsMissed ? 1 : 0);
         return result;
     }
 
@@ -399,6 +414,8 @@ public class CallFilteringResult {
         sb.append("[");
         if (shouldAllowCall) {
             sb.append("Allow");
+        } else if (shouldRejectAsMissed) {
+            sb.append("RejectAsMissed");
         } else if (shouldReject) {
             sb.append("Reject");
         } else if (shouldSilence) {

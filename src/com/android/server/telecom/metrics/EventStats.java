@@ -32,7 +32,6 @@ import androidx.annotation.VisibleForTesting;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallLogManager;
 import com.android.server.telecom.TelecomStatsLog;
-import com.android.server.telecom.metrics.ApiStats.ApiEvent;
 import com.android.server.telecom.nano.PulledAtomsClass;
 
 import java.lang.annotation.Retention;
@@ -91,11 +90,12 @@ public class EventStats extends TelecomPulledAtom {
 
     private static final String TAG = EventStats.class.getSimpleName();
     private static final String FILE_NAME = "event_stats";
-    private Map<CriticalEvent, Integer> mEventStatsMap;
+    private Map<CriticalEvent, Integer> mEventStatsMap = new HashMap<>();
 
     public EventStats(@NonNull Context context, @NonNull Looper looper,
-                      boolean isTestMode) {
-        super(context, looper, isTestMode);
+                      boolean isTestMode, boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -112,10 +112,11 @@ public class EventStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.telecomEventStats.length != 0) {
+        if (mPulledAtoms.telecomEventStats != null && mPulledAtoms.telecomEventStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomEventStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
-                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount())));
+                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount(),
+                            v.getIsGoogleModule())));
             mEventStatsMap.clear();
             onAggregate();
         }
@@ -125,13 +126,12 @@ public class EventStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.telecomEventStats != null) {
-            mEventStatsMap = new HashMap<>();
             for (PulledAtomsClass.TelecomEventStats v : mPulledAtoms.telecomEventStats) {
                 mEventStatsMap.put(new CriticalEvent(v.getEvent(), v.getUid(),
                         v.getEventCause()), v.getCount());
             }
-            mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -152,6 +152,7 @@ public class EventStats extends TelecomPulledAtom {
             mPulledAtoms.telecomEventStats[index[0]].setUid(k.mUid);
             mPulledAtoms.telecomEventStats[index[0]].setEventCause(k.mCause);
             mPulledAtoms.telecomEventStats[index[0]].setCount(v);
+            mPulledAtoms.telecomEventStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);
@@ -244,11 +245,11 @@ public class EventStats extends TelecomPulledAtom {
             if (this == other) {
                 return true;
             }
-            if (!(other instanceof ApiEvent obj)) {
+            if (!(other instanceof CriticalEvent obj)) {
                 return false;
             }
-            return this.mId == obj.mId && this.mUid == obj.mCallerUid
-                    && this.mCause == obj.mResult;
+            return this.mId == obj.mId && this.mUid == obj.mUid
+                    && this.mCause == obj.mCause;
         }
 
         @Override

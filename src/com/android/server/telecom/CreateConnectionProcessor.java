@@ -16,7 +16,6 @@
 
 package com.android.server.telecom;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.UserHandle;
@@ -30,7 +29,6 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.server.telecom.flags.Flags;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import java.util.ArrayList;
@@ -179,7 +177,8 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         mTimeoutsAdapter = timeoutsAdapter;
     }
 
-    boolean isProcessingComplete() {
+    @VisibleForTesting
+    public boolean isProcessingComplete() {
         return mCallResponse == null;
     }
 
@@ -213,7 +212,8 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         attemptNextPhoneAccount();
     }
 
-    boolean hasMorePhoneAccounts() {
+    @VisibleForTesting
+    public boolean hasMorePhoneAccounts() {
         return mAttemptRecordIterator.hasNext();
     }
 
@@ -225,7 +225,8 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         attemptNextPhoneAccount();
     }
 
-    void abort() {
+    @VisibleForTesting
+    public void abort() {
         Log.v(this, "abort");
 
         // Clear the response first to prevent attemptNextConnectionService from attempting any
@@ -353,7 +354,8 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         }
     }
 
-    private void clearTimeout() {
+    @VisibleForTesting
+    public void clearTimeout() {
         if (mTimeout != null) {
             mTimeout.unregisterTimeout();
             mTimeout = null;
