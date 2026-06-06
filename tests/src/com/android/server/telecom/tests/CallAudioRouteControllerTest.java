@@ -3038,6 +3038,77 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         assertEquals(CallAudioState.ROUTE_EARPIECE, stateCaptor.getValue().getRoute());
     }
 
+    @SmallTest
+    @Test
+    public void testRealityCheckIgnoresNullCommunicationDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now mock current communication device as null
+        mController.setCurrentCommunicationDevice(null);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE, null, null);
+
+        // Verify it remains on Speaker and doesn't snap to DUMMY_ROUTE / TYPE_INVALID
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+    }
+
+    @SmallTest
+    @Test
+    public void testRealityCheckIgnoresInvalidCommunicationDeviceType() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now mock current communication device with an invalid type
+        AudioDeviceInfo mockInvalidDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockInvalidDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_UNKNOWN);
+        mController.setCurrentCommunicationDevice(mockInvalidDeviceInfo);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_INVALID,
+                mockInvalidDeviceInfo, null);
+
+        // Verify it remains on Speaker and doesn't snap to DUMMY_ROUTE / TYPE_INVALID
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+    }
+
     @Test
     @SmallTest
     public void testMultiAshaRoutingFix_FlagEnabled() {
