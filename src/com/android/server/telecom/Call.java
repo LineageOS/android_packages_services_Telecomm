@@ -3301,8 +3301,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 // Similar to what we do with transactional apps, we bind to the app's CS and grant
                 // it the background activity launch flag so that it can do so in this one case.
                 if (com.android.internal.telecom.flags.Flags.connectionServiceBal()
-                        && com.android.internal.telecom.flags.Flags
-                            .voipBackgroundActivityLaunchFix()
                         && isSelfManaged()) {
                     bindFuture = waitForConnectionServiceBind(videoState)
                             // If binding takes > 5s, we stop waiting and pass 'null' down the chain
@@ -3326,9 +3324,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                     mConnectionService.answer(this, videoState);
                 }
             } else if (mTransactionalService != null) {
-                if(!com.android.internal.telecom.flags.Flags.voipBackgroundActivityLaunchFix()){
-                    return mTransactionalService.onAnswer(this, videoState);
-                }
                 final int finalVideoState = videoState;
                 return waitForConnectionServiceBind(videoState)
                         // If binding takes > 5s, we stop waiting and pass 'null' down the chain
