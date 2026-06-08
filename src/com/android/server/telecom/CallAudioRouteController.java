@@ -1795,7 +1795,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     && mIsActive && !mIsPending) {
                 AudioRoute actualRoute = getAudioRouteForAudioDeviceInfo(
                         getCurrentCommunicationDevice());
-                if (actualRoute.getType() != mCurrentRoute.getType()) {
+                if (actualRoute != null && actualRoute.getType() != TYPE_INVALID
+                        && actualRoute.getType() != mCurrentRoute.getType()) {
                     Log.i(this, "onCurrentRouteChanged: mCurrentRoute (" + mCurrentRoute
                             + ") differs from actual (" + actualRoute + ")");
                     mCurrentRoute = actualRoute;
