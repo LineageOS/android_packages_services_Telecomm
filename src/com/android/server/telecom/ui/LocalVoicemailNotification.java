@@ -76,6 +76,8 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
 
     // The call in local voicemail.
     private Call mVoicemailCall;
+    // The call scheduled for local voicemail.
+    private Call mScheduledCall;
     // Lock for notification post/remove -- these happen outside the Telecom sync lock.
     private final Object mNotificationLock = new Object();
 
@@ -115,15 +117,27 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
             dequeueSendToVoicemailNotification();
             dequeueVoicemailNotification();
         }
+        if (call == mScheduledCall) {
+            mScheduledCall = null;
+            dequeueSendToVoicemailNotification();
+        }
     }
 
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
         Log.i(this, "onCallStateChanged: call=%s, newState=%d", call.getId(), newState);
 
+        // Ensure that the "send to vm" notification is hidden if the call is answered for local VM
+        // or goes active.  The notification is dismissed automatically in the `onCallRemoved` if
+        // it is still visible at that point.
+        if (mScheduledCall == call && newState == CallState.LOCAL_VOICEMAIL
+                || newState == CallState.ACTIVE) {
+            mScheduledCall = null;
+            dequeueSendToVoicemailNotification();
+        }
+
         if (newState == CallState.LOCAL_VOICEMAIL) {
             trackVoicemailCall(call);
-            dequeueSendToVoicemailNotification();
             enqueueVoicemailNotification(call);
         } else if (oldState == CallState.LOCAL_VOICEMAIL && call == mVoicemailCall) {
             trackVoicemailCall(null);
@@ -458,6 +472,7 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
      */
     @Override
     public void onLocalVoicemailScheduled(Call call) {
+        mScheduledCall = call;
         enqueueSendToVoicemailNotification(call);
     }
 }
