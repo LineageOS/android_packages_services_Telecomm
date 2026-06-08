@@ -3161,6 +3161,91 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         assertTrue(route1 != route2);
     }
 
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_HearingAidServiceNull_CreatesSeparateRoutes() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        when(mBluetoothDeviceManager.getBluetoothHearingAid()).thenReturn(null);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Since service is null, it should not group them, so two separate routes should be created.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertNull(route1.getBluetoothHaPairDevice());
+
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, HEARING_AID_PAIR_ADDRESS);
+        assertNotNull(route2);
+        assertNull(route2.getBluetoothHaPairDevice());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_InvalidHiSyncId_CreatesSeparateRoutes() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        when(mBluetoothHearingAid.getHiSyncId(any(BluetoothDevice.class)))
+                .thenReturn(BluetoothHearingAid.HI_SYNC_ID_INVALID);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Since sync ID is invalid, it should not group them, so two separate routes should be created.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertNull(route1.getBluetoothHaPairDevice());
+
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, HEARING_AID_PAIR_ADDRESS);
+        assertNotNull(route2);
+        assertNull(route2.getBluetoothHaPairDevice());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_FlagDisabled_GroupsDevices() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(false);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // With the flag disabled, the old logic should still group them based on active devices.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1.getBluetoothHaPairDevice().getAddress());
+    }
+
     private void turnOffShouldControlCrsWithParameters() {
         CrsAudioController mockCrsAudioController = mock(CrsAudioController.class);
         when(mCallAudioManager.getCrsAudioController()).thenReturn(mockCrsAudioController);
