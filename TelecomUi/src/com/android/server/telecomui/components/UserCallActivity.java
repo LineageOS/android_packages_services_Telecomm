@@ -36,11 +36,13 @@ import android.util.Log;
  */
 public class UserCallActivity extends Activity {
     private static final String TAG = "UserCallActivity TelecomUi";
+    private static final String EXTRA_TRAMPOLINE_CALLING_PACKAGE =
+            "android.telecom.extra.TRAMPOLINE_CALLING_PACKAGE";
+    private static final String SYSTEM_TELECOM_PACKAGE = "com.android.server.telecom";
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        Log.i(TAG, "Handling call in TelecomUi");
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         PowerManager.WakeLock wakelock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
                 "UserCallActivity");
@@ -48,11 +50,25 @@ public class UserCallActivity extends Activity {
 
         try {
             Intent intent = getIntent();
-            verifyCallAction(intent);
 
             TelecomManager tm = getSystemService(TelecomManager.class);
             if (tm != null && intent != null) {
-                tm.placeCall(intent.getData(), intent.getExtras());
+                Bundle extras = intent.getExtras();
+                if (extras == null) {
+                    extras = new Bundle();
+                }
+
+                String launcher = getLaunchedFromPackage();
+                if (!SYSTEM_TELECOM_PACKAGE.equals(launcher)) {
+                    Log.e(TAG,
+                            "TelecomUi UserCallActivity: Security violation: unauthorized "
+                                    + "trampoline from "
+                                    + launcher);
+                    finish();
+                    return;
+                }
+
+                tm.placeCall(intent.getData(), extras);
             }
         } finally {
             wakelock.release();
@@ -60,14 +76,5 @@ public class UserCallActivity extends Activity {
         finish();
     }
 
-    private void verifyCallAction(Intent intent) {
-        if (getClass().getName().equals(intent.getComponent().getClassName())) {
-            // If we were launched directly from the CallActivity, not one of its more privileged
-            // aliases, then make sure that only the non-privileged actions are allowed.
-            if (!Intent.ACTION_CALL.equals(intent.getAction())) {
-                Log.w(TAG, "Attempt to deliver non-CALL action; forcing to CALL");
-                intent.setAction(Intent.ACTION_CALL);
-            }
-        }
-    }
+
 }
