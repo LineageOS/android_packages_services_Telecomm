@@ -49,7 +49,6 @@ import com.android.server.telecom.CallAudioRouteController;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -144,7 +143,6 @@ public class VideoCallTests extends TelecomSystemTest {
      */
     @MediumTest
     @Test
-    @Ignore("b/520522205")
     public void testAutoSpeakerphoneIncomingReceiveOnly() throws Exception {
         // Start an incoming video call.
         IdPair ids = startAndMakeActiveIncomingCall("650-555-1212",
