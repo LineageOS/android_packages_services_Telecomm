@@ -564,7 +564,8 @@ public class CallSequencingTests extends TelecomTestCase {
                 .requestActionUnholdCall(eq(mHeldCall), anyString());
         // Verify error dialog is shown.
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+        verify(mContext, timeout(SEQUENCING_TIMEOUT_MS)).startActivityAsUser(
+                intentCaptor.capture(), eq(UserHandle.CURRENT));
         Intent intent = intentCaptor.getValue();
         assertEquals(UiConstants.COMPONENT_ERROR_DIALOG,
                 intent.getComponent().getClassName());
