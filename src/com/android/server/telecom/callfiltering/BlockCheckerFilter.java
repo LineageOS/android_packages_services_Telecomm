@@ -26,7 +26,6 @@ import android.provider.CallLog;
 import android.telecom.Log;
 import android.telecom.TelecomManager;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallerInfoLookupHelper;
 import com.android.server.telecom.Constants;
@@ -128,17 +127,13 @@ public class BlockCheckerFilter extends CallFilter {
         Bundle extras = new Bundle();
         final Context userContext;
 
-        if (Flags.getMainUserForBlockChecker()) {
-            UserManager userManager = mContext.getSystemService(UserManager.class);
-            // UserManager#getMainUser requires either the MANAGE_USERS,
-            // CREATE_USERS, or QUERY_USERS permission.
-            if (userManager != null && userManager.getMainUser() != null) {
-                userContext = mContext.createContextAsUser(userManager.getMainUser(), 0);
-            } else {
-                userContext = mContext;
-            }
+        UserManager userManager = mContext.getSystemService(UserManager.class);
+        // UserManager#getMainUser requires either the MANAGE_USERS,
+        // CREATE_USERS, or QUERY_USERS permission.
+        if (userManager != null && userManager.getMainUser() != null) {
+            userContext = mContext.createContextAsUser(userManager.getMainUser(), 0);
         } else {
-            userContext = mContext.createContextAsUser(mCall.getAssociatedUser(), 0);
+            userContext = mContext;
         }
         if (BlockedNumbersUtil.isEnhancedCallBlockingEnabledByPlatform(userContext)) {
             int presentation = mCall.getHandlePresentation();
