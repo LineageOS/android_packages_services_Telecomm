@@ -86,7 +86,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @RunWith(JUnit4.class)
-@EnableFlags(Flags.FLAG_VOIP_BACKGROUND_ACTIVITY_LAUNCH_FIX)
 public class VoipCallMonitorTest extends TelecomTestCase {
     @ClassRule public static final SetFlagsRule.ClassRule mClassRule = new SetFlagsRule.ClassRule();
     @Rule public final SetFlagsRule mSetFlagsRule = mClassRule.createSetFlagsRule();
