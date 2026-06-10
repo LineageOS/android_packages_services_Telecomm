@@ -687,6 +687,11 @@ public class BluetoothDeviceManager {
             }
             int groupId = mBluetoothLeAudioService.getGroupId(bluetoothDevice);
             return mBluetoothLeAudioService.isInbandRingtoneEnabled(groupId);
+        } else if (audioRouteType == AudioRoute.TYPE_BLUETOOTH_HA
+                && com.android.internal.telecom.flags.Flags.ashaRingerVibrateFix()) {
+            Log.i(this, "isInbandRingEnabled: ASHA Hearing Aid device: %s, returning true",
+                    bluetoothDevice);
+            return true;
         } else {
             if (getBluetoothHeadset() == null) {
                 Log.i(this, "isInbandRingEnabled: no headset service available.");
