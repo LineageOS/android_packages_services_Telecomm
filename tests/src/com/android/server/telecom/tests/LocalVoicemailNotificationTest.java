@@ -19,10 +19,13 @@ package com.android.server.telecom.tests;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Notification;
+import android.os.UserHandle;
 import android.telecom.TelecomManager;
 
 import androidx.test.filters.SmallTest;
@@ -85,5 +88,89 @@ public class LocalVoicemailNotificationTest extends TelecomTestCase {
         mLocalVoicemailNotification.onCallStateChanged(call, CallState.ACTIVE,
                 CallState.LOCAL_VOICEMAIL);
         // Verify tracked
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallRemovedBeforeVoicemailStarts() {
+        Call call = mock(Call.class);
+        when(call.getId()).thenReturn("1");
+        when(call.getHandlePresentation()).thenReturn(TelecomManager.PRESENTATION_ALLOWED);
+        when(call.getAssociatedUser()).thenReturn(UserHandle.CURRENT);
+
+        // Schedule voicemail (shows "Send to Voicemail" notification)
+        mLocalVoicemailNotification.onLocalVoicemailScheduled(call);
+
+        // Verify notification was posted.
+        verify(mComponentContextFixture.getNotificationManager()).notify(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID),
+                any(Notification.class)
+        );
+
+        // Remove the call before it enters LOCAL_VOICEMAIL state
+        mLocalVoicemailNotification.onCallRemoved(call);
+
+        // Verify notification was cancelled.
+        verify(mComponentContextFixture.getNotificationManager()).cancel(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID)
+        );
+    }
+
+    @SmallTest
+    @Test
+    public void testCallAnswerDismissesSendToVmNotification() {
+        Call call = mock(Call.class);
+        when(call.getId()).thenReturn("1");
+        when(call.getHandlePresentation()).thenReturn(TelecomManager.PRESENTATION_ALLOWED);
+        when(call.getAssociatedUser()).thenReturn(UserHandle.CURRENT);
+
+        // Schedule voicemail (shows "Send to Voicemail" notification)
+        mLocalVoicemailNotification.onLocalVoicemailScheduled(call);
+
+        // Verify notification was posted.
+        verify(mComponentContextFixture.getNotificationManager()).notify(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID),
+                any(Notification.class)
+        );
+
+        mLocalVoicemailNotification.onCallStateChanged(call, CallState.RINGING,
+                CallState.ACTIVE);
+
+        // Verify notification was cancelled.
+        verify(mComponentContextFixture.getNotificationManager()).cancel(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID)
+        );
+    }
+
+    @SmallTest
+    @Test
+    public void testLocalVmDismissesSendToVmNotification() {
+        Call call = mock(Call.class);
+        when(call.getId()).thenReturn("1");
+        when(call.getHandlePresentation()).thenReturn(TelecomManager.PRESENTATION_ALLOWED);
+        when(call.getAssociatedUser()).thenReturn(UserHandle.CURRENT);
+
+        // Schedule voicemail (shows "Send to Voicemail" notification)
+        mLocalVoicemailNotification.onLocalVoicemailScheduled(call);
+
+        // Verify notification was posted.
+        verify(mComponentContextFixture.getNotificationManager()).notify(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID),
+                any(Notification.class)
+        );
+
+        mLocalVoicemailNotification.onCallStateChanged(call, CallState.RINGING,
+                CallState.LOCAL_VOICEMAIL);
+
+        // Verify notification was cancelled.
+        verify(mComponentContextFixture.getNotificationManager()).cancel(
+                anyString(), // tag
+                eq(LocalVoicemailNotification.SEND_TO_VOICEMAIL_NOTIFICATION_ID)
+        );
     }
 }
