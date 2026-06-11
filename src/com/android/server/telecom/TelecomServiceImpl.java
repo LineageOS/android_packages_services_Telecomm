@@ -32,7 +32,6 @@ import static android.telecom.TelecomManager.TELECOM_TRANSACTION_SUCCESS;
 
 import android.Manifest;
 
-import android.app.privatecompute.flags.Flags;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
@@ -1660,10 +1659,8 @@ public class TelecomServiceImpl {
         }
 
         private boolean isSameAppIncludingPccUid(int uid1, int uid2) {
-            if (Flags.enablePccFrameworkSupport()) {
-                uid1 = getAppUidIfPcc(uid1);
-                uid2 = getAppUidIfPcc(uid2);
-            }
+            uid1 = getAppUidIfPcc(uid1);
+            uid2 = getAppUidIfPcc(uid2);
             return isSameApp(uid1, uid2);
         }
 
@@ -3884,8 +3881,7 @@ public class TelecomServiceImpl {
             Binder.restoreCallingIdentity(token);
         }
 
-        int definingAppUid = Flags.enablePccFrameworkSupport() ?
-                getAppUidIfPcc(callingUid) : callingUid;
+        int definingAppUid = getAppUidIfPcc(callingUid);
 
         if (packageUid != definingAppUid) {
             Log.i(this, "callingUidMatchesPackageManagerRecords: uid mismatch found for"
