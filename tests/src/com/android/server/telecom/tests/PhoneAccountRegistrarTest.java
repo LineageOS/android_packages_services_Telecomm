@@ -60,6 +60,7 @@ import android.telecom.TelecomManager;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.util.Xml;
 
 import androidx.test.InstrumentationRegistry;
@@ -562,6 +563,44 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
     @Test
     public void testSimCallManager() throws Exception {
         // TODO
+    }
+
+    @MediumTest
+    @Test
+    public void testGetSystemSimCallManagerComponent_noCarrierPrivilege_returnsNull()
+            throws Exception {
+        ComponentName simCallManagerComponent =
+                new ComponentName("com.carrier.app", "CarrierConnectionService");
+
+        // Set up CarrierConfig with the SIM call manager component
+        setSimCallManagerCarrierConfig(1, simCallManagerComponent);
+
+        // Mock checkCarrierPrivilegesForPackage to return NO ACCESS (0)
+        when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                simCallManagerComponent.getPackageName()))
+                .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_NO_ACCESS);
+
+        // Verify getSystemSimCallManagerComponent returns null since it lacks carrier privilege
+        assertNull(mRegistrar.getSystemSimCallManagerComponent(1));
+    }
+
+    @MediumTest
+    @Test
+    public void testGetSystemSimCallManagerComponent_hasCarrierPrivilege_returnsComponent()
+            throws Exception {
+        ComponentName simCallManagerComponent =
+                new ComponentName("com.carrier.app", "CarrierConnectionService");
+
+        // Set up CarrierConfig with the SIM call manager component
+        setSimCallManagerCarrierConfig(1, simCallManagerComponent);
+
+        // Mock checkCarrierPrivilegesForPackage to return HAS ACCESS (1)
+        when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                simCallManagerComponent.getPackageName()))
+                .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS);
+
+        // Verify getSystemSimCallManagerComponent returns the correct ComponentName
+        assertEquals(simCallManagerComponent, mRegistrar.getSystemSimCallManagerComponent(1));
     }
 
     @MediumTest
@@ -2218,6 +2257,11 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 simCallManagerComponent != null ? simCallManagerComponent.flattenToString() : null);
         when(mComponentContextFixture.getCarrierConfigManager().getConfigForSubId(subscriptionId))
                 .thenReturn(config);
+        if (simCallManagerComponent != null) {
+            when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                    simCallManagerComponent.getPackageName()))
+                    .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS);
+        }
     }
 
     private static void roundTripPhoneAccount(PhoneAccount original) throws Exception {
