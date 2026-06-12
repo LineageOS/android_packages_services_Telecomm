@@ -6016,7 +6016,8 @@ public class CallsManager extends Call.ListenerBase
      * @param originalConnectionId The new connection ID to check.
      * @return {@code true} if this connection is already known by Telecom.
      */
-    Call getAlreadyAddedConnection(String originalConnectionId) {
+    @VisibleForTesting
+    public Call getAlreadyAddedConnection(String originalConnectionId) {
         Optional<Call> existingCall = mCalls.stream()
                 .filter(call -> originalConnectionId.equals(call.getOriginalConnectionId()) ||
                             originalConnectionId.equals(call.getId()))
