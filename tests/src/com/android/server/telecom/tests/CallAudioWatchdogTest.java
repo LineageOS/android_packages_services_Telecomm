@@ -21,6 +21,8 @@ import static android.media.AudioPlaybackConfiguration.PLAYER_STATE_STARTED;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -63,6 +65,7 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -137,6 +140,87 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
     }
 
     /**
+     * Verifies that call audio changes are throttled and capped at MAX_LOGGED_AUDIO_EVENTS,
+     * and the last event logged before throttling indicates that it was throttled.
+     */
+    @Test
+    public void testThrottling() {
+        Call mockCall = createMockCall();
+        mCallAudioWatchdog.onCallAdded(mockCall);
+
+        CallAudioWatchdog.CommunicationSession session = mCallAudioWatchdog
+                .getCommunicationSessions().get(TEST_APP_1_UID);
+        assertNotNull(session);
+
+        // Reset the counter to 0 (mockCall onCallAdded logs the initial event which makes it 1)
+        session.resetLoggedAudioEventsCount();
+
+        int expectedMaxEvents = CallAudioWatchdog.MAX_LOGGED_AUDIO_EVENTS;
+
+        // Verify that the first 9 events return messages without the throttled suffix
+        for (int i = 1; i < expectedMaxEvents; i++) {
+            String loggedMessage = mCallAudioWatchdog.logAudioAttrEvent(session, "EVENT_" + i);
+            assertNotNull(loggedMessage);
+            assertFalse(loggedMessage.contains("throttled"));
+        }
+
+        // Verify the 10th event returns the message with " (throttled)" suffix
+        String throttledMessage = mCallAudioWatchdog.logAudioAttrEvent(session, "EVENT_10");
+        assertNotNull(throttledMessage);
+        assertTrue(throttledMessage.endsWith(" (throttled)"));
+
+        // Verify subsequent events return null (not logged / throttled)
+        String ignoredMessage = mCallAudioWatchdog.logAudioAttrEvent(session, "EVENT_11");
+        assertNull(ignoredMessage);
+
+        // Counter is incremented by the direct call, so it becomes 11
+        assertEquals(expectedMaxEvents + 1, session.getLoggedAudioEventsCount());
+    }
+
+    /**
+     * Verifies that the logging count is reset to 0 (and incremented to 1 due to initial log)
+     * when a new Call is associated with an existing CommunicationSession.
+     */
+    @Test
+    public void testThrottlingResetOnNewCall() {
+        Call mockCall1 = createMockCall();
+        mCallAudioWatchdog.onCallAdded(mockCall1);
+
+        CallAudioWatchdog.CommunicationSession session = mCallAudioWatchdog
+                .getCommunicationSessions().get(TEST_APP_1_UID);
+        assertNotNull(session);
+
+        int expectedMaxEvents = CallAudioWatchdog.MAX_LOGGED_AUDIO_EVENTS;
+
+        // Exhaust the log quota by toggling audio states
+        for (int i = 0; i < expectedMaxEvents; i++) {
+            var configPlaying = makeAudioPlaybackConfiguration(
+                    TEST_APP_1_UID, PLAYER_STATE_STARTED, i);
+            mCallAudioWatchdog.getWatchdogAudioPlayback().onPlaybackConfigChanged(
+                    Arrays.asList(configPlaying));
+
+            var configIdle = makeAudioPlaybackConfiguration(
+                    TEST_APP_1_UID, PLAYER_STATE_IDLE, i);
+            mCallAudioWatchdog.getWatchdogAudioPlayback().onPlaybackConfigChanged(
+                    Arrays.asList(configIdle));
+        }
+
+        // Verify that the internal counter has stabilized at expectedMaxEvents (10)
+        assertEquals(expectedMaxEvents, session.getLoggedAudioEventsCount());
+
+        // Now simulate a new call being added for the same UID (reusing session)
+        Call mockCall2 = mock(Call.class);
+        when(mockCall2.getId()).thenReturn("TC@2");
+        when(mockCall2.isSelfManaged()).thenReturn(true);
+        when(mockCall2.getTargetPhoneAccount()).thenReturn(TEST_APP_1_HANDLE);
+
+        mCallAudioWatchdog.onCallAdded(mockCall2);
+
+        // Verify the counter was reset and starts at 1 (initial state logging on call added)
+        assertEquals(1, session.getLoggedAudioEventsCount());
+    }
+
+    /**
      * Verifies tracking of multiple audio sessions.
      */
     @Test
@@ -179,26 +263,26 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         var theRecords = Arrays.asList(client1Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
         var client2Recording = makeAudioRecordingConfiguration(TEST_APP_1_UID, 2);
         theRecords = Arrays.asList(client1Recording, client2Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
         theRecords = Arrays.asList(client2Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(Collections.EMPTY_LIST);
         when(mClockProxy.elapsedRealtime()).thenReturn(1000L);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(
                 Collections.EMPTY_LIST);
         assertFalse(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
@@ -218,13 +302,13 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         var theRecords = Arrays.asList(client1Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(Collections.EMPTY_LIST);
         when(mClockProxy.elapsedRealtime()).thenReturn(1000L);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(
                 Collections.EMPTY_LIST);
         assertFalse(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
@@ -242,13 +326,13 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         var theRecords = Arrays.asList(client1Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(Collections.EMPTY_LIST);
         when(mClockProxy.elapsedRealtime()).thenReturn(1000L);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(
                 Collections.EMPTY_LIST);
         assertFalse(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
@@ -267,7 +351,7 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         var theRecords = Arrays.asList(client1Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
         // Signal entered communication mode.
@@ -276,7 +360,7 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(Collections.EMPTY_LIST);
         when(mClockProxy.elapsedRealtime()).thenReturn(1000L);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(
                 Collections.EMPTY_LIST);
         assertFalse(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_2_UID));
 
@@ -295,7 +379,7 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         var theRecords = Arrays.asList(client1Recording);
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(theRecords);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(theRecords);
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(theRecords);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
         Call mockCall = mock(Call.class);
@@ -308,7 +392,7 @@ public class CallAudioWatchdogTest extends TelecomTestCase {
         when(mComponentContextFixture.getAudioManager().getActiveRecordingConfigurations())
                 .thenReturn(Collections.EMPTY_LIST);
         when(mClockProxy.elapsedRealtime()).thenReturn(1000L);
-        mCallAudioWatchdog.getWatchdogAudioRecordCallack().onRecordingConfigChanged(
+        mCallAudioWatchdog.getWatchdogAudioRecordCallback().onRecordingConfigChanged(
                 Collections.EMPTY_LIST);
         assertTrue(mCallAudioWatchdog.getCommunicationSessions().containsKey(TEST_APP_1_UID));
 
