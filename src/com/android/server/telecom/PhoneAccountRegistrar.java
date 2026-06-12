@@ -608,8 +608,33 @@ public class PhoneAccountRegistrar {
             Log.w(this, "getSystemSimCallManagerComponent: no telephony");
             // Fall through to empty below.
         }
-        return TextUtils.isEmpty(defaultSimCallManager)
-                ?  null : ComponentName.unflattenFromString(defaultSimCallManager);
+        if (TextUtils.isEmpty(defaultSimCallManager)) {
+            return null;
+        }
+        ComponentName cn = ComponentName.unflattenFromString(defaultSimCallManager);
+        if (cn != null) {
+            if (mTelephonyManager == null) {
+                Log.w(this, "getSystemSimCallManagerComponent: mTelephonyManager is null; cannot "
+                        + "perform carrier privilege check.");
+                return null;
+            }
+            try {
+                TelephonyManager tm = mTelephonyManager.createForSubscriptionId(subId);
+                if (tm.checkCarrierPrivilegesForPackage(cn.getPackageName())
+                        != TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS) {
+                    Log.w(this, "getSystemSimCallManagerComponent: SIM call manager %s named by CC"
+                                + " for sub %d lacks carrier priv; ignoring",
+                            cn, subId);
+                    return null;
+                }
+            } catch (UnsupportedOperationException ignored) {
+                Log.w(this,
+                        "getSystemSimCallManagerComponent: no telephony when checking carrier"
+                                + " privilege");
+                return null;
+            }
+        }
+        return cn;
     }
 
     public PhoneAccountHandle getSimCallManagerOfCurrentUser() {
