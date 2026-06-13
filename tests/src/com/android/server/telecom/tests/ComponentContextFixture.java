@@ -551,12 +551,18 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
         @Override
         public void enforceCallingOrSelfPermission(String permission, String message) {
-            // Don't bother enforcing anything in mock.
+            RuntimeException exception = mPermissionExceptions.get(permission);
+            if (exception != null) {
+                throw exception;
+            }
         }
 
         @Override
         public void enforcePermission(String permission, int pid, int uid, String message) {
-            // By default, don't enforce anything in mock.
+            RuntimeException exception = mPermissionExceptions.get(permission);
+            if (exception != null) {
+                throw exception;
+            }
         }
 
         @Override
@@ -711,6 +717,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
     private final Map<ComponentName, ActivityInfo> mActivityInfoByComponentName = new HashMap<>();
     private final Map<IInterface, ComponentName> mComponentNameByService = new HashMap<>();
     private final Map<ServiceConnection, IInterface> mServiceByServiceConnection = new HashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, RuntimeException>
+            mPermissionExceptions = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final Context mContext =
             new MockContext() {
@@ -804,6 +812,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
                 .abandonAudioFocusRequest(any());
         doReturn(mAudioModeSession).when(mAudioManager).createAudioModeSession(any(), any(), any());
         doReturn(true).when(mAudioManager).isScoManagedByAudio();
+
+
 
         doAnswer(
                         new Answer<List<ResolveInfo>>() {
@@ -1075,6 +1085,18 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
     public TelephonyRegistryManager getTelephonyRegistryManager() {
         return mTelephonyRegistryManager;
+    }
+
+    public void setPermissionException(String permission, RuntimeException exception) {
+        mPermissionExceptions.put(permission, exception);
+    }
+
+    public void removePermissionException(String permission) {
+        mPermissionExceptions.remove(permission);
+    }
+
+    public void resetDynamicBehaviors() {
+        mPermissionExceptions.clear();
     }
 
     /**

@@ -1076,7 +1076,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // One external call ends, but another one still remains.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
         mController.onCallRemoved(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 

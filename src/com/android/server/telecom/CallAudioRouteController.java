@@ -44,6 +44,7 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioModeSession;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Message;
@@ -286,7 +287,13 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private boolean mIsScoManagedByAudio;
 
     public boolean isCallAudioRouteRf() {
-        return com.android.internal.telecom.flags.Flags.callAudioRouteRf() && mIsScoManagedByAudio;
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && isAtLeast26Q3() && mIsScoManagedByAudio;
+    }
+
+    @VisibleForTesting
+    public boolean isAtLeast26Q3() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 
     /** Receiver for added/removed device outputs that are reported by the audio fwk */

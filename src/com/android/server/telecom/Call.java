@@ -3186,8 +3186,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             Log.i(this, "disconnect: Aborting call %s", getId());
             abort(disconnectionTimeout);
             disconnectFutureHandler = awaitCallStateChangeAndMaybeDisconnectCall(
-                    com.android.internal.telecom.flags.Flags.disconnectOnTimeoutWhileDisconnecting()
-                            && isSelfManaged(), "disconnect", CallState.DISCONNECTED,
+                    isSelfManaged(), "disconnect", CallState.DISCONNECTED,
                     CallState.ABORTED);
         } else if (mState != CallState.ABORTED && mState != CallState.DISCONNECTED) {
             if (mState == CallState.AUDIO_PROCESSING && !hasGoneActiveBefore()) {
@@ -3217,9 +3216,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 // association between call and connection service severed, see
                 // {@link CallsManager#markCallAsDisconnected}.
                 disconnectFutureHandler = awaitCallStateChangeAndMaybeDisconnectCall(
-                        com.android.internal.telecom.flags.Flags
-                                .disconnectOnTimeoutWhileDisconnecting() && isSelfManaged()
-                                /* shouldDisconnectUponTimeout */, "disconnect",
+                        isSelfManaged() /* shouldDisconnectUponTimeout */, "disconnect",
                         CallState.DISCONNECTED);
                 mConnectionService.disconnect(this);
             }
