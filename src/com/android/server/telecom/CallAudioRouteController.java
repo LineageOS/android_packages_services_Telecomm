@@ -3020,12 +3020,25 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         return mAudioModeSession;
     }
 
+    @VisibleForTesting
+    public AudioModeSession.Callback getAudioModeSessionCallback() {
+        return mAudioModeSessionCallback;
+    }
+
     private void handleAvailableRoutesChanged(List<AudioModeSession.AudioRoute> audioModeRoutes) {
         Set<AudioRoute> newAvailableRoutes = new HashSet<>();
         for (AudioModeSession.AudioRoute amRoute : audioModeRoutes) {
             AudioRoute telecomRoute = mapAudioModeRouteToTelecomRoute(amRoute);
             if (telecomRoute != null) {
                 newAvailableRoutes.add(telecomRoute);
+            }
+        }
+
+        // Add the bluetooth device from mBluetoothRoutes (if it is not in the devices of the
+        // callback) to newAvailableRoutes.
+        for (AudioRoute bluetoothRoute : mBluetoothRoutes.keySet()) {
+            if (!newAvailableRoutes.contains(bluetoothRoute)) {
+                newAvailableRoutes.add(bluetoothRoute);
             }
         }
 

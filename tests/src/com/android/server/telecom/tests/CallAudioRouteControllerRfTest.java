@@ -17,6 +17,7 @@
 package com.android.server.telecom.tests;
 
 import static com.android.server.telecom.CallAudioRouteAdapter.ACTIVE_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.BT_DEVICE_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_SPEAKER;
@@ -28,6 +29,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,7 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioModeSession;
+import android.os.Parcel;
 import android.os.UserHandle;
 import android.telecom.CallAudioState;
 import android.telecom.VideoProfile;
@@ -58,6 +61,13 @@ import com.android.server.telecom.TelecomSystem;
 import com.android.server.telecom.WiredHeadsetManager;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
+import com.android.server.telecom.metrics.ApiStats;
+import com.android.server.telecom.metrics.AudioRouteStats;
+import com.android.server.telecom.metrics.CallEndpointStats;
+import com.android.server.telecom.metrics.CallSequencingStats;
+import com.android.server.telecom.metrics.CallStats;
+import com.android.server.telecom.metrics.ErrorStats;
+import com.android.server.telecom.metrics.EventStats;
 import com.android.server.telecom.metrics.TelecomMetricsController;
 
 import org.junit.After;
@@ -70,12 +80,16 @@ import org.mockito.Mock;
 import org.mockito.MockitoSession;
 import org.mockito.quality.Strictness;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 @RunWith(JUnit4.class)
 public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     private static final long TEST_TIMEOUT = 5000;
+    private static final String BT_ADDRESS_1 = "00:00:00:00:00:01";
+    private static final BluetoothDevice BLUETOOTH_DEVICE_1 =
+            makeBluetoothDevice(BT_ADDRESS_1);
 
     @Mock private AudioModeSession mAudioModeSession;
     @Mock private Call mCall;
@@ -90,6 +104,13 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     @Mock private BluetoothAdapter mBluetoothAdapter;
     @Mock private StatusBarNotifier mockStatusBarNotifier;
     @Mock private TelecomMetricsController mMockitoTelecomMetricsController;
+    @Mock private ApiStats mApiStats;
+    @Mock private AudioRouteStats mAudioRouteStats;
+    @Mock private CallStats mCallStats;
+    @Mock private ErrorStats mErrorStats;
+    @Mock private EventStats mEventStats;
+    @Mock private CallSequencingStats mCallSequencingStats;
+    @Mock private CallEndpointStats mCallEndpointStats;
     @Mock private AsyncRingtonePlayer mRingtonePlayer;
     @Mock private AnomalyReporterAdapter mAnomalyReporterAdapter;
     @Mock private TelecomSystem.SyncRoot mLock;
@@ -125,6 +146,15 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
         when(mAudioManager.createAudioModeSession(any(), any(), any()))
                 .thenReturn(mAudioModeSession);
+        when(mMockitoTelecomMetricsController.getApiStats()).thenReturn(mApiStats);
+        when(mMockitoTelecomMetricsController.getAudioRouteStats()).thenReturn(mAudioRouteStats);
+        when(mMockitoTelecomMetricsController.getCallStats()).thenReturn(mCallStats);
+        when(mMockitoTelecomMetricsController.getErrorStats()).thenReturn(mErrorStats);
+        when(mMockitoTelecomMetricsController.getEventStats()).thenReturn(mEventStats);
+        when(mMockitoTelecomMetricsController.getCallSequencingStats()).thenReturn(
+                mCallSequencingStats);
+        when(mMockitoTelecomMetricsController.getCallEndpointStats()).thenReturn(
+                mCallEndpointStats);
         when(mAudioManager.isScoManagedByAudio()).thenReturn(true);
         when(mCallsManager.getForegroundCall()).thenReturn(mCall);
         when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
@@ -343,5 +373,47 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
         verify(mAudioManager, never()).createAudioModeSession(any(), any(), any());
         assertNull(mController.getAudioModeSession());
+    }
+
+    @Test
+    @SmallTest
+    public void testHandleAvailableRoutesChangedIncludesAllBluetoothRoutes() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+
+        // Add a Bluetooth device
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioRoute btRoute = mController.getBluetoothRoute(AudioRoute.TYPE_BLUETOOTH_SCO,
+                BT_ADDRESS_1);
+        assertNotNull(btRoute);
+
+        // Prepare an empty list of audio mode routes (simulating a callback that misses BT)
+        List<AudioModeSession.AudioRoute> audioModeRoutes = new ArrayList<>();
+
+        // Add earpiece to the audio mode routes to ensure it's processed
+        AudioDeviceAttributes earpieceAttr = new AudioDeviceAttributes(
+                AudioDeviceAttributes.ROLE_OUTPUT, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE, "");
+        audioModeRoutes.add(new AudioModeSession.AudioRoute.Builder(earpieceAttr).build());
+
+        // Call handleAvailableRoutesChanged via the callback
+        mController.getAudioModeSessionCallback().onAvailableRoutesChanged(audioModeRoutes);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that the Bluetooth route is still in the available routes
+        assertTrue(mController.getAvailableRoutes().contains(btRoute));
+    }
+
+    public static BluetoothDevice makeBluetoothDevice(String address) {
+        Parcel p1 = Parcel.obtain();
+        p1.writeString(address);
+        p1.setDataPosition(0);
+        BluetoothDevice device = BluetoothDevice.CREATOR.createFromParcel(p1);
+        p1.recycle();
+        return device;
     }
 }
