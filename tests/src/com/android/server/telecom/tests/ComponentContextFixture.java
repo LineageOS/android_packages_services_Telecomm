@@ -83,6 +83,7 @@ import android.permission.PermissionManager;
 import android.provider.BlockedNumbersManager;
 import android.telecom.ConnectionService;
 import android.telecom.InCallService;
+import android.telecom.LocalVoicemailService;
 import android.telecom.Log;
 import android.telecom.TelecomManager;
 import android.telephony.CarrierConfigManager;
@@ -95,6 +96,7 @@ import android.view.accessibility.AccessibilityManager;
 
 import com.android.internal.telecom.IConnectionService;
 import com.android.internal.telecom.IInCallService;
+import com.android.internal.telecom.ILocalVoicemailService;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import com.google.common.collect.ArrayListMultimap;
@@ -955,6 +957,15 @@ public class ComponentContextFixture implements TestFixture<Context> {
         addService(ConnectionService.SERVICE_INTERFACE, componentName, service);
         ServiceInfo serviceInfo = new ServiceInfo();
         serviceInfo.permission = android.Manifest.permission.BIND_CONNECTION_SERVICE;
+        serviceInfo.packageName = componentName.getPackageName();
+        serviceInfo.name = componentName.getClassName();
+        mServiceInfoByComponentName.put(componentName, serviceInfo);
+    }
+
+    public void addLocalVoicemailService(ComponentName componentName,
+            ILocalVoicemailService service) {
+        addService(LocalVoicemailService.SERVICE_INTERFACE, componentName, service);
+        ServiceInfo serviceInfo = new ServiceInfo();
         serviceInfo.packageName = componentName.getPackageName();
         serviceInfo.name = componentName.getClassName();
         mServiceInfoByComponentName.put(componentName, serviceInfo);
