@@ -3,12 +3,18 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-genrule {
-    name: "statslog-telecom-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module telecom" +
-        " --javaPackage com.android.server.telecom --javaClass TelecomStatsLog",
-    out: ["com/android/server/telecom/TelecomStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-telecom",
+    module_name: "telecom",
+    package_name: "com.android.server.telecom",
+    class_name: "TelecomStatsLog",
+    libs: ["framework-statsd.stubs.module_lib"],
+    sdk_version: "system_server_current",
+    min_sdk_version: "36",
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
 }
 
 filegroup {
@@ -192,8 +198,10 @@ java_library {
 
 java_library {
     name: "telecom-proto",
+    static_libs: [
+        "statslog-telecom",
+    ],
     srcs: [
-        ":statslog-telecom-java-gen",
         "proto/**/*.proto",
     ],
     libs: [
@@ -239,7 +247,6 @@ android_library {
     srcs: [
         "src/**/*.java",
         "legacy-src/com/android/server/telecom/components/TelecomService.java", // This is needed for the platform path.
-        ":statslog-telecom-java-gen",
         "proto/**/*.proto",
         ":framework-telecom-aidl-internal-sources",
         ":framework-telecom-aidl-export-sources",
@@ -260,6 +267,7 @@ android_library {
         "modules-utils-handlerexecutor",
         "modules-utils-list-slice",
         "telecom_module_bugfix_flags-java",
+        "statslog-telecom",
     ],
     libs: [
         "framework-telecom.impl",
