@@ -480,13 +480,11 @@ public final class CallLogManager extends CallsManagerListenerBase {
         // A little different from the above logic to set the caller info name to the caller display
         // name as that field is used for populating the CACHED_NAME column in the call log, which
         // may be overwritten if a contact exists.
-        if (mFeatureFlags.supportDisplayNameCallLog()) {
-            String preferredName = getPreferredName(call, isCallerDisplayPresent, callerInfo);
-            paramBuilder.setPreferredDisplayName(preferredName);
-            String name = callerInfo != null ? callerInfo.getName() : "";
-            Log.w(TAG, "Call display name details - [display name: %s, preferred display name: %s]",
-                    Log.pii(name), Log.pii(preferredName));
-        }
+        String preferredName = getPreferredName(call, isCallerDisplayPresent, callerInfo);
+        paramBuilder.setPreferredDisplayName(preferredName);
+        String name = callerInfo != null ? callerInfo.getName() : "";
+        Log.w(TAG, "Call display name details - [display name: %s, preferred display name: %s]",
+                Log.pii(name), Log.pii(preferredName));
         paramBuilder.setCallerInfo(callerInfo);
 
         sendAddCallBroadcast(callLogType, call.getAgeMillis());
