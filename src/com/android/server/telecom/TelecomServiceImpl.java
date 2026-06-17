@@ -158,13 +158,6 @@ public class TelecomServiceImpl {
             UUID.fromString("b11f3251-474c-4f90-96d6-a256aebc3c19");
     public static final String CALL_IS_NULL_OR_ID_MISMATCH_MSG =
             "call is null or id mismatch";
-
-    /**
-     * Constant used in permission checks to indicate that the PID should be ignored,
-     * and only the UID should be evaluated. This is used when overriding calling identity
-     * to evaluate the permissions of a known package/UID across process boundaries.
-     */
-    private static final int IGNORE_PID = -1;
     public static final UUID ADD_CALL_ON_ERROR_UUID =
             UUID.fromString("f8e7d6c5-b4a3-9210-8765-432109abcdef");
     // TODO(b/469227855): This is a hidden constant in UiModeManager used by the resetCarMode().
@@ -175,12 +168,6 @@ public class TelecomServiceImpl {
     // Primarily intended for use from {@link com.android.internal.app.DisableCarModeActivity} to
     // provide the user with a means to exit car mode at all priority levels.
     private static final int DISABLE_CAR_MODE_ALL_PRIORITIES = 0x0002;
-
-    @VisibleForTesting
-    public static final String EXTRA_TRAMPOLINE_CALLING_PACKAGE =
-            "android.telecom.extra.TRAMPOLINE_CALLING_PACKAGE";
-    public static final String EXTRA_TRAMPOLINE_CALLING_UID =
-            "android.telecom.extra.TRAMPOLINE_CALLING_UID";
 
     private static final String TAG = "TelecomServiceImpl";
     private static final String TIME_LINE_ARG = "timeline";
@@ -2367,31 +2354,6 @@ public class TelecomServiceImpl {
                 Log.startSession("TSI.pC", Log.getPackageAbbreviation(callingPackage));
                 enforceCallingPackage(callingPackage, "placeCall");
 
-                // We must use the actual calling UID and package for all subsequent permission
-                // and app-op checks to prevent the Confused Deputy vulnerability. When a call
-                // is trampolined through TelecomUi, we securely extract the original caller's
-                // package and UID instead of evaluating privileges against TelecomUi's identity.
-                int actualCallingUid = Binder.getCallingUid();
-                String actualCallingPackage = callingPackage;
-                String actualCallingFeatureId = callingFeatureId;
-
-                if (isCallerTelecomUi(callingPackage) && extras != null) {
-                    if (extras.containsKey(EXTRA_TRAMPOLINE_CALLING_PACKAGE)) {
-                        actualCallingPackage = extras.getString(EXTRA_TRAMPOLINE_CALLING_PACKAGE);
-                        // Remove the extra so it doesn't leak to downstream targets.
-                        extras.remove(EXTRA_TRAMPOLINE_CALLING_PACKAGE);
-                        // We do not have the original feature ID, so we must set it to null.
-                        // Passing TelecomUi's feature ID with the trampolined package will cause
-                        // AppOpsManager to throw a SecurityException due to attribution mismatch.
-                        actualCallingFeatureId = null;
-
-                        if (extras.containsKey(EXTRA_TRAMPOLINE_CALLING_UID)) {
-                            actualCallingUid = extras.getInt(EXTRA_TRAMPOLINE_CALLING_UID);
-                            extras.remove(EXTRA_TRAMPOLINE_CALLING_UID);
-                        }
-                    }
-                }
-
                 PhoneAccountHandle phoneAccountHandle = null;
                 if (extras != null) {
                     phoneAccountHandle = extras.getParcelable(
@@ -2406,7 +2368,7 @@ public class TelecomServiceImpl {
                 String phoneAccountPackageName = phoneAccountComponentName != null
                         ? phoneAccountComponentName.getPackageName() : null;
                 boolean isCallerOwnerOfPhoneAccount =
-                        actualCallingPackage.equals(phoneAccountPackageName);
+                        callingPackage.equals(phoneAccountPackageName);
                 boolean isSelfManagedPhoneAccount =
                         isSelfManagedConnectionService(phoneAccountHandle);
                 // Ensure the app's calling package matches the PhoneAccount package name before
@@ -2418,26 +2380,16 @@ public class TelecomServiceImpl {
                     // The package name of the caller matches the package name of the
                     // PhoneAccountHandle, so ensure the app has MANAGE_OWN_CALLS permission if
                     // self-managed.
-                    mContext.enforcePermission(
-                            Manifest.permission.MANAGE_OWN_CALLS, IGNORE_PID, actualCallingUid,
+                    mContext.enforceCallingOrSelfPermission(
+                            Manifest.permission.MANAGE_OWN_CALLS,
                             "Self-managed ConnectionServices require MANAGE_OWN_CALLS permission.");
-                } else {
-                    boolean canCall;
-                    long token = Binder.clearCallingIdentity();
-                    try {
-                        canCall = canCallPhone(actualCallingPackage, actualCallingFeatureId,
-                                actualCallingUid,
-                                "CALL_PHONE permission required to place calls.");
-                    } finally {
-                        Binder.restoreCallingIdentity(token);
-                    }
-                    if (!canCall) {
-                        // not self-managed, so CALL_PHONE is required.
-                        mAnomalyReporter.reportAnomaly(PLACE_CALL_SECURITY_EXCEPTION_ERROR_UUID,
-                                PLACE_CALL_SECURITY_EXCEPTION_ERROR_MSG);
-                        throw new SecurityException(
-                                "CALL_PHONE permission required to place calls.");
-                    }
+                } else if (!canCallPhone(callingPackage, callingFeatureId,
+                        "CALL_PHONE permission required to place calls.")) {
+                    // not self-managed, so CALL_PHONE is required.
+                    mAnomalyReporter.reportAnomaly(PLACE_CALL_SECURITY_EXCEPTION_ERROR_UUID,
+                            PLACE_CALL_SECURITY_EXCEPTION_ERROR_MSG);
+                    throw new SecurityException(
+                            "CALL_PHONE permission required to place calls.");
                 }
 
                 // An application can not place a call with a self-managed PhoneAccount that
@@ -2455,28 +2407,20 @@ public class TelecomServiceImpl {
                 // it turns out to be an emergency call. If the permission is denied and the
                 // call is being made to a non-emergency number, the call will be denied later on
                 // by {@link UserCallIntentProcessor}.
-                boolean hasCallAppOp;
-                boolean hasCallPermission;
-                boolean hasCallPrivilegedPermission;
-                long checkToken = Binder.clearCallingIdentity();
-                try {
-                    hasCallAppOp = mAppOpsManager.noteOp(AppOpsManager.OPSTR_CALL_PHONE,
-                            actualCallingUid, actualCallingPackage, actualCallingFeatureId, null)
-                            == AppOpsManager.MODE_ALLOWED;
-                    hasCallPermission = mContext.checkPermission(CALL_PHONE, IGNORE_PID,
-                            actualCallingUid)
-                            == PackageManager.PERMISSION_GRANTED;
-                    // The Emergency Dialer has call privileged permission and uses this to place
-                    // emergency calls.  We ensure permission checks in
-                    // NewOutgoingCallIntentBroadcaster#process pass by sending this to
-                    // Telecom as an ACTION_CALL_PRIVILEGED intent (which makes sense since the
-                    // com.android.phone process has that permission).
-                    hasCallPrivilegedPermission = mContext.checkPermission(
-                            CALL_PRIVILEGED, IGNORE_PID, actualCallingUid)
-                            == PackageManager.PERMISSION_GRANTED;
-                } finally {
-                    Binder.restoreCallingIdentity(checkToken);
-                }
+
+                final boolean hasCallAppOp = mAppOpsManager.noteOp(AppOpsManager.OPSTR_CALL_PHONE,
+                        Binder.getCallingUid(), callingPackage, callingFeatureId, null)
+                        == AppOpsManager.MODE_ALLOWED;
+
+                final boolean hasCallPermission = mContext.checkCallingOrSelfPermission(CALL_PHONE)
+                        == PackageManager.PERMISSION_GRANTED;
+                // The Emergency Dialer has call privileged permission and uses this to place
+                // emergency calls.  We ensure permission checks in
+                // NewOutgoingCallIntentBroadcaster#process pass by sending this to
+                // Telecom as an ACTION_CALL_PRIVILEGED intent (which makes sense since the
+                // com.android.phone process has that permission).
+                final boolean hasCallPrivilegedPermission = mContext.checkCallingOrSelfPermission(
+                        CALL_PRIVILEGED) == PackageManager.PERMISSION_GRANTED;
 
                 synchronized (mLock) {
                     final UserHandle userHandle = Binder.getCallingUserHandle();
@@ -2490,7 +2434,7 @@ public class TelecomServiceImpl {
                             intent.putExtras(extras);
                         }
                         mUserCallIntentProcessorFactory.create(mContext, userHandle)
-                                .processIntent(intent, actualCallingPackage, isSelfManagedRequest,
+                                .processIntent(intent, callingPackage, isSelfManagedRequest,
                                         (hasCallAppOp && hasCallPermission)
                                                 || hasCallPrivilegedPermission,
                                         true /* isLocalInvocation */);
@@ -2502,20 +2446,6 @@ public class TelecomServiceImpl {
                 logEvent(event);
                 Log.endSession();
             }
-        }
-
-        /**
-         * Checks if the binder caller is the trusted TelecomUi package. This is used to
-         * verify if an incoming call might be a trampolined intent from another application.
-         *
-         * @param callingPackage The package name of the binder caller.
-         * @return true if the caller is the TelecomUi package, false otherwise.
-         */
-        private boolean isCallerTelecomUi(String callingPackage) {
-            return mContext.checkCallingOrSelfPermission(CALL_PRIVILEGED)
-                    == PackageManager.PERMISSION_GRANTED
-                    && mTelecomUiPackageName != null
-                    && mTelecomUiPackageName.equals(callingPackage);
         }
 
         /**
@@ -4257,25 +4187,22 @@ public class TelecomServiceImpl {
     }
 
     private boolean canCallPhone(String callingPackage, String callingFeatureId, String message) {
-        return canCallPhone(callingPackage, callingFeatureId, Binder.getCallingUid(), message);
-    }
-
-    private boolean canCallPhone(String callingPackage, String callingFeatureId, int callingUid,
-            String message) {
-        if (isPrivilegedDialerCalling(callingPackage, callingUid)) {
+        // The system/default dialer can always read phone state - so that emergency calls will
+        // still work.
+        if (isPrivilegedDialerCalling(callingPackage)) {
             return true;
         }
 
-        if (mContext.checkPermission(CALL_PRIVILEGED, IGNORE_PID, callingUid)
+        if (mContext.checkCallingOrSelfPermission(CALL_PRIVILEGED)
                 == PackageManager.PERMISSION_GRANTED) {
             return true;
         }
 
         // Accessing phone state is gated by a special permission.
-        mContext.enforcePermission(CALL_PHONE, IGNORE_PID, callingUid, message);
+        mContext.enforceCallingOrSelfPermission(CALL_PHONE, message);
 
         // Some apps that have the permission can be restricted via app ops.
-        return mAppOpsManager.noteOp(AppOpsManager.OPSTR_CALL_PHONE, callingUid,
+        return mAppOpsManager.noteOp(AppOpsManager.OPSTR_CALL_PHONE, Binder.getCallingUid(),
                 callingPackage, callingFeatureId, message)
                 == AppOpsManager.MODE_ALLOWED;
     }
@@ -4345,17 +4272,14 @@ public class TelecomServiceImpl {
             Binder.restoreCallingIdentity(token);
         }
     }
-    private boolean isPrivilegedDialerCalling(String callingPackage) {
-        return isPrivilegedDialerCalling(callingPackage, Binder.getCallingUid());
-    }
 
-    private boolean isPrivilegedDialerCalling(String callingPackage, int callingUid) {
-        mAppOpsManager.checkPackage(callingUid, callingPackage);
+    private boolean isPrivilegedDialerCalling(String callingPackage) {
+        mAppOpsManager.checkPackage(Binder.getCallingUid(), callingPackage);
 
         // Note: Important to clear the calling identity since the code below calls into RoleManager
         // to check who holds the dialer role, and that requires MANAGE_ROLE_HOLDERS permission
         // which is a system permission.
-        int callingUserId = UserHandle.getUserHandleForUid(callingUid).getIdentifier();
+        int callingUserId = Binder.getCallingUserHandle().getIdentifier();
         long token = Binder.clearCallingIdentity();
         try {
             return mDefaultDialerCache.isDefaultOrSystemDialer(
