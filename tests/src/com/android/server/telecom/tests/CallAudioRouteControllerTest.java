@@ -3039,6 +3039,43 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testExitPendingRouteIgnoredWhenMessagesNotEmpty() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .exitPendingRouteRace()).thenReturn(true);
+        mController.initialize();
+        mController.setActive(false);
+
+        // Add BT device
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Queue UPDATE_SYSTEM_AUDIO_ROUTE and SWITCH_FOCUS
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+
+        // Wait for handler to process all messages in queue
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // We should still be pending because we haven't sent BT_AUDIO_CONNECTED yet.
+        assertTrue(mController.isPending());
+        assertFalse(mController.getPendingAudioRoute().getPendingMessages().isEmpty());
+        assertTrue(mController.getPendingAudioRoute().getPendingMessages().stream()
+                .anyMatch(p -> p.first == BT_AUDIO_CONNECTED));
+
+        // Now connect BT audio and verify we exit pending route
+        setCommunicationDeviceToScoAndConnect(BLUETOOTH_DEVICE_1);
+        CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                        | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+        verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
+                any(CallAudioState.class), eq(expectedState));
+
+        assertFalse(mController.isPending());
+    }
+
+    @SmallTest
+    @Test
     public void testRealityCheckIgnoresNullCommunicationDevice() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
                 .thenReturn(true);

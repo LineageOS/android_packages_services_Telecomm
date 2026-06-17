@@ -98,11 +98,7 @@ public class TransactionalServiceWrapper implements
     private CallStreamingController mStreamingController;
     private final TransactionalCallSequencingAdapter mCallSequencingAdapter;
     private final FeatureFlags mFeatureFlags;
-    private final AnomalyReporterAdapter mAnomalyReporter;
-    public static final UUID CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_UUID =
-            UUID.fromString("8187cd59-97a7-4e9f-a772-638dda4b69bb");
-    public static final String CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_MSG =
-            "A call update was attempted for a call no longer being tracked";
+
 
     // Each TransactionalServiceWrapper should have their own Binder.DeathRecipient to clean up
     // any calls in the event the application crashes or is force stopped.
@@ -118,7 +114,7 @@ public class TransactionalServiceWrapper implements
     public TransactionalServiceWrapper(ICallEventCallback callEventCallback,
             CallsManager callsManager, PhoneAccountHandle phoneAccountHandle, Call call,
             TransactionalServiceRepository repo, TransactionManager transactionManager,
-            FeatureFlags featureFlags, AnomalyReporterAdapter anomalyReporterAdapter) {
+            FeatureFlags featureFlags) {
         // passed args
         mICallEventCallback = callEventCallback;
         mCallsManager = callsManager;
@@ -134,7 +130,6 @@ public class TransactionalServiceWrapper implements
                 mCallsManager);
         setDeathRecipient(callEventCallback);
         mFeatureFlags = featureFlags;
-        mAnomalyReporter = anomalyReporterAdapter;
     }
 
     public TransactionManager getTransactionManager() {
@@ -355,9 +350,6 @@ public class TransactionalServiceWrapper implements
                                 + " via TelecomManager#addCall", action, callId),
                                 CODE_CALL_IS_NOT_BEING_TRACKED));
                 callback.send(CODE_CALL_IS_NOT_BEING_TRACKED, exceptionBundle);
-                mAnomalyReporter.reportAnomaly(
-                        CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_UUID,
-                        CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_MSG);
             }
         }
 

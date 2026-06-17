@@ -1766,6 +1766,12 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         if (shouldIgnoreActionForCrs("handleExitPendingRoute")) return;
 
         if (mIsPending) {
+            if (com.android.internal.telecom.flags.Flags.exitPendingRouteRace()
+                    && !mPendingAudioRoute.getPendingMessages().isEmpty()) {
+                Log.i(this, "handleExitPendingRoute: pending messages not empty, ignore: %s",
+                        mPendingAudioRoute.getPendingMessages());
+                return;
+            }
             mCurrentRoute = mPendingAudioRoute.getDestRoute();
             Log.addEvent(mCallsManager.getForegroundCall(), LogUtils.Events.AUDIO_ROUTE,
                     "Entering audio route: " + mCurrentRoute + " (active=" + mIsActive + ")");
