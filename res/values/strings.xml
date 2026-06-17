@@ -432,6 +432,8 @@
     <!-- In-call screen: error message shown when the user has attempted to place a new outgoing
          call while there is already a call in ringing state. -->
     <string name="callFailed_already_ringing">Cannot place a call as there is an unanswered incoming call. Answer or reject the incoming call prior to placing a new call.</string>
+    <!-- In-call screen: error message shown when the user attempts to handle a new call but the active (dialing) call is not able to be held. -->
+    <string name="callFailed_dialing_call">The dialing call could not be held. Disconnect it or wait for it to be answered to proceed.</string>
     <!-- In-call screen: error message shown when the user attempts to dial an MMI code, but there
          is an ongoing call on a different phone account. -->
     <string name="callFailed_reject_mmi">This MMI code is not available for calls across multiple accounts.</string>
