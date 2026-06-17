@@ -41,6 +41,7 @@ public interface MissedCallNotifier extends CallsManager.CallsManagerListener {
         private Uri mHandle;
         private int mHandlePresentation = TelecomManager.PRESENTATION_UNKNOWN;
         private long mCreationTimeMillis;
+        private long mMissedReason;
 
         public CallInfo(CallerInfo callerInfo, PhoneAccountHandle phoneAccountHandle, Uri handle,
                 long creationTimeMillis) {
@@ -48,6 +49,7 @@ public interface MissedCallNotifier extends CallsManager.CallsManagerListener {
             mPhoneAccountHandle = phoneAccountHandle;
             mHandle = handle;
             mCreationTimeMillis = creationTimeMillis;
+            mMissedReason = 0L;
         }
 
         public CallInfo(Call call) {
@@ -56,6 +58,11 @@ public interface MissedCallNotifier extends CallsManager.CallsManagerListener {
             mHandle = call.getHandle();
             mHandlePresentation = call.getHandlePresentation();
             mCreationTimeMillis = call.getCreationTimeMillis();
+            mMissedReason = call.getMissedReason();
+        }
+
+        public long getMissedReason() {
+            return mMissedReason;
         }
 
         public CallerInfo getCallerInfo() {
