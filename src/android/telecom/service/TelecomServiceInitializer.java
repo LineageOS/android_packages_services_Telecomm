@@ -306,11 +306,8 @@ public final class TelecomServiceInitializer implements Initializer {
                                 public boolean shouldShowEmergencyCallNotification(Context
                                         context) {
 
-                                    return featureFlags.telecomMainlineBlockedNumbersManager()
-                                            ? context.getSystemService(BlockedNumbersManager.class)
-                                            .shouldShowEmergencyCallNotification()
-                                            : SystemBlockedNumberContract
-                                                    .shouldShowEmergencyCallNotification(context);
+                                    return context.getSystemService(BlockedNumbersManager.class)
+                                            .shouldShowEmergencyCallNotification();
                                 }
 
                                 @Override

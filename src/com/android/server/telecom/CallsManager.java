@@ -859,9 +859,7 @@ public class CallsManager extends Call.ListenerBase
                 new Handler(Looper.getMainLooper()),
                 mLock);
         mMetricsController = metricsController;
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mBlockedNumbersManager = mContext.getSystemService(BlockedNumbersManager.class);
         mCallSequencingAdapter = new CallsManagerCallSequencingAdapter(this, mContext,
                 new CallSequencingController(this, mContext, mClockProxy,
                         mAnomalyReporter, mTimeoutsAdapter, mMetricsController, mMmiUtils,

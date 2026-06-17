@@ -3629,9 +3629,8 @@ public class TelecomServiceImpl {
         mTransactionManager.setFeatureFlag(mFeatureFlags);
         mTransactionManager.setAnomalyReporter(mAnomalyReporter);
         mTransactionalServiceRepository = new TransactionalServiceRepository(mFeatureFlags);
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mBlockedNumbersManager = mContext.getSystemService(
+                BlockedNumbersManager.class);
     }
 
     /**
