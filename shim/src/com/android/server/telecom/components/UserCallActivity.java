@@ -17,7 +17,6 @@
 package com.android.server.telecom.components;
 
 import android.app.Activity;
-import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
@@ -36,42 +35,18 @@ public class UserCallActivity extends Activity {
     // stays the same. The prefix should not be overwritten based on UI package name.
     private static final String ACTION_ACTIVITY_NAME =
             "com.android.server.telecomui.components.UserCallActivity";
-    private static final String EXTRA_TRAMPOLINE_CALLING_PACKAGE =
-            "android.telecom.extra.TRAMPOLINE_CALLING_PACKAGE";
-    private static final String EXTRA_TRAMPOLINE_CALLING_UID =
-            "android.telecom.extra.TRAMPOLINE_CALLING_UID";
-
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         String pkgName = getTelecomUiPackageName();
+        Log.i(TAG, "Trampolining to " + pkgName);
         Intent intent = getIntent();
-        verifyCallAction(intent);
         Intent newIntent = new Intent(intent);
         newIntent.setAction(ACTION_CALL_TRAMPOLINE);
         newIntent.setComponent(new ComponentName(pkgName, ACTION_ACTIVITY_NAME));
         newIntent.setFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT);
-
-        String callingPackage = getLaunchedFromPackage();
-        if (callingPackage != null) {
-            newIntent.putExtra(EXTRA_TRAMPOLINE_CALLING_PACKAGE, callingPackage);
-        } else {
-            newIntent.removeExtra(EXTRA_TRAMPOLINE_CALLING_PACKAGE);
-        }
-
-        int callingUid = getLaunchedFromUid();
-        if (callingUid != android.os.Process.INVALID_UID) {
-            newIntent.putExtra(EXTRA_TRAMPOLINE_CALLING_UID, callingUid);
-        } else {
-            newIntent.removeExtra(EXTRA_TRAMPOLINE_CALLING_UID);
-        }
-
-        ActivityOptions options = ActivityOptions.makeBasic();
-        // Explicitly share the caller's identity across the IPC boundary so TelecomUi
-        // can securely trust the EXTRA_TRAMPOLINE_CALLING_PACKAGE payload.
-        options.setShareIdentityEnabled(true);
-        startActivity(newIntent, options.toBundle());
+        startActivity(newIntent);
         finish();
     }
 
@@ -94,16 +69,5 @@ public class UserCallActivity extends Activity {
         }
 
         return pkgName;
-    }
-
-    private void verifyCallAction(Intent intent) {
-        if (getClass().getName().equals(intent.getComponent().getClassName())) {
-            // If we were launched directly from the CallActivity, not one of its more privileged
-            // aliases, then make sure that only the non-privileged actions are allowed.
-            if (!Intent.ACTION_CALL.equals(intent.getAction())) {
-                Log.w(TAG, "Attempt to deliver non-CALL action; forcing to CALL");
-                intent.setAction(Intent.ACTION_CALL);
-            }
-        }
     }
 }
