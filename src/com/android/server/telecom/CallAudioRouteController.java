@@ -286,13 +286,23 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private AnomalyReporterAdapter mAnomalyReporterAdapter;
     private boolean mIsScoManagedByAudio;
 
+    @Override
     public boolean isCallAudioRouteRf() {
         return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
                 && isAtLeast26Q3() && mIsScoManagedByAudio;
     }
 
+    public static boolean isCallAudioRouteRf(boolean isScoManagedByAudio) {
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && isAtLeast26Q3Static() && isScoManagedByAudio;
+    }
+
     @VisibleForTesting
     public boolean isAtLeast26Q3() {
+        return isAtLeast26Q3Static();
+    }
+
+    private static boolean isAtLeast26Q3Static() {
         return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 

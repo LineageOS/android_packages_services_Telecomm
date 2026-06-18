@@ -147,5 +147,6 @@ public interface CallAudioRouteAdapter {
     boolean isHfpDeviceAvailable();
     Handler getAdapterHandler();
     PendingAudioRoute getPendingAudioRoute();
+    boolean isCallAudioRouteRf();
     void dump(IndentingPrintWriter pw);
 }
