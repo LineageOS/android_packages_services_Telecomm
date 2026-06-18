@@ -139,7 +139,7 @@ public class CallIntentProcessor {
         }
 
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
         Bundle clientExtras = null;
         if (intent.hasExtra(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)) {
@@ -169,13 +169,14 @@ public class CallIntentProcessor {
 
         if (intent.hasExtra(android.telecom.TelecomManager.EXTRA_LOCATION)) {
             clientExtras.putParcelable(android.telecom.TelecomManager.EXTRA_LOCATION,
-                    intent.getParcelableExtra(android.telecom.TelecomManager.EXTRA_LOCATION));
+                    intent.getParcelableExtra(android.telecom.TelecomManager.EXTRA_LOCATION,
+                            android.location.Location.class));
         }
 
         if (intent.hasExtra(android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE)) {
             clientExtras.putParcelable(android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE,
                     intent.getParcelableExtra(
-                            android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE));
+                            android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE, Uri.class));
         }
 
         final int videoState = intent.getIntExtra( TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE,
@@ -183,7 +184,7 @@ public class CallIntentProcessor {
         clientExtras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
 
         if (!callsManager.isSelfManaged(phoneAccountHandle,
-                (UserHandle) intent.getParcelableExtra(KEY_INITIATING_USER))) {
+                intent.getParcelableExtra(KEY_INITIATING_USER, UserHandle.class))) {
             boolean fixedInitiatingUser = fixInitiatingUserIfNecessary(
                     context, intent, featureFlags);
             // Show the toast to warn user that it is a personal call though initiated in work
@@ -198,7 +199,8 @@ public class CallIntentProcessor {
                     "processOutgoingCallIntent: skip initiating user check");
         }
 
-        UserHandle initiatingUser = intent.getParcelableExtra(KEY_INITIATING_USER);
+        UserHandle initiatingUser = intent.getParcelableExtra(
+                KEY_INITIATING_USER, UserHandle.class);
 
         boolean isPrivilegedDialer = defaultDialerCache.isDefaultOrSystemDialer(callingPackage,
                 initiatingUser.getIdentifier())
@@ -287,7 +289,8 @@ public class CallIntentProcessor {
      */
     static boolean fixInitiatingUserIfNecessary(Context context, Intent intent,
             FeatureFlags featureFlags) {
-        final UserHandle initiatingUser = intent.getParcelableExtra(KEY_INITIATING_USER);
+        final UserHandle initiatingUser = intent.getParcelableExtra(KEY_INITIATING_USER,
+                UserHandle.class);
         if (UserUtil.isManagedProfile(context, initiatingUser)) {
             // Note: We used to just check DefaultDialerManager.getInstalledDialerApplications to
             // see if some activity handles the ACTION_DIAL intent.  An OS bug was introduced
@@ -313,7 +316,7 @@ public class CallIntentProcessor {
 
     static void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
         if (phoneAccountHandle == null) {
             Log.w(CallIntentProcessor.class,
@@ -342,7 +345,7 @@ public class CallIntentProcessor {
 
     static void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
         if (phoneAccountHandle == null) {
             Log.w(CallIntentProcessor.class, "Rejecting unknown call due to null phone account");

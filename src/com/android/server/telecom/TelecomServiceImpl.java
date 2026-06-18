@@ -2354,7 +2354,7 @@ public class TelecomServiceImpl {
                 PhoneAccountHandle phoneAccountHandle = null;
                 if (extras != null) {
                     phoneAccountHandle = extras.getParcelable(
-                            TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                            TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
                     if (extras.containsKey(TelecomManager.EXTRA_IS_HANDOVER)) {
                         // This extra is for Telecom use only so should never be passed in.
                         extras.remove(TelecomManager.EXTRA_IS_HANDOVER);

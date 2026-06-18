@@ -144,7 +144,7 @@ public final class TelecomBroadcastIntentProcessor {
                 ACTION_CALL_BACK_FROM_NOTIFICATION.equals(action) ||
                 ACTION_CLEAR_MISSED_CALLS.equals(action)) {
             Log.v(this, "Action received: %s.", action);
-            UserHandle userHandle = intent.getParcelableExtra(EXTRA_USERHANDLE);
+            UserHandle userHandle = intent.getParcelableExtra(EXTRA_USERHANDLE, UserHandle.class);
             if (userHandle == null) {
                 Log.d(this, "user handle can't be null, not processing the broadcast");
                 return;
@@ -173,7 +173,7 @@ public final class TelecomBroadcastIntentProcessor {
         } else if(ACTION_DISCONNECTED_SEND_SMS_FROM_NOTIFICATION.equals(action) ||
                 ACTION_DISCONNECTED_CALL_BACK_FROM_NOTIFICATION.equals(action)) {
             Log.v(this, "Action received: %s.", action);
-            UserHandle userHandle = intent.getParcelableExtra(EXTRA_USERHANDLE);
+            UserHandle userHandle = intent.getParcelableExtra(EXTRA_USERHANDLE, UserHandle.class);
             if (userHandle == null) {
                 Log.d(this, "disconnect user handle can't be null, not processing the broadcast");
                 return;
@@ -268,7 +268,7 @@ public final class TelecomBroadcastIntentProcessor {
         } else if (ACTION_HANGUP_CALL.equals(action)) {
             Log.startSession("TBIP.aHC", "streamingDialog");
             try {
-                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
                 if (data == null) {
                     data = intent.getData();
                 }
@@ -291,7 +291,7 @@ public final class TelecomBroadcastIntentProcessor {
         } else if (ACTION_PICKUP_LOCAL_VOICEMAIL.equals(action)) {
             Log.startSession("TBIP.aPLV", "localvmdialog");
             try {
-                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
                 if (data == null) {
                     data = intent.getData();
                 }
@@ -310,7 +310,7 @@ public final class TelecomBroadcastIntentProcessor {
         } else if (ACTION_SEND_CALL_TO_LOCAL_VOICEMAIL.equals(action)) {
             Log.startSession("TBIP.aSCTLV", "localvmdialog");
             try {
-                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
                 if (data == null) {
                     data = intent.getData();
                 }
@@ -326,7 +326,7 @@ public final class TelecomBroadcastIntentProcessor {
         } else if (ACTION_STOP_STREAMING.equals(action)) {
             Log.startSession("TBIP.aSS", "streamingDialog");
             try {
-                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+                Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
                 if (data == null) {
                     data = intent.getData();
                 }
@@ -357,7 +357,7 @@ public final class TelecomBroadcastIntentProcessor {
     }
 
     private void sendSmsIntent(Intent intent, UserHandle userHandle) {
-        Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+        Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
         if (data == null) {
             data = intent.getData();
         }
@@ -378,7 +378,7 @@ public final class TelecomBroadcastIntentProcessor {
     }
 
     private void sendCallBackIntent(Intent intent, UserHandle userHandle) {
-        Uri data = intent.getParcelableExtra(EXTRA_DATA_URI);
+        Uri data = intent.getParcelableExtra(EXTRA_DATA_URI, Uri.class);
         if (data == null) {
             data = intent.getData();
         }

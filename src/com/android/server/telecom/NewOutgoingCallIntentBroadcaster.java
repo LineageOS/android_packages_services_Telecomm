@@ -160,7 +160,7 @@ public class NewOutgoingCallIntentBroadcaster {
         }
 
         PhoneAccountHandle targetPhoneAccount = mIntent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
         boolean isSelfManaged = false;
         if (targetPhoneAccount != null) {
             PhoneAccount phoneAccount =
