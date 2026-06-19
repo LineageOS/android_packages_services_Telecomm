@@ -1318,6 +1318,21 @@ public class PhoneAccountRegistrar {
             }
         }
 
+        if (account.getAddress() != null &&
+                account.getAddress().toString().trim().isEmpty()) {
+            EventLog.writeEvent(0x534e4554, "517376977", Binder.getCallingUid(),
+                    "enforceCharacterLimit");
+            throw new IllegalArgumentException("The PhoneAccount address cannot be empty.");
+        }
+
+        if (account.getSubscriptionAddress() != null &&
+                account.getSubscriptionAddress().toString().trim().isEmpty()) {
+            EventLog.writeEvent(0x534e4554, "517376977", Binder.getCallingUid(),
+                    "enforceCharacterLimit");
+            throw new IllegalArgumentException(
+                    "The PhoneAccount subscription address cannot be empty.");
+        }
+
         // Enforce limits on the URI Schemes provided
         enforceLimitsOnSchemes(account);
 
@@ -2272,7 +2287,7 @@ public class PhoneAccountRegistrar {
             migratePhoneAccountHandle(mState);
             versionChanged = mState.versionNumber < EXPECTED_STATE_VERSION;
 
-        } catch (IOException | XmlPullParserException e) {
+        } catch (Exception e) {
             Log.e(this, e, "Reading state from XML file");
             mState = new State();
         } finally {
@@ -3166,7 +3181,8 @@ public class PhoneAccountRegistrar {
                                 context, telephonyFeatureFlags, telecomFeatureFlags);
                     } else if (parser.getName().equals(ADDRESS)) {
                         parser.next();
-                        address = Uri.parse(parser.getText());
+                        String nextText = parser.getText();
+                        address = nextText == null ? null : Uri.parse(nextText);
                     } else if (parser.getName().equals(SUBSCRIPTION_ADDRESS)) {
                         parser.next();
                         String nextText = parser.getText();

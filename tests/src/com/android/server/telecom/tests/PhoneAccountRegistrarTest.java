@@ -63,6 +63,9 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.util.Xml;
 
+import com.android.modules.utils.BinaryXmlPullParser;
+import com.android.modules.utils.BinaryXmlSerializer;
+
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
@@ -2158,6 +2161,67 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 mTelephonyFeatureFlags, mFeatureFlags);
         assertPhoneAccountHandleEquals(input.phoneAccountHandle, result.phoneAccountHandle);
         assertEquals(input.timeout, result.timeout);
+    }
+
+    @Test
+    public void testEmptyAddress() {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount.Builder builder = makeBuilderWithBindCapabilities(handle)
+                .setAddress(Uri.parse(""));
+        try {
+            mRegistrar.registerPhoneAccount(builder.build());
+            fail("failed to throw IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // pass test
+        } finally {
+            mRegistrar.unregisterPhoneAccount(handle);
+        }
+    }
+
+    @Test
+    public void testEmptySubscriptionAddress() {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount.Builder builder = makeBuilderWithBindCapabilities(handle)
+                .setSubscriptionAddress(Uri.parse(""));
+        try {
+            mRegistrar.registerPhoneAccount(builder.build());
+            fail("failed to throw IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // pass test
+        } finally {
+            mRegistrar.unregisterPhoneAccount(handle);
+        }
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountXml_EmptyAddressBinary() throws Exception {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount input = makeBuilderWithBindCapabilities(handle)
+                .setAddress(Uri.parse(""))
+                .build();
+
+        // Serialize using BinaryXmlSerializer
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        BinaryXmlSerializer serializer = new BinaryXmlSerializer();
+        serializer.setOutput(baos, "utf-8");
+        serializer.startDocument(null, true);
+        PhoneAccountRegistrar.sPhoneAccountXml.writeToXml(input, serializer, mContext,
+                mTelephonyFeatureFlags, mFeatureFlags);
+        serializer.endDocument();
+        serializer.flush();
+        byte[] data = baos.toByteArray();
+
+        // Deserialize using BinaryXmlPullParser
+        BinaryXmlPullParser parser = new BinaryXmlPullParser();
+        parser.setInput(new ByteArrayInputStream(data), "utf-8");
+        parser.nextTag();
+        PhoneAccount result = PhoneAccountRegistrar.sPhoneAccountXml.readFromXml(parser,
+                PhoneAccountRegistrar.EXPECTED_STATE_VERSION, mContext,
+                mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getAddress());
     }
 
     private static PhoneAccount.Builder makeBuilderWithBindCapabilities(PhoneAccountHandle handle) {
