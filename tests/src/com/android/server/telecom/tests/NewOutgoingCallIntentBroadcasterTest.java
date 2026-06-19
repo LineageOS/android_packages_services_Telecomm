@@ -17,7 +17,6 @@
 package com.android.server.telecom.tests;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -26,17 +25,14 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNotNull;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -51,7 +47,6 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
 import android.telephony.DisconnectCause;
-import android.telephony.TelephonyManager;
 
 import androidx.test.filters.SmallTest;
 
@@ -441,7 +436,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         if (expectedAdditionalExtras != null) {
             expectedExtras.putAll(expectedAdditionalExtras);
         }
-        verifyBroadcastSent(handle.getSchemeSpecificPart(), expectedExtras);
+        verifyBroadcastSent(expectedExtras);
     }
 
     /**
@@ -486,26 +481,6 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         assertEquals(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND, capturedIntent.getFlags());
     }
 
-    private void regularCallTestHelper(Intent intent,
-            Bundle expectedAdditionalExtras) {
-        Uri handle = intent.getData();
-        int videoState = VideoProfile.STATE_BIDIRECTIONAL;
-        boolean isSpeakerphoneOn = true;
-        intent.putExtra(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, isSpeakerphoneOn);
-        intent.putExtra(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
-
-        NewOutgoingCallIntentBroadcaster.CallDisposition callDisposition = processIntent(
-            intent, true);
-        assertEquals(true, callDisposition.requestRedirection);
-        assertEquals(DisconnectCause.NOT_DISCONNECTED, callDisposition.disconnectCause);
-
-        Bundle expectedExtras = createNumberExtras(handle.getSchemeSpecificPart());
-        if (expectedAdditionalExtras != null) {
-            expectedExtras.putAll(expectedAdditionalExtras);
-        }
-        verifyBroadcastSent(handle.getSchemeSpecificPart(), expectedExtras);
-    }
-
     private Intent buildIntent(Uri handle, String action, Bundle extras) {
         Intent i = new Intent(action, handle);
         if (extras != null) {
@@ -526,7 +501,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         return cd;
     }
 
-    private void verifyBroadcastSent(String number, Bundle expectedExtras) {
+    private void verifyBroadcastSent(Bundle expectedExtras) {
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
 
         verify(mContext).sendBroadcastAsUser(

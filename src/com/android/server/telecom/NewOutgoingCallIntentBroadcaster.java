@@ -70,7 +70,6 @@ public class NewOutgoingCallIntentBroadcaster {
     private final Intent mIntent;
     private final Context mContext;
     private final PhoneNumberUtilsAdapter mPhoneNumberUtilsAdapter;
-    private final TelecomSystem.SyncRoot mLock;
     private final DefaultDialerCache mDefaultDialerCache;
     private final MmiUtils mMmiUtils;
     private final FeatureFlags mFeatureFlags;
@@ -106,7 +105,6 @@ public class NewOutgoingCallIntentBroadcaster {
         mIntent = intent;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
         mIsDefaultOrSystemPhoneApp = isDefaultPhoneApp;
-        mLock = mCallsManager.getLock();
         mDefaultDialerCache = defaultDialerCache;
         mMmiUtils = mmiUtils;
         mFeatureFlags = featureFlags;
