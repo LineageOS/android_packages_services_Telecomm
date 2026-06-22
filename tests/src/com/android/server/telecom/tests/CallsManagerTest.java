@@ -4535,6 +4535,69 @@ public class CallsManagerTest extends TelecomTestCase {
         assertFalse(mCallsManager.getCalls().contains(call));
     }
 
+    @SmallTest
+    @Test
+    public void testPhoneAccountChangedBroadcastsIntent_FlagDisabled() {
+        mSetFlagsRule.disableFlags(
+                android.telecom.flags.Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        PhoneAccountRegistrar.Listener listener = mCallsManager.getPhoneAccountListener();
+        assertNotNull(listener);
+
+        PhoneAccount phoneAccount = SIM_1_ACCOUNT;
+        listener.onPhoneAccountChanged(mPhoneAccountRegistrar, phoneAccount);
+
+        verify(mContext, never()).sendBroadcastAsUser(
+                any(Intent.class),
+                any(UserHandle.class),
+                nullable(String.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testPhoneAccountChangedBroadcastsIntent_FlagEnabled() {
+        mSetFlagsRule.enableFlags(
+                android.telecom.flags.Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        PhoneAccountRegistrar.Listener listener = mCallsManager.getPhoneAccountListener();
+        assertNotNull(listener);
+
+        when(mDefaultDialerCache.getDefaultDialerApplication(any(UserHandle.class)))
+                .thenReturn(TEST_PACKAGE_NAME);
+
+        PhoneAccount phoneAccount = SIM_1_ACCOUNT;
+        listener.onPhoneAccountChanged(mPhoneAccountRegistrar, phoneAccount);
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        ArgumentCaptor<UserHandle> userCaptor = ArgumentCaptor.forClass(UserHandle.class);
+
+        verify(mContext, atLeastOnce()).sendBroadcastAsUser(
+                intentCaptor.capture(),
+                userCaptor.capture(),
+                nullable(String.class));
+
+        List<Intent> capturedIntents = intentCaptor.getAllValues();
+        List<UserHandle> capturedUsers = userCaptor.getAllValues();
+
+        boolean foundGeneral = false;
+        boolean foundDirected = false;
+
+        for (int i = 0; i < capturedIntents.size(); i++) {
+            Intent intent = capturedIntents.get(i);
+            UserHandle user = capturedUsers.get(i);
+            if (TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED.equals(intent.getAction())) {
+                if (TEST_PACKAGE_NAME.equals(intent.getPackage())) {
+                    foundDirected = true;
+                    assertEquals(phoneAccount.getAccountHandle().getUserHandle(), user);
+                } else if (intent.getPackage() == null) {
+                    foundGeneral = true;
+                    assertEquals(UserHandle.ALL, user);
+                }
+            }
+        }
+
+        assertTrue("General broadcast not found", foundGeneral);
+        assertTrue("Directed broadcast to default dialer not found", foundDirected);
+    }
+
     private boolean waitForFutureResult(CompletableFuture<Boolean> future, boolean defaultValue) {
         boolean result = defaultValue;
         try {

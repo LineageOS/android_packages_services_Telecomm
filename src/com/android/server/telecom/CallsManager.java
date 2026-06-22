@@ -637,6 +637,12 @@ public class CallsManager extends Call.ListenerBase
         public void onPhoneAccountChanged(PhoneAccountRegistrar registrar,
                 PhoneAccount phoneAccount) {
             handlePhoneAccountChanged(registrar, phoneAccount);
+            if (phoneAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+                return;
+            }
+            if (android.telecom.flags.Flags.phoneAccountChangedBroadcast()) {
+                broadcastChangedIntent(phoneAccount.getAccountHandle());
+            }
         }
     };
 
@@ -6755,50 +6761,40 @@ public class CallsManager extends Call.ListenerBase
                 c.getHandoverDestinationCall() != null).count() > 0;
     }
 
-    private void broadcastUnregisterIntent(PhoneAccountHandle accountHandle) {
-        Intent intent =
-                new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED);
-        intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
-        intent.putExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-        Log.i(this, "Sending phone-account %s unregistered intent as user", accountHandle);
-        mContext.sendBroadcastAsUser(intent, UserHandle.ALL,
-                PERMISSION_PROCESS_PHONE_ACCOUNT_REGISTRATION);
-
-        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(
-                getCurrentUserHandle());
-        if (!TextUtils.isEmpty(dialerPackage)) {
-            Intent directedIntent = new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED)
-                    .setPackage(dialerPackage);
-            directedIntent.putExtra(
-                    TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-            Log.i(this, "Sending phone-account unregistered intent to default dialer");
-            mContext.sendBroadcastAsUser(directedIntent, UserHandle.ALL, null);
-        }
-        return ;
-    }
-
-    private void broadcastRegisterIntent(PhoneAccountHandle accountHandle) {
-        Intent intent = new Intent(
-                TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED);
+    private void sendPhoneAccountBroadcast(PhoneAccountHandle accountHandle, String action) {
+        Intent intent = new Intent(action);
         intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
         intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                 accountHandle);
-        Log.i(this, "Sending phone-account %s registered intent as user", accountHandle);
+        Log.d(this, "Sending phone-account %s action %s intent as user", accountHandle, action);
         mContext.sendBroadcastAsUser(intent, UserHandle.ALL,
                 PERMISSION_PROCESS_PHONE_ACCOUNT_REGISTRATION);
 
-        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(
-                getCurrentUserHandle());
+        UserHandle userHandle = accountHandle.getUserHandle();
+        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(userHandle);
         if (!TextUtils.isEmpty(dialerPackage)) {
-            Intent directedIntent = new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED)
+            Intent directedIntent = new Intent(action)
                     .setPackage(dialerPackage);
             directedIntent.putExtra(
                     TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-            Log.i(this, "Sending phone-account registered intent to default dialer");
-            mContext.sendBroadcastAsUser(directedIntent, UserHandle.ALL, null);
+            Log.d(this, "Sending phone-account action %s intent to default dialer", action);
+            // Unlike the general system-wide broadcast above, the directed broadcast must target
+            // the phone account's specific user handle to prevent leaking registration events
+            // across user boundaries (e.g. from work profiles to personal profiles).
+            mContext.sendBroadcastAsUser(directedIntent, userHandle, null);
         }
-        return ;
+    }
+
+    private void broadcastUnregisterIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED);
+    }
+
+    private void broadcastRegisterIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED);
+    }
+
+    private void broadcastChangedIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED);
     }
 
     public void acceptHandover(Uri srcAddr, int videoState, PhoneAccountHandle destAcct) {
