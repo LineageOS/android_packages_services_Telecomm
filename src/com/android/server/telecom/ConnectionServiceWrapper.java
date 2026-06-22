@@ -531,7 +531,13 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                     logIncoming("setConnectionProperties %s %d", callId, connectionProperties);
                     Call call = mCallIdMapper.getCall(callId);
                     if (call != null) {
-                        call.setConnectionProperties(connectionProperties);
+                        int properties = connectionProperties;
+                        // For self-managed connections, we should not set the
+                        // PROPERTY_IS_TETHERED_CALL property.
+                        if (call.isSelfManaged()) {
+                            properties &= ~Connection.PROPERTY_IS_TETHERED_CALL;
+                        }
+                        call.setConnectionProperties(properties);
                     }
                 }
             } catch (Throwable t) {

@@ -1191,6 +1191,25 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     }
 
     @Test
+    public void testAdapterSetConnectionProperties_SelfManagedStripsTethered()
+            throws RemoteException {
+        when(mMockCall.isSelfManaged()).thenReturn(true);
+        mAdapter.setConnectionProperties(CALL_ID,
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM, null);
+        verify(mMockCall).setConnectionProperties(Connection.PROPERTY_CROSS_SIM);
+    }
+
+    @Test
+    public void testAdapterSetConnectionProperties_ManagedPreservesTethered()
+            throws RemoteException {
+        when(mMockCall.isSelfManaged()).thenReturn(false);
+        mAdapter.setConnectionProperties(CALL_ID,
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM, null);
+        verify(mMockCall).setConnectionProperties(
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM);
+    }
+
+    @Test
     public void testAdapterResetConnectionTime() throws RemoteException {
         mAdapter.resetConnectionTime(CALL_ID, null);
         verify(mMockCallsManager).resetConnectionTime(mMockCall);

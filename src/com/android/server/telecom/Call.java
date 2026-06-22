@@ -2302,6 +2302,12 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 Connection.PROPERTY_IS_EXTERNAL_CALL;
     }
 
+    public boolean isExternalTetheredCall() {
+        return isExternalCall() &&
+                (getConnectionProperties() & Connection.PROPERTY_IS_TETHERED_CALL) ==
+                Connection.PROPERTY_IS_TETHERED_CALL;
+    }
+
     public boolean isWorkCall() {
         return mIsWorkCall;
     }
@@ -2705,6 +2711,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // Ensure the ConnectionService can't change the state of the self-managed property.
         if (isSelfManaged()) {
             connectionProperties |= Connection.PROPERTY_SELF_MANAGED;
+            connectionProperties &= ~Connection.PROPERTY_IS_TETHERED_CALL;
         } else {
             connectionProperties &= ~Connection.PROPERTY_SELF_MANAGED;
         }
