@@ -419,7 +419,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
             }
             if (call.getIntentExtras().containsKey(TelecomManager.EXTRA_PICTURE_URI)) {
                 paramBuilder.setPictureUri(call.getIntentExtras()
-                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI));
+                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI, Uri.class));
             }
             // The picture uri can end up either in extras or in intent extras due to how these
             // two bundles are set. For incoming calls they're in extras, but for outgoing calls
@@ -427,10 +427,11 @@ public final class CallLogManager extends CallsManagerListenerBase {
             if (call.getExtras() != null
                     && call.getExtras().containsKey(TelecomManager.EXTRA_PICTURE_URI)) {
                 paramBuilder.setPictureUri(call.getExtras()
-                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI));
+                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI, Uri.class));
             }
             if (call.getIntentExtras().containsKey(TelecomManager.EXTRA_LOCATION)) {
-                Location l = call.getIntentExtras().getParcelable(TelecomManager.EXTRA_LOCATION);
+                Location l = call.getIntentExtras().getParcelable(
+                        TelecomManager.EXTRA_LOCATION, Location.class);
                 if (l != null) {
                     paramBuilder.setLatitude(l.getLatitude());
                     paramBuilder.setLongitude(l.getLongitude());

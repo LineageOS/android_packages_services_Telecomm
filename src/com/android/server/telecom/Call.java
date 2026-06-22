@@ -3884,7 +3884,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // we have some visibility into how a call was actually placed.
         if (mExtras.containsKey(Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE)) {
             setRemotePhoneAccountHandle(extras.getParcelable(
-                    Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE));
+                    Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class));
         }
 
         if (mExtras.containsKey(TelecomManager.EXTRA_DO_NOT_LOG_CALL)) {
@@ -4151,7 +4151,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                     && extras.containsKey(
                     BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT)) {
                 notifyBluetoothCallQualityReport(extras.getParcelable(
-                        BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT
+                        BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT,
+                        BluetoothCallQualityReport.class
                 ));
             }
             Log.addEvent(this, LogUtils.Events.CALL_EVENT, event);
@@ -5037,7 +5038,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             }
         } else if (Connection.EVENT_CALL_QUALITY_REPORT.equals(event)
                 && extras != null && extras.containsKey(Connection.EXTRA_CALL_QUALITY_REPORT)) {
-            CallQuality callQuality = extras.getParcelable(Connection.EXTRA_CALL_QUALITY_REPORT);
+            CallQuality callQuality = extras.getParcelable(
+                    Connection.EXTRA_CALL_QUALITY_REPORT, CallQuality.class);
             for (Listener l : mListeners) {
                 l.onReceivedCallQualityReport(this, callQuality);
             }

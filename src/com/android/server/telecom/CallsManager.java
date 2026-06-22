@@ -1781,10 +1781,10 @@ public class CallsManager extends Call.ListenerBase
         boolean isConference) {
         Log.d(this, "processIncomingCallIntent");
         boolean isHandover = extras.getBoolean(TelecomManager.EXTRA_IS_HANDOVER);
-        Uri handle = extras.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS);
+        Uri handle = extras.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, Uri.class);
         if (handle == null) {
             // Required for backwards compatibility
-            handle = extras.getParcelable(TelephonyManager.EXTRA_INCOMING_NUMBER);
+            handle = extras.getParcelable(TelephonyManager.EXTRA_INCOMING_NUMBER, Uri.class);
         }
         PhoneAccount phoneAccount = mPhoneAccountRegistrar.getPhoneAccountUnchecked(
                 phoneAccountHandle);
@@ -2043,7 +2043,7 @@ public class CallsManager extends Call.ListenerBase
     }
 
     void addNewUnknownCall(PhoneAccountHandle phoneAccountHandle, Bundle extras) {
-        Uri handle = extras.getParcelable(TelecomManager.EXTRA_UNKNOWN_CALL_HANDLE);
+        Uri handle = extras.getParcelable(TelecomManager.EXTRA_UNKNOWN_CALL_HANDLE, Uri.class);
         Log.i(this, "addNewUnknownCall with handle: %s", Log.pii(handle));
         Call call = new Call(
                 getNextCallId(),
@@ -2969,7 +2969,7 @@ public class CallsManager extends Call.ListenerBase
          }
 
          PhoneAccountHandle phoneAccountHandle = clientExtras.getParcelable(
-                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
          PhoneAccount account =
                 mPhoneAccountRegistrar.getPhoneAccount(phoneAccountHandle, initiatingUser);
          boolean isSelfManaged = account != null && account.isSelfManaged();
