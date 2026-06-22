@@ -86,8 +86,7 @@ public class WiredHeadsetManager {
             mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
         }
 
-        if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
-                && mIsScoManagedByAudio)) {
+        if (!CallAudioRouteController.isCallAudioRouteRf(mIsScoManagedByAudio)) {
             mAudioManager.registerAudioDeviceCallback(new WiredHeadsetCallback(), null);
         }
     }

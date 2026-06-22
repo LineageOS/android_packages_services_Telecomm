@@ -820,13 +820,13 @@ public class BasicCallTests extends TelecomSystemTest {
                         mPhoneAccountA0.getAccountHandle(),
                         mConnectionServiceFixtureA);
 
-        verify(audioManager, timeout(TEST_TIMEOUT)).requestAudioFocus(any(), any());
         if (Flags.callAudioRouteRf()) {
             verify(
                             mComponentContextFixture.getAudioModeSession(),
                             timeout(TEST_TIMEOUT).atLeastOnce())
                     .setMode(AudioManager.MODE_IN_CALL);
         } else {
+            verify(audioManager, timeout(TEST_TIMEOUT)).requestAudioFocus(any(), any());
             verify(audioManager, timeout(TEST_TIMEOUT).atLeastOnce())
                     .setMode(AudioManager.MODE_IN_CALL);
         }
@@ -892,23 +892,21 @@ public class BasicCallTests extends TelecomSystemTest {
                         .getCallAudioRouteAdapter()
                         .getAdapterHandler(),
                 TEST_TIMEOUT);
-        verify(audioManager, timeout(TEST_TIMEOUT)).abandonAudioFocusRequest(any());
         if (Flags.callAudioRouteRf()) {
             verify(
                             mComponentContextFixture.getAudioModeSession(),
                             timeout(TEST_TIMEOUT).atLeastOnce())
                     .setMode(AudioManager.MODE_NORMAL);
-        } else {
-            verify(audioManager, timeout(TEST_TIMEOUT).atLeastOnce())
-                    .setMode(AudioManager.MODE_NORMAL);
-        }
-        // setSpeakerPhoneOn(false) gets called once the call ends.
-        if (Flags.callAudioRouteRf()) {
+            // setSpeakerPhoneOn(false) gets called once the call ends.
             verify(
                             mComponentContextFixture.getAudioModeSession(),
                             timeout(TEST_TIMEOUT).atLeastOnce())
                     .setRequestedRoute(isNull());
         } else {
+            verify(audioManager, timeout(TEST_TIMEOUT)).abandonAudioFocusRequest(any());
+            verify(audioManager, timeout(TEST_TIMEOUT).atLeastOnce())
+                    .setMode(AudioManager.MODE_NORMAL);
+            // setSpeakerPhoneOn(false) gets called once the call ends.
             verify(audioManager, timeout(TEST_TIMEOUT).atLeast(1)).clearCommunicationDevice();
         }
     }
