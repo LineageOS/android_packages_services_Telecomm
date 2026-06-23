@@ -1395,7 +1395,6 @@ public class CallLogManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testLogCallPreferredDisplayName_CallerDisplayPresentAndAllowed() {
-        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
         when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
                 .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
         Call fakeCall = makeFakeCall(
@@ -1434,7 +1433,6 @@ public class CallLogManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testLogCallPreferredDisplayName_CallerDisplayPresentAndRestricted() {
-        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
         when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
                 .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
         Call fakeCall = makeFakeCall(
@@ -1473,7 +1471,6 @@ public class CallLogManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testLogCallPreferredDisplayName_CallerInfoPresentAndAllowed() {
-        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
         when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
                 .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
         Call fakeCall = makeFakeCall(
@@ -1516,7 +1513,6 @@ public class CallLogManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testLogCallPreferredDisplayName_CallerInfoPresentAndRestricted() {
-        when(mFeatureFlags.supportDisplayNameCallLog()).thenReturn(true);
         when(mMockPhoneAccountRegistrar.getPhoneAccountUnchecked(any(PhoneAccountHandle.class)))
                 .thenReturn(makeFakePhoneAccount(mDefaultAccountHandle, 0 /* capabilities */));
         Call fakeCall = makeFakeCall(
