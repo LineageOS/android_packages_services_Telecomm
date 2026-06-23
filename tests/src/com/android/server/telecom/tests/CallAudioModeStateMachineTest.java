@@ -35,6 +35,7 @@ import android.os.HandlerThread;
 import androidx.test.filters.SmallTest;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
 import com.android.server.telecom.CallAudioModeStateMachine;
 import com.android.server.telecom.CallAudioModeStateMachine.MessageArgs.Builder;
@@ -566,5 +567,29 @@ public class CallAudioModeStateMachineTest extends TelecomTestCase {
         waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager, never()).abandonAudioFocusRequest(any(AudioFocusRequest.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testExternalTetheredCallDoesNotSetModeInCall() {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        resetMocks();
+        Call mockCall = mock(Call.class);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+
+        sm.sendMessage(CallAudioModeStateMachine.NEW_ACTIVE_OR_DIALING_CALL, new Builder()
+                .setHasActiveOrDialingCalls(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        assertEquals(CallAudioModeStateMachine.CALL_STATE_NAME, sm.getCurrentStateName());
+        verify(mAudioManager).requestAudioFocus(any(AudioFocusRequest.class), eq(null));
+        verify(mAudioManager, never()).setMode(anyInt());
     }
 }

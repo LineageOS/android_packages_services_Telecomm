@@ -618,10 +618,17 @@ public class CallAudioModeStateMachine extends StateMachine {
                 Log.i(this, "enter: skip requestAudioFocus(CALL) for RF");
             }
 
-            Log.i(this, "enter: AudioManager#setMode(MODE_IN_CALL)");
-            setMode(AudioManager.MODE_IN_CALL);
-            mLocalLog.log("Mode MODE_IN_CALL");
-            mMostRecentMode = AudioManager.MODE_IN_CALL;
+            Call foregroundCall = mCallAudioManager.getForegroundCall();
+            boolean isExternalTethered =
+                foregroundCall != null && foregroundCall.isExternalTetheredCall();
+            if (!isExternalTethered) {
+                Log.i(this, "enter: AudioManager#setMode(MODE_IN_CALL)");
+                setMode(AudioManager.MODE_IN_CALL);
+                mLocalLog.log("Mode MODE_IN_CALL");
+                mMostRecentMode = AudioManager.MODE_IN_CALL;
+            } else {
+                Log.i(this, "enter: skipping setMode(MODE_IN_CALL) for external tethered call");
+            }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
 
@@ -710,9 +717,17 @@ public class CallAudioModeStateMachine extends StateMachine {
             } else {
                 Log.i(this, "enter: skip requestAudioFocus(CALL) for RF");
             }
-            setMode(AudioManager.MODE_IN_COMMUNICATION);
-            mLocalLog.log("Mode MODE_IN_COMMUNICATION");
-            mMostRecentMode = AudioManager.MODE_IN_COMMUNICATION;
+            Call foregroundCall = mCallAudioManager.getForegroundCall();
+            boolean isExternalTethered =
+                foregroundCall != null && foregroundCall.isExternalTetheredCall();
+            if (!isExternalTethered) {
+                setMode(AudioManager.MODE_IN_COMMUNICATION);
+                mLocalLog.log("Mode MODE_IN_COMMUNICATION");
+                mMostRecentMode = AudioManager.MODE_IN_COMMUNICATION;
+            } else {
+                Log.i(this, "enter: skipping setMode(MODE_IN_COMMUNICATION) for external"
+                        + " tethered call in VOIP_CALL state");
+            }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
 

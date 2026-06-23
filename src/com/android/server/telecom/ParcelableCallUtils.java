@@ -649,7 +649,10 @@ public class ParcelableCallUtils {
         android.telecom.Call.Details.PROPERTY_CROSS_SIM,
 
         Connection.PROPERTY_REMOTELY_HOSTED,
-        android.telecom.Call.Details.PROPERTY_REMOTELY_HOSTED
+        android.telecom.Call.Details.PROPERTY_REMOTELY_HOSTED,
+
+        Connection.PROPERTY_IS_TETHERED_CALL,
+        android.telecom.Call.Details.PROPERTY_IS_TETHERED_CALL
     };
 
     private static int convertConnectionToCallProperties(int connectionProperties) {

@@ -2453,4 +2453,30 @@ public class CallTest extends TelecomTestCase {
             verify(listener, never()).onCannedSmsResponsesLoaded(call);
         }
     }
+
+    @Test
+    @SmallTest
+    public void testSelfManagedCallStripsTetheredProperty() {
+        Call call = createCall("1");
+        call.setIsSelfManaged(true);
+
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+
+        assertTrue(call.isExternalCall());
+        assertFalse(call.isExternalTetheredCall());
+    }
+
+    @Test
+    @SmallTest
+    public void testManagedCallPreservesTetheredProperty() {
+        Call call = createCall("1");
+        call.setIsSelfManaged(false);
+
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+
+        assertTrue(call.isExternalCall());
+        assertTrue(call.isExternalTetheredCall());
+    }
 }

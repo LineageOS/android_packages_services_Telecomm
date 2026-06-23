@@ -60,6 +60,8 @@ import com.android.server.telecom.TelecomSystem;
 import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.flags.FeatureFlags;
 
+import android.telecom.VideoProfile;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -1245,8 +1247,158 @@ public class CallAudioManagerTest extends TelecomTestCase {
         assertEquals(expected.foregroundCallIsVoip, actual.foregroundCallIsVoip);
     }
 
-    private void handleWaitForBtIcsBinding(Call call) {
+    private CompletableFuture<Boolean> handleWaitForBtIcsBinding(Call call) {
         CompletableFuture<Boolean> btBindingFuture = new CompletableFuture<>();
         when(call.getBtIcsFuture()).thenReturn(btBindingFuture);
+        return btBindingFuture;
+    }
+
+    @Test
+    public void testExternalTetheredCallSuppressedRouting() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.RINGING);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("external-tethered-test");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        mCallAudioManager.getCallRingingFuture().join();
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_ADDED));
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE));
+        verify(mBluetoothStateReceiver).setIsInCall(false);
+        verify(mBluetoothStateReceiver, never()).setIsInCall(true);
+
+        mCallAudioManager.onConnectionServiceChanged(mockCall, null, null);
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE));
+
+        mCallAudioManager.onVideoStateChanged(mockCall, VideoProfile.STATE_AUDIO_ONLY,
+                VideoProfile.STATE_BIDIRECTIONAL);
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.VIDEO_STATE_CHANGED), anyInt());
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.SWITCH_SPEAKER));
+
+        mCallAudioManager.onCallRemoved(mockCall);
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_REMOVED));
+    }
+
+    @Test
+    public void testExternalTetheredCallStateChangedSuppression() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.ACTIVE);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("ext-tethered-test2");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        mCallAudioManager.onCallStateChanged(mockCall, CallState.NEW, CallState.ACTIVE);
+
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_ADDED));
+    }
+
+    @Test
+    public void testExternalTetheredCallPreservesTrackingOnExternalChanged() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.ACTIVE);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("external-tethered-test-change");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        assertTrue(mCallAudioManager.getTrackedCalls().contains(mockCall));
+
+        mCallAudioManager.onExternalCallChanged(mockCall, true);
+
+        assertTrue(mCallAudioManager.getTrackedCalls().contains(mockCall));
+    }
+
+    @Test
+    public void testOnCallRemovedCleansUpTetheredPropertiesClearedOnDisconnect() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.ACTIVE);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("external-tethered-test-disconnect");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        assertTrue(mCallAudioManager.getTrackedCalls().contains(mockCall));
+
+        when(mockCall.isExternalTetheredCall()).thenReturn(false);
+
+        mCallAudioManager.onCallRemoved(mockCall);
+
+        assertFalse(mCallAudioManager.getTrackedCalls().contains(mockCall));
+    }
+
+    @Test
+    public void testExternalTetheredDisconnectDoesNotSendOnCallRemoved() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.ACTIVE);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("ext-tethered-disconnect-test");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_ADDED));
+
+        // Simulate properties clearing on disconnect (external/tethered becomes false)
+        when(mockCall.isExternalTetheredCall()).thenReturn(false);
+
+        mCallAudioManager.onCallRemoved(mockCall);
+
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_REMOVED));
+    }
+
+    @Test
+    public void testExternalTetheredCallPulledSendsOnCallAdded() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getState()).thenReturn(CallState.ACTIVE);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getId()).thenReturn("ext-tethered-pull-test");
+        CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
+
+        mCallAudioManager.onCallAdded(mockCall);
+        future.complete(true);
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_ADDED));
+
+        // Pull the call.
+        when(mockCall.isExternalCall()).thenReturn(false);
+        when(mockCall.isExternalTetheredCall()).thenReturn(false);
+
+        mCallAudioManager.onExternalCallChanged(mockCall, false);
+
+        verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_ADDED));
     }
 }

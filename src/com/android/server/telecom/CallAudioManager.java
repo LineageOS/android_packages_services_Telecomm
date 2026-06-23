@@ -55,6 +55,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      */
     private final LinkedHashSet<Call> mLocalVoicemailCalls;
     private final Set<Call> mCalls;
+    private final Set<Call> mBypassedRoutingCalls = new HashSet<>();
     private final SparseArray<LinkedHashSet<Call>> mCallStateToCalls;
 
     private final CallAudioRouteAdapter mCallAudioRouteAdapter;
@@ -144,8 +145,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 CallState.toString(oldState), CallState.toString(newState));
 
         if (oldState == CallState.NEW && newState != CallState.NEW) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.ON_CALL_ADDED);
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED);
+            }
         }
 
         removeCallFromAllBins(call);
@@ -198,7 +203,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
         if (mStreamingCall == call) {
             mStreamingCall = null;
         }
-        if (shouldIgnoreCallForAudio(call)) {
+        if (shouldIgnoreCallForAudio(call) && !mCalls.contains(call)) {
             return; // Don't do audio handling for calls in a conference, or external calls.
         }
 
@@ -208,6 +213,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
     private void addCall(Call call) {
         if (mCalls.contains(call)) {
             Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
+            if (!call.isExternalTetheredCall() && mBypassedRoutingCalls.contains(call)) {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED);
+                mBypassedRoutingCalls.remove(call);
+            }
             return; // No guarantees that the same call won't get added twice.
         }
 
@@ -221,8 +231,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
         updateForegroundCall();
         mCalls.add(call);
         if (call.getState() != CallState.NEW) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.ON_CALL_ADDED);
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED);
+            }
         }
         sendCallStatusToBluetoothStateReceiver();
 
@@ -241,8 +255,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
         updateForegroundCall();
         mCalls.remove(call);
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.ON_CALL_REMOVED);
+        if (mBypassedRoutingCalls.contains(call)) {
+            mBypassedRoutingCalls.remove(call);
+        } else {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.ON_CALL_REMOVED);
+        }
         sendCallStatusToBluetoothStateReceiver();
 
         onCallLeavingState(call, call.getState());
@@ -250,8 +268,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
     }
 
     private void sendCallStatusToBluetoothStateReceiver() {
-        // We're in a call if there are calls in mCalls that are not in mAudioProcessingCalls.
-        boolean isInCall = !mAudioProcessingCalls.containsAll(mCalls);
+        // We're in a call if there are calls in mCalls that are not in mAudioProcessingCalls
+        // and are not remote external tethered calls.
+        boolean isInCall = mCalls.stream().anyMatch(c ->
+                !mAudioProcessingCalls.contains(c) && !c.isExternalTetheredCall());
         mBluetoothStateReceiver.setIsInCall(isInCall);
     }
 
@@ -283,6 +303,9 @@ public class CallAudioManager extends CallsManagerListenerBase {
      */
     @Override
     public void onExternalCallChanged(Call call, boolean isExternalCall) {
+        if (call.isExternalTetheredCall()) {
+              return;
+        }
         if (isExternalCall) {
             Log.d(LOG_TAG, "Removing call which became external ID %s", call.getId());
             removeCall(call);
@@ -339,7 +362,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
      * otherwise
      */
     private boolean shouldIgnoreCallForAudio(Call call) {
-        return call.getParentCall() != null || call.isExternalCall();
+        return call.getParentCall() != null ||
+            (call.isExternalCall() && !call.isExternalTetheredCall());
     }
 
     @Override
@@ -446,8 +470,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
     @Override
     public void onConnectionServiceChanged(Call call, ConnectionServiceWrapper oldCs,
             ConnectionServiceWrapper newCs) {
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+        if (!call.isExternalTetheredCall()) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+        }
     }
 
     @Override
@@ -459,11 +485,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
             return;
         }
 
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState);
+        if (!call.isExternalTetheredCall()) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState);
+        }
 
         if (!VideoProfile.isVideo(previousVideoState) &&
-                mCallsManager.isSpeakerphoneAutoEnabledForVideoCalls(newVideoState)) {
+                mCallsManager.isSpeakerphoneAutoEnabledForVideoCalls(newVideoState) &&
+                !call.isExternalTetheredCall()) {
             Log.d(LOG_TAG, "Switching to speaker because call %s transitioned video state from %s" +
                     " to %s", call.getId(), VideoProfile.videoStateToString(previousVideoState),
                     VideoProfile.videoStateToString(newVideoState));
@@ -1049,8 +1078,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 mHoldingCalls.stream().map(c -> c.getId()).collect(Collectors.joining(","))
         );
         if (mForegroundCall != oldForegroundCall) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+            if (mForegroundCall == null || !mForegroundCall.isExternalTetheredCall()) {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+            }
 
             if (mForegroundCall != null
                     && mFeatureFlags.ensureAudioModeUpdatesOnForegroundCallChange()) {
