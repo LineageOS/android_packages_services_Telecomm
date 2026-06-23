@@ -160,7 +160,7 @@ public class NewOutgoingCallIntentBroadcaster {
         }
 
         PhoneAccountHandle targetPhoneAccount = mIntent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
         boolean isSelfManaged = false;
         if (targetPhoneAccount != null) {
             PhoneAccount phoneAccount =
@@ -215,7 +215,8 @@ public class NewOutgoingCallIntentBroadcaster {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this,
                             "Potentially dangerous MMI code %s with CALL Intent %s can only be "
-                                    + "sent if caller is the system or default dialer",
+                                    + "sent if caller is the system or default dialer "
+                                    + "(and not trampolined).",
                             number, intent);
                     launchSystemDialer(intent.getData());
                     result.disconnectCause = DisconnectCause.OUTGOING_CANCELED;

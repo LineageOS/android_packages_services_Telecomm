@@ -169,6 +169,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private AudioRoute mStreamingRoute;
     private Set<AudioRoute> mStreamingRoutes;
     private Map<AudioRoute, BluetoothDevice> mBluetoothRoutes;
+    private Map<AudioRoute, BluetoothDevice> mUntrackedBluetoothRoutes;
     private Pair<Integer, String> mActiveBluetoothDevice;
 
     /**
@@ -286,13 +287,23 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private AnomalyReporterAdapter mAnomalyReporterAdapter;
     private boolean mIsScoManagedByAudio;
 
+    @Override
     public boolean isCallAudioRouteRf() {
         return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
                 && isAtLeast26Q3() && mIsScoManagedByAudio;
     }
 
+    public static boolean isCallAudioRouteRf(boolean isScoManagedByAudio) {
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && isAtLeast26Q3Static() && isScoManagedByAudio;
+    }
+
     @VisibleForTesting
     public boolean isAtLeast26Q3() {
+        return isAtLeast26Q3Static();
+    }
+
+    private static boolean isAtLeast26Q3Static() {
         return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 
@@ -658,6 +669,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         mAvailableRoutes = new HashSet<>();
         mCallSupportedRoutes = new HashSet<>();
         mBluetoothRoutes = Collections.synchronizedMap(new LinkedHashMap<>());
+        mUntrackedBluetoothRoutes = Collections.synchronizedMap(new LinkedHashMap<>());
         mActiveDeviceCache = new HashMap<>();
         mActiveDeviceCache.put(AudioRoute.TYPE_BLUETOOTH_SCO, null);
         mActiveDeviceCache.put(AudioRoute.TYPE_BLUETOOTH_HA, null);
@@ -902,9 +914,18 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             if (mAudioModeSession != null) {
                 // Handle the user request first
                 if (isUserRequest) {
-                    Log.i(this, "routeTo: requesting route by AudioModeSession#setRequestedRoute "
-                            + "with %s", destRoute);
-                    mAudioModeSession.setRequestedRoute(mapTelecomRouteToAudioModeRoute(destRoute));
+                    if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
+                        Log.i(this, "routeTo: requesting route by "
+                                + "BluetoothDeviceManager#connectAudio with %s", destRoute);
+                        mBluetoothRouteManager.getDeviceManager().connectAudio(
+                                mUntrackedBluetoothRoutes.get(destRoute),
+                                destRoute.getType(), mIsScoManagedByAudio);
+                    } else {
+                        Log.i(this, "routeTo: requesting route by "
+                                + "AudioModeSession#setRequestedRoute with %s", destRoute);
+                        mAudioModeSession.setRequestedRoute(
+                                mapTelecomRouteToAudioModeRoute(destRoute));
+                    }
                 } else if (!isDestRouteActive) {
                     Log.i(this, "routeTo: moving to inactive route, clearing request "
                             + "by AudioModeSession#setRequestedRoute with null");
@@ -3040,11 +3061,13 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             }
         }
 
+        mUntrackedBluetoothRoutes.clear();
         // Add the bluetooth device from mBluetoothRoutes (if it is not in the devices of the
         // callback) to newAvailableRoutes.
         for (AudioRoute bluetoothRoute : mBluetoothRoutes.keySet()) {
             if (!newAvailableRoutes.contains(bluetoothRoute)) {
                 newAvailableRoutes.add(bluetoothRoute);
+                mUntrackedBluetoothRoutes.put(bluetoothRoute, mBluetoothRoutes.get(bluetoothRoute));
             }
         }
 

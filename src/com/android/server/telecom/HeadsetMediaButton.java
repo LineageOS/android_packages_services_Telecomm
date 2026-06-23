@@ -98,7 +98,7 @@ public class HeadsetMediaButton extends CallsManagerListenerBase {
         public boolean onMediaButtonEvent(Intent intent) {
             try {
                 Log.startSession("HMB.oMBE");
-                KeyEvent event = (KeyEvent) intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                KeyEvent event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent.class);
                 Log.v(this, "SessionCallback.onMediaButton()...  event = %s.", event);
                 if ((event != null) && ((event.getKeyCode() == KeyEvent.KEYCODE_HEADSETHOOK) ||
                         (event.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))) {

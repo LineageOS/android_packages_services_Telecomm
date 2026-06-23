@@ -178,8 +178,8 @@ public class TransactionManager {
             pendingTransactions = new ArrayList<>(mTransactions);
         }
         for (CallTransaction t : pendingTransactions) {
-            t.finish(new CallTransactionResult(CallException.CODE_ERROR_UNKNOWN
-                    /* TODO:: define error b/335703584 */, "clear called"));
+            t.finish(new CallTransactionResult(CallException.CODE_ERROR_UNKNOWN,
+                    "clear called"));
         }
     }
 

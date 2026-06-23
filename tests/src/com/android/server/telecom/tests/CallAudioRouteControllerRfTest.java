@@ -20,6 +20,7 @@ import static com.android.server.telecom.CallAudioRouteAdapter.ACTIVE_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.BT_DEVICE_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BLUETOOTH;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_SPEAKER;
 import static com.android.server.telecom.CallAudioRouteAdapter.VIDEO_STATE_CHANGED;
 
@@ -28,6 +29,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -406,6 +408,47 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
         // Verify that the Bluetooth route is still in the available routes
         assertTrue(mController.getAvailableRoutes().contains(btRoute));
+    }
+
+    @Test
+    @SmallTest
+    public void testRouteToUntrackedBluetoothDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
+                ArgumentCaptor.forClass(AudioModeSession.Callback.class);
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
+        AudioModeSession.Callback callback = callbackCaptor.getValue();
+
+        // Add BT device 1
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioRoute btRoute = mController.getBluetoothRoute(AudioRoute.TYPE_BLUETOOTH_SCO,
+                BT_ADDRESS_1);
+        assertNotNull(btRoute);
+
+        // Simulate available routes changed from AudioModeSession with an empty list
+        // This should make BLUETOOTH_DEVICE_1 "untracked"
+        callback.onAvailableRoutesChanged(new ArrayList<>());
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Switch to the untracked Bluetooth route
+        mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0,
+                BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify connectAudio is called
+        verify(mBluetoothDeviceManager).connectAudio(eq(BLUETOOTH_DEVICE_1),
+                eq(AudioRoute.TYPE_BLUETOOTH_SCO), any(Boolean.class));
+        // Verify setRequestedRoute is NOT called for this device
+        verify(mAudioModeSession, never()).setRequestedRoute(any());
     }
 
     public static BluetoothDevice makeBluetoothDevice(String address) {

@@ -387,14 +387,13 @@ public class CallsManagerTest extends TelecomTestCase {
                 .getApplicationContext());
         when(mComponentContextFixture.getTestDouble().getApplicationContext().getResources())
                 .thenReturn(mMockResources);
-        when(mMockResources.getString(anyInt())).thenReturn("");
-        when(mMockResources.getString(eq(com.android.server.telecom.R.string
-                .skip_incoming_caller_info_account_package)))
-                .thenReturn("");
-        when(mMockResources.getIdentifier(eq("skip_incoming_caller_info_account_package"),
-                eq("string"), anyString()))
-                .thenReturn(com.android.server.telecom.R.string
-                        .skip_incoming_caller_info_account_package);
+        doReturn("").when(mMockResources).getString(anyInt());
+        doReturn("").when(mMockResources).getString(eq(com.android.server.telecom.R.string
+                .skip_incoming_caller_info_account_package));
+        doReturn(com.android.server.telecom.R.string
+                .skip_incoming_caller_info_account_package).when(mMockResources)
+                .getIdentifier(eq("skip_incoming_caller_info_account_package"),
+                        eq("string"), anyString());
         when(mInCallWakeLockControllerFactory.create(any(), any())).thenReturn(
                 mInCallWakeLockController);
         when(mHeadsetMediaButtonFactory.create(any(), any(), any())).thenReturn(

@@ -605,8 +605,7 @@ public class BluetoothDeviceManager {
             return true;
         }
         boolean success = true;
-        if (!(com.android.internal.telecom.flags.Flags.callAudioRouteRf()
-                && mIsScoManagedByAudio)) {
+        if (!mCallAudioRouteAdapter.isCallAudioRouteRf()) {
             success = mAudioManager.setCommunicationDevice(deviceInfo);
         }
         Log.i(this, "setCommunicationDeviceForAddress: "

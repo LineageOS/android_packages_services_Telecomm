@@ -1191,6 +1191,25 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     }
 
     @Test
+    public void testAdapterSetConnectionProperties_SelfManagedStripsTethered()
+            throws RemoteException {
+        when(mMockCall.isSelfManaged()).thenReturn(true);
+        mAdapter.setConnectionProperties(CALL_ID,
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM, null);
+        verify(mMockCall).setConnectionProperties(Connection.PROPERTY_CROSS_SIM);
+    }
+
+    @Test
+    public void testAdapterSetConnectionProperties_ManagedPreservesTethered()
+            throws RemoteException {
+        when(mMockCall.isSelfManaged()).thenReturn(false);
+        mAdapter.setConnectionProperties(CALL_ID,
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM, null);
+        verify(mMockCall).setConnectionProperties(
+                Connection.PROPERTY_IS_TETHERED_CALL | Connection.PROPERTY_CROSS_SIM);
+    }
+
+    @Test
     public void testAdapterResetConnectionTime() throws RemoteException {
         mAdapter.resetConnectionTime(CALL_ID, null);
         verify(mMockCallsManager).resetConnectionTime(mMockCall);
@@ -1527,15 +1546,23 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     public void testAdapterOnPhoneAccountChanged() throws RemoteException {
         PhoneAccountHandle pah = new PhoneAccountHandle(
                 new ComponentName("pkg", "cls"), "id");
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(pah));
         mAdapter.onPhoneAccountChanged(CALL_ID, pah, null);
         verify(mMockCall).setTargetPhoneAccount(pah);
     }
 
     @Test
     public void testAdapterOnPhoneAccountChanged_Throwable() throws RemoteException {
+        PhoneAccountHandle pah = new PhoneAccountHandle(
+                new ComponentName("pkg", "cls"), "id");
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(pah));
         doThrow(new RuntimeException()).when(mMockCall).setTargetPhoneAccount(any());
         try {
-            mAdapter.onPhoneAccountChanged(CALL_ID, mock(PhoneAccountHandle.class), null);
+            mAdapter.onPhoneAccountChanged(CALL_ID, pah, null);
             fail("Failed to throw throwable");
         } catch (Exception e) {
             // Expected
@@ -2081,9 +2108,15 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         when(mContext.checkCallingOrSelfPermission(Manifest.permission.MODIFY_PHONE_STATE))
                 .thenReturn(PackageManager.PERMISSION_GRANTED);
 
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
         ParcelableConference conference = new ParcelableConference.Builder(
-                mock(PhoneAccountHandle.class), Connection.STATE_ACTIVE)
+                ph, Connection.STATE_ACTIVE)
                 .build();
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
 
         mAdapter.addConferenceCall(CONF_CALL_ID, conference, null);
         ArgumentCaptor<ParcelableConference> captor =
@@ -2096,12 +2129,17 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         when(mContext.checkCallingOrSelfPermission(Manifest.permission.MODIFY_PHONE_STATE))
                 .thenReturn(PackageManager.PERMISSION_GRANTED);
 
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
         ParcelableConference conference = new ParcelableConference.Builder(
-                mock(PhoneAccountHandle.class), Connection.STATE_ACTIVE)
+                ph, Connection.STATE_ACTIVE)
                 .build();
-        doThrow(new RuntimeException()).when(mMockCallsManager)
-                .createConferenceCall(anyString(), any(), any());
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
 
+        doThrow(new RuntimeException()).when(mMockCallsManager).createConferenceCall(
+                anyString(), any(), any());
         try {
             mAdapter.addConferenceCall(CONF_CALL_ID, conference, null);
             fail("Failed to throw throwable");
@@ -2126,8 +2164,10 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         extras.putString(Connection.EXTRA_ORIGINAL_CONNECTION_ID, "ORIGINAL_CONNECTION_ID");
         long connectTimeMillis = 0L;
         long connectElapsedTimeMillis = 1000L;
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
         ParcelableConference conference = new ParcelableConference.Builder(
-                mock(PhoneAccountHandle.class),
+                ph,
                 Connection.STATE_ACTIVE)
                 .setConnectionCapabilities(Connection.CAPABILITY_HOLD)
                 .setConnectionProperties(Connection.PROPERTY_IS_RTT)
@@ -2141,6 +2181,11 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
                 .setRingbackRequested(false)
                 .setConnectTimeMillis(connectTimeMillis, connectElapsedTimeMillis)
                 .build();
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
+
         Call childCall = mock(Call.class);
         when(childCall.getConnectionId()).thenReturn("CONNECTION_ID");
         when(childCall.getId()).thenReturn("CONNECTION_ID");
@@ -2155,8 +2200,15 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
 
     @Test
     public void testAdapterAddConferenceCallFromConnection() throws RemoteException {
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
         ParcelableConference conference = new ParcelableConference.Builder(
-                mock(PhoneAccountHandle.class), Connection.STATE_ACTIVE).build();
+                ph, Connection.STATE_ACTIVE).build();
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
+
         mAdapter.addConferenceCallFromConnection(CALL_ID, conference, null);
         verify(mMockCall).setConferenceState(true);
     }
@@ -2164,9 +2216,14 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     @Test
     public void testAdapterAddConferenceCallFromConnection_Throwable() throws RemoteException {
         doThrow(new RuntimeException()).when(mMockCall).setConferenceState(anyBoolean());
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
         try {
             mAdapter.addConferenceCallFromConnection(CALL_ID, new ParcelableConference.Builder(
-                    mock(PhoneAccountHandle.class), Connection.STATE_ACTIVE).build(), null);
+                    ph, Connection.STATE_ACTIVE).build(), null);
             fail("Failed to throw throwable");
         } catch (Exception e) {
             // Expected
@@ -2189,8 +2246,10 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         extras.putString(Connection.EXTRA_ORIGINAL_CONNECTION_ID, "ORIGINAL_CONNECTION_ID");
         long connectTimeMillis = 0L;
         long connectElapsedTimeMillis = 1000L;
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
         ParcelableConference conference = new ParcelableConference.Builder(
-                mock(PhoneAccountHandle.class),
+                ph,
                 Connection.STATE_ACTIVE)
                 .setConnectionCapabilities(Connection.CAPABILITY_HOLD)
                 .setConnectionProperties(Connection.PROPERTY_IS_RTT)
@@ -2204,6 +2263,11 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
                 .setRingbackRequested(false)
                 .setConnectTimeMillis(connectTimeMillis, connectElapsedTimeMillis)
                 .build();
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(ph));
+
         Call childCall = mock(Call.class);
         when(childCall.getConnectionId()).thenReturn("CONNECTION_ID");
         when(childCall.getId()).thenReturn("CONNECTION_ID");
@@ -2287,6 +2351,34 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
 
         mAdapter.addExistingConnection("new_id", connection, null);
         verify(mMockCallsManager).createCallForExistingConnection(eq("new_id"), any());
+    }
+
+    @Test
+    public void testAdapterAddConferenceCallFromConnection_NoAccountMatch() throws RemoteException {
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(new ComponentName("wrong", "package"));
+        ParcelableConference conference = new ParcelableConference.Builder(
+                ph, Connection.STATE_ACTIVE).build();
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.emptyList());
+
+        mAdapter.addConferenceCallFromConnection(CALL_ID, conference, null);
+        verify(mMockCall, never()).setConferenceState(anyBoolean());
+    }
+
+    @Test
+    public void testAdapterOnPhoneAccountChanged_NoAccountMatch() throws RemoteException {
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(new ComponentName("wrong", "package"));
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.emptyList());
+
+        mAdapter.onPhoneAccountChanged(CALL_ID, ph, null);
+        verify(mMockCall, never()).setTargetPhoneAccount(any());
     }
 
     // =============================================================================================
@@ -2446,5 +2538,47 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         mWrapper.setServiceInterfaceForTesting(mMockConnectionService);
         mWrapper.stopDtmfTone(mMockCall);
         verify(mMockConnectionService).stopDtmfTone(eq(CALL_ID), any());
+    }
+
+    @Test
+    public void testAddConferenceCall_HijackVictimCallBlocked() throws Exception {
+        // 1. Setup a victim call that is ALREADY in Telecom
+        String victimCallId = "TC@1";
+        Call victimCall = mock(Call.class);
+        when(victimCall.getId()).thenReturn(victimCallId);
+        PhoneAccountHandle victimPhoneAccount = new PhoneAccountHandle(
+                COMPONENT_NAME, "victim");
+        when(victimCall.getTargetPhoneAccount()).thenReturn(victimPhoneAccount);
+
+        // Mock CallsManager to return the victim call for the global lookup
+        when(mMockCallsManager.getAlreadyAddedConnection(eq(victimCallId))).thenReturn(victimCall);
+
+        // Ensure the caller is NOT eligible to manage the victim's phone account
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.emptyList());
+
+        // 2. Attacker app calls addConferenceCall with the victim's ID
+        // in EXTRA_ORIGINAL_CONNECTION_ID
+        PhoneAccountHandle attackerPhoneAccount = new PhoneAccountHandle(
+                COMPONENT_NAME, "attacker");
+
+        Bundle extras = new Bundle();
+        extras.putString(Connection.EXTRA_ORIGINAL_CONNECTION_ID, victimCallId);
+
+        ParcelableConference parcelableConference = new ParcelableConference.Builder(
+                attackerPhoneAccount, Connection.STATE_ACTIVE)
+                .setConnectionIds(Collections.emptyList())
+                .setExtras(extras)
+                .build();
+
+        // 3. Trigger the vulnerable method
+        mAdapter.addConferenceCall("new_conf_id", parcelableConference, null);
+
+        // 4. VERIFY: The victim call's ConnectionService was NOT REPLACED
+        verify(victimCall, never()).replaceConnectionService(any());
+
+        // 5. VERIFY: The checkPackage WAS called (proving the fix is active)
+        verify(mAppOpsManager).checkPackage(anyInt(), eq(COMPONENT_NAME.getPackageName()));
     }
 }
