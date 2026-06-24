@@ -403,26 +403,31 @@ public class CallerInfoAsyncQuery {
                 } else if (cw.event == EVENT_VOICEMAIL_NUMBER) {
                     mCallerInfo = new CallerInfo().markAsVoiceMail(mContext, cw.subId);
                 } else {
-                    mCallerInfo = CallerInfo.getCallerInfo(mContext, mQueryUri, cursor);
-                    if (DBG) {
-                        Log.d(LOG_TAG, "==> Got mCallerInfo: " + mCallerInfo);
-                    }
-
-                    CallerInfo newCallerInfo = CallerInfo.doSecondaryLookupIfNecessary(
-                        mContext, cw.number, mCallerInfo);
-                    if (newCallerInfo != mCallerInfo) {
-                        mCallerInfo = newCallerInfo;
+                    try {
+                        mCallerInfo = CallerInfo.getCallerInfo(mContext, mQueryUri, cursor);
                         if (DBG) {
-                            Log.d(LOG_TAG, "#####async contact look up with numeric username"
-                                + mCallerInfo);
+                            Log.d(LOG_TAG, "==> Got mCallerInfo: " + mCallerInfo);
                         }
-                    }
 
-                    // Use the number entered by the user for display.
-                    if (!TextUtils.isEmpty(cw.number)) {
-                        mCallerInfo.setPhoneNumber(PhoneNumberUtils.formatNumber(cw.number,
-                            mCallerInfo.normalizedNumber,
-                            CallerInfo.getCurrentCountryIso(mContext)));
+                        CallerInfo newCallerInfo = CallerInfo.doSecondaryLookupIfNecessary(
+                            mContext, cw.number, mCallerInfo);
+                        if (newCallerInfo != mCallerInfo) {
+                            mCallerInfo = newCallerInfo;
+                            if (DBG) {
+                                Log.d(LOG_TAG, "#####async contact look up with numeric username"
+                                    + mCallerInfo);
+                            }
+                        }
+
+                        // Use the number entered by the user for display.
+                        if (!TextUtils.isEmpty(cw.number)) {
+                            mCallerInfo.setPhoneNumber(PhoneNumberUtils.formatNumber(cw.number,
+                                mCallerInfo.normalizedNumber,
+                                CallerInfo.getCurrentCountryIso(mContext)));
+                        }
+                    } catch (Exception e) {
+                        Log.e(LOG_TAG, "Error obtaining CallerInfo from cursor", e);
+                        mCallerInfo = new CallerInfo(); // Fallback to empty info to allow cleanup
                     }
                 }
 

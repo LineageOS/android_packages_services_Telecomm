@@ -195,8 +195,9 @@ public class CallerInfo {
                     if (typeColumnIndex != -1) {
                         info.numberType = cursor.getInt(typeColumnIndex);
                         info.numberLabel = cursor.getString(columnIndex);
-                        info.phoneLabel = Phone.getTypeLabel(context.getResources(),
-                                info.numberType, info.numberLabel).toString();
+                        CharSequence label = Phone.getTypeLabel(context.getResources(),
+                                info.numberType, info.numberLabel);
+                        info.phoneLabel = label != null ? label.toString() : null;
                     }
                 }
 
