@@ -97,7 +97,7 @@ public class MissedInformationTest extends TelecomSystemTest {
     @Mock NotificationManager mNotificationManager;
 
     private CallsManager mCallsManager;
-    private CallIntentProcessor.AdapterImpl mAdapter;
+    private CallIntentProcessor mCallIntentProcessor;
     private PackageManager mPackageManager;
     private CountDownLatch mCountDownLatch;
 
@@ -106,8 +106,8 @@ public class MissedInformationTest extends TelecomSystemTest {
     public void setUp() throws Exception {
         super.setUp();
         mCallsManager = mTelecomSystem.getCallsManager();
-        mAdapter = new CallIntentProcessor.AdapterImpl(mCallsManager.getDefaultDialerCache(),
-                TELECOM_UI_PACKAGE_NAME);
+        mCallIntentProcessor = new CallIntentProcessor(mContext, mCallsManager,
+                mCallsManager.getDefaultDialerCache(), TELECOM_UI_PACKAGE_NAME, mFeatureFlags);
         mNotificationManager = spy((NotificationManager) mContext.getSystemService(
                 Context.NOTIFICATION_SERVICE));
         when(mFeatureFlags.telecomResolveHiddenDependencies()).thenReturn(true);
@@ -159,7 +159,7 @@ public class MissedInformationTest extends TelecomSystemTest {
         Intent intent = new Intent();
         intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                mPhoneAccountA0.getAccountHandle());
-        mAdapter.processIncomingCallIntent(mCallsManager, intent);
+        mCallIntentProcessor.processIncomingCallIntent(intent);
 
         ContentValues values = verifyInsertionWithCapture();
 
@@ -177,7 +177,7 @@ public class MissedInformationTest extends TelecomSystemTest {
         Intent intent = new Intent();
         intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                 mPhoneAccountA0.getAccountHandle());
-        mAdapter.processIncomingCallIntent(mCallsManager, intent);
+        mCallIntentProcessor.processIncomingCallIntent(intent);
 
         ContentValues values = verifyInsertionWithCapture();
 
@@ -195,7 +195,7 @@ public class MissedInformationTest extends TelecomSystemTest {
         Intent intent = new Intent();
         intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                 mPhoneAccountA0.getAccountHandle());
-        mAdapter.processIncomingCallIntent(mCallsManager, intent);
+        mCallIntentProcessor.processIncomingCallIntent(intent);
 
         ContentValues values = verifyInsertionWithCapture();
 

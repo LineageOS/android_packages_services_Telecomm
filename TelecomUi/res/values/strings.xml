@@ -63,4 +63,9 @@
     <!-- Title of the dialog "phone_strings_emergency_call_made_dialog_text_txt". -->
     <!-- [BACKUP_MESSAGE_ID: 6629412508584507377] -->
     <string name="phone_strings_emergency_call_made_dialog_title_txt">Emergency call made</string>
+
+    <!-- Call forwarding confirmation dialog feature strings -->
+    <string name="call_forwarding_confirmation_dialog_header">Forward your calls to another phone number?</string>
+    <string name="call_forwarding_confirmation_dialog_description">If you forward your calls, incoming calls will be automatically redirected to another phone number</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button">Forward calls</string>
 </resources>

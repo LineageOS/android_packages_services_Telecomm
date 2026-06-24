@@ -129,5 +129,12 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".components.CallForwardingConfirmationDialogActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.Telecomm.Transparent">
+        </activity>
+
     </application>
 </manifest>

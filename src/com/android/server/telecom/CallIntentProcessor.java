@@ -6,6 +6,7 @@ import android.Manifest;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.ui.UiConstants;
 
+import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -16,10 +17,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
+import android.os.ResultReceiver;
 import android.os.UserHandle;
 import android.os.UserManager;
-import android.telecom.DefaultDialerManager;
 import android.telecom.Log;
 import android.telecom.Logging.Session;
 import android.telecom.PhoneAccount;
@@ -28,7 +31,6 @@ import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
 import android.telephony.DisconnectCause;
 import android.telephony.PhoneNumberUtils;
-import android.telephony.TelephonyManager;
 import android.widget.Toast;
 
 import java.util.List;
@@ -41,38 +43,7 @@ import java.util.concurrent.CompletableFuture;
  * which interacts with the rest of Telecom, both of which run only as the primary user.
  */
 public class CallIntentProcessor {
-    public interface Adapter {
-        void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags featureFlags);
-        void processIncomingCallIntent(CallsManager callsManager, Intent intent);
-        void processUnknownCallIntent(CallsManager callsManager, Intent intent);
-    }
 
-    public static class AdapterImpl implements Adapter {
-        private final DefaultDialerCache mDefaultDialerCache;
-        private final String mTelecomUiPackageName;
-        public AdapterImpl(DefaultDialerCache cache, String telecomUiPackageName) {
-            mDefaultDialerCache = cache;
-            mTelecomUiPackageName = telecomUiPackageName;
-        }
-
-        @Override
-        public void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags featureFlags) {
-            CallIntentProcessor.processOutgoingCallIntent(context, callsManager, intent,
-                    callingPackage, mTelecomUiPackageName, mDefaultDialerCache, featureFlags);
-        }
-
-        @Override
-        public void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
-            CallIntentProcessor.processIncomingCallIntent(callsManager, intent);
-        }
-
-        @Override
-        public void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
-            CallIntentProcessor.processUnknownCallIntent(callsManager, intent);
-        }
-    }
 
     public static final String KEY_IS_UNKNOWN_CALL = "is_unknown_call";
     public static final String KEY_IS_INCOMING_CALL = "is_incoming_call";
@@ -106,29 +77,13 @@ public class CallIntentProcessor {
         Log.i(this, "onReceive - isUnknownCall: %s", isUnknownCall);
 
         if (isUnknownCall) {
-            processUnknownCallIntent(mCallsManager, intent);
+            processUnknownCallIntent(intent);
         } else {
-            processOutgoingCallIntent(mContext, mCallsManager, intent, callingPackage,
-                    mTelecomPackageName, mDefaultDialerCache, mFeatureFlags);
+            processOutgoingCallIntent(intent, callingPackage);
         }
     }
 
-
-    /**
-     * Processes CALL, CALL_PRIVILEGED, and CALL_EMERGENCY intents.
-     *
-     * @param intent Call intent containing data about the handle to call.
-     * @param callingPackage The package which initiated the outgoing call (if known).
-     */
-    static void processOutgoingCallIntent(
-            Context context,
-            CallsManager callsManager,
-            Intent intent,
-            String callingPackage,
-            String telecomUiPackage,
-            DefaultDialerCache defaultDialerCache,
-            FeatureFlags featureFlags) {
-
+    private Uri getHandleFromOutgoingCallIntent(Intent intent) {
         Uri handle = intent.getData();
         String scheme = handle.getScheme();
         String uriString = handle.getSchemeSpecificPart();
@@ -138,9 +93,10 @@ public class CallIntentProcessor {
             handle = Uri.fromParts(PhoneAccount.SCHEME_SIP, uriString, null);
         }
 
-        PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
+        return handle;
+    }
 
+    private Bundle getClientExtrasFromOutgoingCallIntent(Intent intent) {
         Bundle clientExtras = null;
         if (intent.hasExtra(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)) {
             clientExtras = intent.getBundleExtra(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
@@ -183,15 +139,33 @@ public class CallIntentProcessor {
                 VideoProfile.STATE_AUDIO_ONLY);
         clientExtras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
 
-        if (!callsManager.isSelfManaged(phoneAccountHandle,
+        return clientExtras;
+    }
+
+
+    /**
+     * Processes CALL, CALL_PRIVILEGED, and CALL_EMERGENCY intents.
+     *
+     * @param intent Call intent containing data about the handle to call.
+     * @param callingPackage The package which initiated the outgoing call (if known).
+     */
+    public void processOutgoingCallIntent(Intent intent, String callingPackage) {
+        Uri handle = getHandleFromOutgoingCallIntent(intent);
+
+        PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
+
+        Bundle clientExtras = getClientExtrasFromOutgoingCallIntent(intent);
+
+        if (!mCallsManager.isSelfManaged(phoneAccountHandle,
                 intent.getParcelableExtra(KEY_INITIATING_USER, UserHandle.class))) {
             boolean fixedInitiatingUser = fixInitiatingUserIfNecessary(
-                    context, intent, featureFlags);
+                    mContext, intent, mFeatureFlags);
             // Show the toast to warn user that it is a personal call though initiated in work
             // profile.
             if (fixedInitiatingUser) {
-                context.getMainExecutor().execute(() ->
-                        Toast.makeText(context, TelecomResourceId.getString(context,
+                mContext.getMainExecutor().execute(() ->
+                        Toast.makeText(mContext, TelecomResourceId.getString(mContext,
                                 "toast_personal_call_msg"), Toast.LENGTH_LONG).show());
             }
         } else {
@@ -202,18 +176,18 @@ public class CallIntentProcessor {
         UserHandle initiatingUser = intent.getParcelableExtra(
                 KEY_INITIATING_USER, UserHandle.class);
 
-        boolean isPrivilegedDialer = defaultDialerCache.isDefaultOrSystemDialer(callingPackage,
+        boolean isPrivilegedDialer = mDefaultDialerCache.isDefaultOrSystemDialer(callingPackage,
                 initiatingUser.getIdentifier())
                 || (callingPackage != null
-                        && UserUtil.getPackageManagerFromUserHandler(context, initiatingUser)
+                        && UserUtil.getPackageManagerFromUserHandler(mContext, initiatingUser)
                                 .checkPermission(Manifest.permission.CALL_PRIVILEGED,
                                                  callingPackage)
                                 == PackageManager.PERMISSION_GRANTED);
 
-        if (!callsManager.isSelfManaged(phoneAccountHandle, initiatingUser)
-                && !TelephonyUtil.shouldProcessAsEmergency(context, handle)
-                && UserUtil.isPrivateProfile(initiatingUser, context)) {
-            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(context, intent,
+        if (!mCallsManager.isSelfManaged(phoneAccountHandle, initiatingUser)
+                && !TelephonyUtil.shouldProcessAsEmergency(mContext, handle)
+                && UserUtil.isPrivateProfile(initiatingUser, mContext)) {
+            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(mContext, intent,
                     initiatingUser);
             if (dialogShown) {
                 return;
@@ -221,18 +195,50 @@ public class CallIntentProcessor {
         }
 
         NewOutgoingCallIntentBroadcaster broadcaster = new NewOutgoingCallIntentBroadcaster(
-                context, callsManager, intent, callsManager.getPhoneNumberUtilsAdapter(),
-                isPrivilegedDialer, defaultDialerCache, new MmiUtils(), featureFlags);
+                mContext, mCallsManager, intent, mCallsManager.getPhoneNumberUtilsAdapter(),
+                isPrivilegedDialer, mDefaultDialerCache, new MmiUtils(), mFeatureFlags);
 
         // If the broadcaster comes back with an immediate error, disconnect and show a dialog.
         NewOutgoingCallIntentBroadcaster.CallDisposition disposition = broadcaster.evaluateCall();
         if (disposition.disconnectCause != DisconnectCause.NOT_DISCONNECTED) {
-            showErrorDialog(context, telecomUiPackage, disposition.disconnectCause);
+            showErrorDialog(mContext, mTelecomPackageName, disposition.disconnectCause);
             return;
         }
 
+        if (disposition.showCallForwardingConfirmationDialog) {
+            Intent dialogIntent = new Intent();
+            dialogIntent.setClassName(mTelecomPackageName,
+                    UiConstants.COMPONENT_CALL_FORWARDING_CONFIRMATION_DIALOG);
+
+            Handler handler = new Handler(Looper.getMainLooper());
+            ResultReceiver resultReceiver = new ResultReceiver(handler) {
+                @Override
+                protected void onReceiveResult(int resultCode, Bundle resultData) {
+                    Log.i(CallIntentProcessor.class, "onReceiveResult: resultCode=" + resultCode);
+                    if (resultCode == Activity.RESULT_OK) {
+                        startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser,
+                                intent, callingPackage, broadcaster, disposition);
+                    }
+                }
+            };
+
+            dialogIntent.putExtra(
+                    UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+                    prepareForIpc(resultReceiver));
+            dialogIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            mContext.startActivityAsUser(dialogIntent, UserHandle.CURRENT);
+        } else {
+            startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser, intent,
+                    callingPackage, broadcaster, disposition);
+        }
+    }
+
+    private void startOutgoingCall(Uri handle, PhoneAccountHandle phoneAccountHandle,
+            Bundle clientExtras, UserHandle initiatingUser, Intent intent, String callingPackage,
+            NewOutgoingCallIntentBroadcaster broadcaster,
+            NewOutgoingCallIntentBroadcaster.CallDisposition disposition) {
         // Send to CallsManager to ensure the InCallUI gets kicked off before the broadcast returns
-        CompletableFuture<Call> callFuture = callsManager
+        CompletableFuture<Call> callFuture = mCallsManager
                 .startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser,
                         intent, callingPackage);
 
@@ -252,7 +258,7 @@ public class CallIntentProcessor {
                     Log.e(CallIntentProcessor.class, e, "Failed to start outgoing call");
                     return null;
                 }
-        );;
+        );
     }
 
     /**
@@ -314,7 +320,7 @@ public class CallIntentProcessor {
         return false;
     }
 
-    static void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
+    public void processIncomingCallIntent(Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
@@ -340,10 +346,10 @@ public class CallIntentProcessor {
         Log.d(CallIntentProcessor.class,
                 "Processing incoming call from connection service [%s]",
                 phoneAccountHandle.getComponentName());
-        callsManager.processIncomingCallIntent(phoneAccountHandle, clientExtras);
+        mCallsManager.processIncomingCallIntent(phoneAccountHandle, clientExtras);
     }
 
-    static void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
+    public void processUnknownCallIntent(Intent intent) {
         PhoneAccountHandle phoneAccountHandle = intent.getParcelableExtra(
                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
 
@@ -356,7 +362,7 @@ public class CallIntentProcessor {
             return;
         }
 
-        callsManager.addNewUnknownCall(phoneAccountHandle, intent.getExtras());
+        mCallsManager.addNewUnknownCall(phoneAccountHandle, intent.getExtras());
     }
 
     private static void showErrorDialog(Context context, String telecomUiPackage, int errorCode) {
@@ -413,5 +419,21 @@ public class CallIntentProcessor {
             Log.e(CallIntentProcessor.class, e, "Unable to start call intent in the main user");
             return false;
         }
+    }
+
+    /**
+     * Convert an instance of a "locally-defined" ResultReceiver to an instance of
+     * {@link android.os.ResultReceiver} itself, which the receiving process will be able to
+     * unmarshall.
+     */
+    private static <T extends ResultReceiver> ResultReceiver prepareForIpc(T resultReceiver) {
+        final Parcel parcel = Parcel.obtain();
+        resultReceiver.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        final ResultReceiver ipcFriendly = ResultReceiver.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+
+        return ipcFriendly;
     }
 }
