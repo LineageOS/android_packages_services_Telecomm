@@ -65,28 +65,11 @@ public class ErrorDialogActivity extends Activity {
     }
 
     private void showGenericErrorDialog(CharSequence msg) {
-        final DialogInterface.OnClickListener clickListener;
-        final DialogInterface.OnCancelListener cancelListener;
-
-        clickListener = new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                finish();
-            }
-        };
-
-        cancelListener = new DialogInterface.OnCancelListener() {
-            @Override
-            public void onCancel(DialogInterface dialog) {
-                finish();
-            }
-        };
-
-        final AlertDialog errorDialog = new AlertDialog.Builder(this)
-                .setMessage(msg).setPositiveButton(android.R.string.ok, clickListener)
-                        .setOnCancelListener(cancelListener).create();
-
-        errorDialog.show();
+        new AlertDialog.Builder(this)
+                .setMessage(msg)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
     private void showGenericErrorDialog(int resid) {
@@ -95,25 +78,14 @@ public class ErrorDialogActivity extends Activity {
     }
 
     private void showMissingVoicemailErrorDialog() {
-        final AlertDialog errorDialog = new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(R.string.no_vm_number)
                 .setMessage(R.string.no_vm_number_msg)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            finish();
-                        }})
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
                 .setNegativeButton(R.string.add_vm_number_str,
-                        new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialog, int which) {
-                                    addVoiceMailNumberPanel(dialog);
-                                }})
-                .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                        @Override
-                        public void onCancel(DialogInterface dialog) {
-                            finish();
-                        }}).show();
+                        (dialog, which) -> addVoiceMailNumberPanel(dialog))
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
 

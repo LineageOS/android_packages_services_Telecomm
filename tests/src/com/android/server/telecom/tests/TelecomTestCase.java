@@ -16,8 +16,6 @@
 
 package com.android.server.telecom.tests;
 
-import static org.mockito.Mockito.when;
-
 import android.content.Context;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -28,7 +26,6 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.server.telecom.TelecomResourceId;
 import com.android.server.telecom.flags.FeatureFlags;
-import com.android.server.telecom.flags.FeatureFlagsImpl;
 
 import org.junit.After;
 import org.junit.Before;

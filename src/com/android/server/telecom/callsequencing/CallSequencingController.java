@@ -97,6 +97,8 @@ public class CallSequencingController {
             "Cannot hold active call";
     private static final String KEY_SHOW_VOWIFI_DROP_DIALOG_ON_DSDS_BOOL =
             "show_vowifi_drop_dialog_on_dsds_bool";
+    private static final String MO_UNHOLDABLE_CALL_RESOURCE = "callFailed_unholdable_call";
+    private static final String UNHOLDABLE_DIALING_CALL_RESOURCE = "callFailed_dialing_call";
     private static final long ERROR_DIALOG_DELAY_MS = 200L;
 
     public CallSequencingController(CallsManager callsManager, Context context,
@@ -285,6 +287,16 @@ public class CallSequencingController {
                         ? holdFuture
                         : CompletableFuture.completedFuture(true);
             } else if (mCallsManager.supportsHold(activeCall)) {
+                // If the active call was in DIALING state, show an error dialog to indicate this
+                // to the user instead of silently handling the failure. Even if we have a held
+                // call, it doesn't make sense to disconnect it knowing that the hold on the active
+                // call will still fail.
+                if (com.android.internal.telecom.flags.Flags.dialingCallErrorDialog()
+                        && activeCall.getState() == CallState.DIALING) {
+                    showErrorDialogForCannotHoldCall(activeCall,
+                            UNHOLDABLE_DIALING_CALL_RESOURCE, false /* setCallFailure */);
+                    return CompletableFuture.completedFuture(false);
+                }
                 // Handle the case where active call supports hold but can't currently be held.
                 // In this case, we'll look for the currently held call to disconnect prior to
                 // holding the active call.
@@ -892,7 +904,8 @@ public class CallSequencingController {
         // confirmation dialog for the user to disconnect the ongoing SM call after this future
         // completes.
         if (!liveCall.isSelfManaged()) {
-            showErrorDialogForCannotHoldCall(call, true);
+            showErrorDialogForCannotHoldCall(call, MO_UNHOLDABLE_CALL_RESOURCE,
+                    true /* setCallFailure */);
         }
         return CompletableFuture.completedFuture(false);
     }
@@ -1268,14 +1281,14 @@ public class CallSequencingController {
         showErrorDialogForFailedCall(call, null, resourceId, reason);
     }
 
-    private void showErrorDialogForCannotHoldCall(Call call, boolean setCallFailure) {
+    private void showErrorDialogForCannotHoldCall(Call call, String resourceIdentifier,
+            boolean setCallFailure) {
         CallFailureCause cause = null;
         if (setCallFailure) {
             cause = CallFailureCause.CANNOT_HOLD_CALL;
         }
-        int resourceId = TelecomResourceId.getIdentifier(mContext,
-                "callFailed_unholdable_call", "string");
-        String reason = " unable to hold live call. Disconnect the unholdable call.";
+        int resourceId = TelecomResourceId.getIdentifier(mContext, resourceIdentifier, "string");
+        String reason = " unable to hold live call.";
         showErrorDialogForFailedCall(call, cause, resourceId, reason);
     }
 

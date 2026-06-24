@@ -60,10 +60,8 @@ public class BlockCheckerAdapter {
             int numberPresentation, boolean isNumberInContacts) {
         int blockStatus = Constants.STATUS_NOT_BLOCKED;
         long startTimeNano = System.nanoTime();
-        BlockedNumbersManager blockedNumbersManager = mFeatureFlags
-                .telecomMainlineBlockedNumbersManager()
-                ? context.getSystemService(BlockedNumbersManager.class)
-                : null;
+        BlockedNumbersManager blockedNumbersManager = context
+                .getSystemService(BlockedNumbersManager.class);
 
         try {
             Bundle extras = new Bundle();

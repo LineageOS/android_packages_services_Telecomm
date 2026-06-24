@@ -92,7 +92,7 @@ public class MmiUtils {
      * @param handle The URI to call.
      * @return {@code True} if the URI represents a call forwarding related MMI
      */
-    private static boolean isCallForwardingMmiCode(Uri handle) {
+    static boolean isCallForwardingMmiCode(Uri handle) {
         Matcher m;
         String dialString = handle.getSchemeSpecificPart();
         if (dialString != null) {

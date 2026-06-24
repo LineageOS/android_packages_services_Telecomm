@@ -189,7 +189,7 @@ public class TelecomServiceImpl {
     private static final String ADD_CALL_ERR_MSG = "Call could not be created or found. "
             + "Retry operation.";
     private final PhoneAccountRegistrar mPhoneAccountRegistrar;
-    private final CallIntentProcessor.Adapter mCallIntentProcessorAdapter;
+    private final CallIntentProcessor mCallIntentProcessor;
     private final UserCallIntentProcessorFactory mUserCallIntentProcessorFactory;
     private final DefaultDialerCache mDefaultDialerCache;
     private final SubscriptionManagerAdapter mSubscriptionManagerAdapter;
@@ -2114,8 +2114,7 @@ public class TelecomServiceImpl {
                                 extras = TelecomBundleUtils.defuse(extras);
                                 intent.putExtra(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, extras);
                             }
-                            mCallIntentProcessorAdapter.processIncomingCallIntent(
-                                    mCallsManager, intent);
+                            mCallIntentProcessor.processIncomingCallIntent(intent);
                             PhoneAccount account =
                                     mPhoneAccountRegistrar.getPhoneAccountUnchecked(
                                             phoneAccountHandle);
@@ -2303,8 +2302,7 @@ public class TelecomServiceImpl {
                             intent.putExtra(CallIntentProcessor.KEY_IS_UNKNOWN_CALL, true);
                             intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                                     phoneAccountHandle);
-                            mCallIntentProcessorAdapter.processUnknownCallIntent(mCallsManager,
-                                    intent);
+                            mCallIntentProcessor.processUnknownCallIntent(intent);
                         } finally {
                             Binder.restoreCallingIdentity(token);
                         }
@@ -3118,8 +3116,7 @@ public class TelecomServiceImpl {
                     long token = Binder.clearCallingIdentity();
                     try {
                         Log.i(this, "handleCallIntent: handling call intent");
-                        mCallIntentProcessorAdapter.processOutgoingCallIntent(mContext,
-                                mCallsManager, intent, callingPackage, mFeatureFlags);
+                        mCallIntentProcessor.processOutgoingCallIntent(intent, callingPackage);
                     } finally {
                         Binder.restoreCallingIdentity(token);
                     }
@@ -3571,7 +3568,7 @@ public class TelecomServiceImpl {
             Context context,
             CallsManager callsManager,
             PhoneAccountRegistrar phoneAccountRegistrar,
-            CallIntentProcessor.Adapter callIntentProcessorAdapter,
+            CallIntentProcessor callIntentProcessor,
             UserCallIntentProcessorFactory userCallIntentProcessorFactory,
             DefaultDialerCache defaultDialerCache,
             SubscriptionManagerAdapter subscriptionManagerAdapter,
@@ -3602,7 +3599,7 @@ public class TelecomServiceImpl {
         mPhoneAccountRegistrar = phoneAccountRegistrar;
         mUserCallIntentProcessorFactory = userCallIntentProcessorFactory;
         mDefaultDialerCache = defaultDialerCache;
-        mCallIntentProcessorAdapter = callIntentProcessorAdapter;
+        mCallIntentProcessor = callIntentProcessor;
         mSubscriptionManagerAdapter = subscriptionManagerAdapter;
         mMetricsController = metricsController;
         mSystemUiPackageName = sysUiPackageName;
@@ -3627,9 +3624,8 @@ public class TelecomServiceImpl {
         mTransactionManager.setFeatureFlag(mFeatureFlags);
         mTransactionManager.setAnomalyReporter(mAnomalyReporter);
         mTransactionalServiceRepository = new TransactionalServiceRepository(mFeatureFlags);
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mBlockedNumbersManager = mContext.getSystemService(
+                BlockedNumbersManager.class);
     }
 
     /**

@@ -387,6 +387,10 @@ public class CallsManager extends Call.ListenerBase
             UUID.fromString("2e994acb-1997-4345-8bf3-bad04303de26");
     public static final String EMERGENCY_CALL_ABORTED_NO_PHONE_ACCOUNTS_ERROR_MSG =
             "An emergency call was aborted since there were no available phone accounts.";
+    public static final UUID TRANSACTIONAL_VIDEO_CALL_EARPIECE_UUID =
+            UUID.fromString("41e6d818-acf2-4542-ad89-3d08a13c8ef3");
+    public static final String TRANSACTIONAL_VIDEO_CALL_EARPIECE_MSG =
+            "Transactional video call is using earpiece audio route.";
     public static final UUID TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_UUID =
             UUID.fromString("0a86157c-50ca-11ee-be56-0242ac120002");
     public static final String TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_MSG =
@@ -606,6 +610,7 @@ public class CallsManager extends Call.ListenerBase
     private boolean mCanAddCall = true;
 
     private Runnable mStopTone;
+    private Runnable mPendingAnomalyReportRunnable;
 
     private LinkedList<HandlerThread> mGraphHandlerThreads;
 
@@ -866,9 +871,7 @@ public class CallsManager extends Call.ListenerBase
                 new Handler(Looper.getMainLooper()),
                 mLock);
         mMetricsController = metricsController;
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mBlockedNumbersManager = mContext.getSystemService(BlockedNumbersManager.class);
         mCallSequencingAdapter = new CallsManagerCallSequencingAdapter(this, mContext,
                 new CallSequencingController(this, mContext, mClockProxy,
                         mAnomalyReporter, mTimeoutsAdapter, mMetricsController, mMmiUtils,
@@ -1511,6 +1514,7 @@ public class CallsManager extends Call.ListenerBase
         for (CallsManagerListener listener : mListeners) {
             listener.onVideoStateChanged(call, previousVideoState, newVideoState);
         }
+        checkAudioRouteForVideoCalls();
     }
 
     @Override
@@ -4287,6 +4291,49 @@ public class CallsManager extends Call.ListenerBase
         }
     }
 
+    private void checkAudioRouteForVideoCalls() {
+        CallAudioState audioState = mCallAudioRouteAdapter.getCurrentCallAudioState();
+        if (audioState != null && audioState.getRoute() == CallAudioState.ROUTE_EARPIECE) {
+            for (Call call : mCalls) {
+                if (call.isTransactionalCall()
+                        && VideoProfile.isVideo(call.getVideoState())
+                        && call.getState() == CallState.ACTIVE) {
+                    scheduleAnomalyReport(call.getId());
+                    break;
+                }
+            }
+        }
+    }
+
+    private void scheduleAnomalyReport(String callId) {
+        if (mPendingAnomalyReportRunnable != null) {
+            mHandler.removeCallbacks(mPendingAnomalyReportRunnable.getRunnableToCancel());
+            mPendingAnomalyReportRunnable = null;
+        }
+        mPendingAnomalyReportRunnable = new Runnable("CM.sAR", mLock) {
+            @Override
+            public void loggedRun() {
+                mPendingAnomalyReportRunnable = null;
+                Call call = getCall(callId);
+                if (call != null) {
+                    CallAudioState audioState = mCallAudioRouteAdapter.getCurrentCallAudioState();
+                    if (audioState != null
+                            && audioState.getRoute() == CallAudioState.ROUTE_EARPIECE) {
+                        if (call.isTransactionalCall()
+                                && VideoProfile.isVideo(call.getVideoState())
+                                && call.getState() == CallState.ACTIVE) {
+                            // TODO:: add log here
+                            mAnomalyReporter.reportAnomaly(
+                                    TRANSACTIONAL_VIDEO_CALL_EARPIECE_UUID,
+                                    TRANSACTIONAL_VIDEO_CALL_EARPIECE_MSG);
+                        }
+                    }
+                }
+            }
+        };
+        mHandler.postDelayed(mPendingAnomalyReportRunnable.prepare(), 5000);
+    }
+
     /** Called by the in-call UI to turn the proximity sensor on. */
     public void turnOnProximitySensor() {
         mProximitySensorManager.turnOn();
@@ -4383,6 +4430,7 @@ public class CallsManager extends Call.ListenerBase
         for (CallsManagerListener listener : mListeners) {
             listener.onCallAudioStateChanged(oldAudioState, newAudioState);
         }
+        checkAudioRouteForVideoCalls();
     }
 
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
@@ -5416,6 +5464,9 @@ public class CallsManager extends Call.ListenerBase
             updateHasActiveRttCall();
             for (CallsManagerListener listener : mListeners) {
                 listener.onCallStateChanged(call, oldState, newState);
+            }
+            if (newState == CallState.ACTIVE) {
+                checkAudioRouteForVideoCalls();
             }
         }
     }

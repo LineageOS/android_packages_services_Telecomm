@@ -343,9 +343,7 @@ public class CallLogUtils {
                 && params.mVoipContactLookupUri != null) {
             values.put(CACHED_LOOKUP_URI, params.mVoipContactLookupUri.toString());
         }
-        if (Flags.supportDisplayNameCallLog()) {
-            values.put(PREFERRED_DISPLAY_NAME, params.mPreferredDisplayName);
-        }
+        values.put(PREFERRED_DISPLAY_NAME, params.mPreferredDisplayName);
 
         /*
                 Writing the calllog works in the following way:
@@ -775,9 +773,7 @@ public class CallLogUtils {
                     missedReason, priority, subject, latitude, longitude, pictureUri,
                     isPhoneAccountMigrationPending, isBusinessCall, assertedDisplayName);
             mUuid = uuid;
-            if (Flags.supportDisplayNameCallLog()) {
-                mPreferredDisplayName = preferredDisplayName;
-            }
+            mPreferredDisplayName = preferredDisplayName;
             if (android.telecom.flags.Flags.integratedCallLogsStage2()) {
                 mVoipContactLookupUri = voipLookupUri;
             }

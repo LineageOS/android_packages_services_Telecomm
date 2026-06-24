@@ -537,7 +537,7 @@ public class TelecomSystem {
             // There is no USER_SWITCHED broadcast for user 0, handle it here explicitly.
             mTelecomServiceImpl = new TelecomServiceImpl(
                     mContext, mCallsManager, mPhoneAccountRegistrar,
-                    new CallIntentProcessor.AdapterImpl(defaultDialerCache, telecomUiPackageName),
+                    mCallIntentProcessor,
                     new UserCallIntentProcessorFactory() {
                         @Override
                         public UserCallIntentProcessor create(Context context,
