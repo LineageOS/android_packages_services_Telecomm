@@ -16,7 +16,6 @@
 
 package android.telecom.service;
 
-import android.annotation.FlaggedApi;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -44,7 +43,6 @@ import android.os.UserManager;
 import android.provider.BlockedNumbersManager;
 import android.telecom.Log;
 import android.telecom.TelecomServiceInitializerRepository.Initializer;
-import android.telecom.flags.Flags;
 import android.view.accessibility.AccessibilityManager;
 
 import com.android.server.telecom.AsyncRingtonePlayer;
@@ -94,7 +92,6 @@ import java.util.stream.Collectors;
  * using this Initializer implementation that runs in the system process and UID.
  */
 @SystemApi(client=SystemApi.Client.SYSTEM_SERVER)
-@FlaggedApi(Flags.FLAG_TELECOM_MAINLINE_API)
 public final class TelecomServiceInitializer implements Initializer {
     private static final String TAG = "TelecomSInitializer";
     private static final String TELEPHONYCORE_PACKAGE_NAME = "com.android.telephonycore";
