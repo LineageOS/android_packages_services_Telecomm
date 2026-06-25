@@ -358,8 +358,9 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             if (mIsScoManagedByAudio && mCallAudioManager != null) {
                                 mCallAudioManager
                                         .getBluetoothStateReceiver()
-                                        .handleActiveDeviceChanged(
-                                                audioRouteType, deviceInfo.getAddress());
+                                        .handleActiveDeviceChanged(audioRouteType,
+                                                deviceInfo.getAddress(),
+                                                false /* activeDeviceGone */);
                             }
                         }
                     }
@@ -370,7 +371,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             && mCallAudioManager != null) {
                         mCallAudioManager
                                 .getBluetoothStateReceiver()
-                                .handleActiveDeviceChanged(audioRouteType, null);
+                                .handleActiveDeviceChanged(audioRouteType, deviceInfo.getAddress(),
+                                        true /* activeDeviceGone */);
                     }
                 }
             }
@@ -571,7 +573,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             }
                             case BT_ACTIVE_DEVICE_GONE -> {
                                 type = msg.arg1;
-                                handleBtActiveDeviceGone(type);
+                                address = (String) ((SomeArgs) msg.obj).arg2;
+                                handleBtActiveDeviceGone(type, address);
                             }
                             case BT_DEVICE_ADDED -> {
                                 type = msg.arg1;
@@ -1436,12 +1439,17 @@ public class CallAudioRouteController extends CallsManagerListenerBase
      *
      * <p>Message being handled: BT_ACTIVE_DEVICE_GONE
      */
-    private void handleBtActiveDeviceGone(@AudioRoute.AudioRouteType int type) {
+    private void handleBtActiveDeviceGone(@AudioRoute.AudioRouteType int type,
+            String deviceAddress) {
         if (shouldIgnoreActionForCrs("handleBtActiveDeviceGone")) return;
 
-        // Determine what the active device for the BT audio type was so that we can exclude this
-        // device from being used when calculating the base route.
-        String previouslyActiveDeviceAddress = getPreviouslyActiveBtDeviceAddress(type);
+        String excludeDevice = com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix()
+                ? deviceAddress : null;
+        if (excludeDevice == null) {
+            // Determine what the active device for the BT audio type was so that we can exclude
+            // this device from being used when calculating the base route.
+            excludeDevice = getPreviouslyActiveBtDeviceAddress(type);
+        }
         // It's possible that the dest route hasn't been set yet when the controller is first
         // initialized.
         boolean pendingRouteNeedsUpdate =
@@ -1453,16 +1461,18 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     mPendingAudioRoute
                             .getDestRoute()
                             .getBluetoothAddress()
-                            .equals(previouslyActiveDeviceAddress);
+                            .equals(excludeDevice);
         }
         if (currentRouteNeedsUpdate) {
             currentRouteNeedsUpdate =
-                    mCurrentRoute.getBluetoothAddress().equals(previouslyActiveDeviceAddress);
+                    mCurrentRoute.getBluetoothAddress().equals(excludeDevice);
         }
         if ((mIsPending && pendingRouteNeedsUpdate) || (!mIsPending && currentRouteNeedsUpdate)) {
             maybeDisableWasOnSpeaker(true);
             // Fallback to an available route excluding the previously active device.
-            routeTo(mIsActive, getBaseRoute(true, previouslyActiveDeviceAddress), false);
+            Log.i(this, "handleBtActiveDeviceGone: Excluding address - %s",
+                    excludeDevice);
+            routeTo(mIsActive, getBaseRoute(true, excludeDevice), false);
         }
     }
 
@@ -2502,14 +2512,26 @@ public class CallAudioRouteController extends CallsManagerListenerBase
      */
     public void updateActiveBluetoothDevice(Pair<Integer, String> device) {
         synchronized (mLock) {
+            Log.i(this, "updateActiveBluetoothDevice: new device is type (%d) "
+                    + "with address (%s)", device.first, device.second);
             // Get what's currently stored in the active device cache accessing the device's audio
             // route type (device.first).
             Pair<String, String> prevAndCurrentDevices =
                     mActiveDeviceCache.computeIfAbsent(device.first, k -> new Pair<>(null, null));
-            // Store the old current active device as the previous device. The new active device is
-            // stored in the passed device (device.second).
-            String previousDevice = prevAndCurrentDevices.second;
-            mActiveDeviceCache.put(device.first, new Pair<>(previousDevice, device.second));
+            // If the active device never changed, then do not attempt to update the active device
+            // cache as it will overwrite the previous device cache. This may potentially happen
+            // when we receive updates via the AudioDeviceCallback and the BT state receiver, and we
+            // end up handling duplicate requests. Otherwise, store the old current active device as
+            // the previous device. The new active device stores the
+            // passed in device (device.second).
+            if (!com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix()
+                    || !Objects.equals(prevAndCurrentDevices.second, device.second)) {
+                String previousDevice = prevAndCurrentDevices.second;
+                mActiveDeviceCache.put(device.first, new Pair<>(previousDevice, device.second));
+            } else {
+                Log.i(this, "No change in BT active device (ignoring).");
+            }
+
             // Update most recently active device if address isn't null (meaning
             // some device is active).
             if (device.second != null) {

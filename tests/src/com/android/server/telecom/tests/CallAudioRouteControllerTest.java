@@ -572,6 +572,96 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testUpdateActiveBluetoothDevice_duplicateRequestIgnored() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix())
+                .thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+
+            // Now update active device to BLUETOOTH_DEVICE_1
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1));
+
+            // Set current active route to BLUETOOTH_DEVICE_1
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_CONNECTED, 0, BLUETOOTH_DEVICE_1);
+            CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+
+            // When BT_ACTIVE_DEVICE_GONE is received without explicit address, it excludes the
+            // previously active BT device address (BLUETOOTH_DEVICE_1). Since duplicate updates
+            // were ignored, BLUETOOTH_DEVICE_1 is excluded and controller routes to scoDevice2.
+            expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, scoDevice2, BLUETOOTH_DEVICES);
+            // Now make scoDevice2 active (update the cache accordingly) so that
+            // BLUETOOTH_DEVICE_1 is stored as the previously active device now
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2.getAddress()));
+            // Set it again to verify that duplicate requests don't overwrite the cache
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2.getAddress()));
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_GONE,
+                    AudioRoute.TYPE_BLUETOOTH_SCO);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_DISCONNECTED, 0, BLUETOOTH_DEVICE_1);
+            // Verify that audio falls back to scoDevice2 still
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
+    }
+
+    @SmallTest
+    @Test
+    public void testBtActiveDeviceGone_withExplicitDeviceAddressExcludesDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix())
+                .thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+
+            // Connect to BLUETOOTH_DEVICE_1
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_CONNECTED, 0, BLUETOOTH_DEVICE_1);
+            CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+
+            // Now send BT_ACTIVE_DEVICE_GONE with explicit address BT_ADDRESS_1
+            expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, scoDevice2, BLUETOOTH_DEVICES);
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_GONE,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_DISCONNECTED, 0, BLUETOOTH_DEVICE_1);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
+    }
+
+    @SmallTest
+    @Test
     public void testSwitchFocusForBluetoothDeviceSupportInbandRinging() {
         when(mBluetoothRouteManager.isInbandRingEnabled(eq(AudioRoute.TYPE_BLUETOOTH_SCO),
                 eq(BLUETOOTH_DEVICE_1))).thenReturn(true);

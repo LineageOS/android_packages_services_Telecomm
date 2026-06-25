@@ -173,21 +173,23 @@ public class BluetoothStateReceiver extends BroadcastReceiver {
 
         Log.i(LOG_TAG, "Device %s is now the preferred BT device for %s", device,
                 BluetoothDeviceManager.getDeviceTypeString(deviceType));
-        handleActiveDeviceChanged(audioRouteType, device == null ? null : device.getAddress());
+        handleActiveDeviceChanged(audioRouteType, device == null ? null : device.getAddress(),
+                device == null /* activeDeviceGone */);
     }
 
-    public void handleActiveDeviceChanged(int audioRouteType, String address) {
+    public void handleActiveDeviceChanged(int audioRouteType, String address,
+            boolean activeDeviceGone) {
         CallAudioRouteController audioRouteController = (CallAudioRouteController)
                 mCallAudioRouteAdapter;
-        if (address == null) {
+        if (address == null || activeDeviceGone) {
             // Update the active device cache immediately.
-            audioRouteController.updateActiveBluetoothDevice(new Pair(audioRouteType, null));
+            audioRouteController.updateActiveBluetoothDevice(new Pair<>(audioRouteType, null));
             mCallAudioRouteAdapter.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_GONE,
-                    audioRouteType);
+                    audioRouteType, address);
         } else {
             // Update the active device cache immediately.
             audioRouteController.updateActiveBluetoothDevice(
-                    new Pair(audioRouteType, address));
+                    new Pair<>(audioRouteType, address));
             mCallAudioRouteAdapter.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
                     audioRouteType, address);
             if (audioRouteType == AudioRoute.TYPE_BLUETOOTH_HA
