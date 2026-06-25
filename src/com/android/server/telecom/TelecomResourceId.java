@@ -117,6 +117,10 @@ public class TelecomResourceId {
         return getResources(context).getInteger(getIdentifier(context, name, "integer"));
     }
 
+    public static float getFloat(Context context, String name) {
+        return getResources(context).getFloat(getIdentifier(context, name, "dimen"));
+    }
+
     public static int getColor(Context context, String name) {
         return getResources(context).getColor(getIdentifier(context, name, "color"), null);
     }
