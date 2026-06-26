@@ -43,6 +43,10 @@
             <item type="string" name="config_crs_mode_off_param" />
             <item type="string" name="config_crs_mode_on_param" />
             <item type="string" name="config_oem_call_screening_package" />
+            <item type="integer" name="ramping_ringtone_vibration_duration" />
+            <item type="integer" name="ramping_ringtone_ringer_duration" />
+            <item type="dimen" name="ramping_ringtone_starting_volume" />
+            <item type="dimen" name="ramping_ringtone_ending_volume" />
         </policy>
     </overlayable>
 </resources>
