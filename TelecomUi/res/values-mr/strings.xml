@@ -31,4 +31,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"हा कॉल केल्याने तुमचा <xliff:g id="OTHER_APP">%1$s</xliff:g> कॉल समाप्त होईल."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> द्वारे कॉल केला जाऊ शकत नाही. कॉल रीडिरेक्ट करणारे वेगळे अ‍ॅप वापरण्याचा किंवा मदतीसाठी डेव्हलपरशी संपर्क साधण्याचा प्रयत्न करा."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आणीबाणी कॉल केला"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
+    <skip />
 </resources>

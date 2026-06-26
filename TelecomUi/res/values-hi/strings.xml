@@ -31,4 +31,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"इस कॉल को करने से <xliff:g id="OTHER_APP">%1$s</xliff:g> में चल रहा कॉल खत्म हो जाएगा."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> से कॉल नहीं किया जा सकता. कॉल को रीडायरेक्ट करने वाले किसी दूसरे ऐप्लिकेशन का इस्तेमाल करके देखें या मदद के लिए डेवलपर से संपर्क करें."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आपातकालीन कॉल किया गया"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
+    <skip />
 </resources>
