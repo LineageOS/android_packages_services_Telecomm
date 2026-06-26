@@ -159,8 +159,7 @@ public class CallIntentProcessor {
 
         if (!mCallsManager.isSelfManaged(phoneAccountHandle,
                 intent.getParcelableExtra(KEY_INITIATING_USER, UserHandle.class))) {
-            boolean fixedInitiatingUser = fixInitiatingUserIfNecessary(
-                    mContext, intent, mFeatureFlags);
+            boolean fixedInitiatingUser = fixInitiatingUserIfNecessary(intent);
             // Show the toast to warn user that it is a personal call though initiated in work
             // profile.
             if (fixedInitiatingUser) {
@@ -187,8 +186,7 @@ public class CallIntentProcessor {
         if (!mCallsManager.isSelfManaged(phoneAccountHandle, initiatingUser)
                 && !TelephonyUtil.shouldProcessAsEmergency(mContext, handle)
                 && UserUtil.isPrivateProfile(initiatingUser, mContext)) {
-            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(mContext, intent,
-                    initiatingUser);
+            boolean dialogShown = maybeRedirectToIntentForwarderForPrivate(intent, initiatingUser);
             if (dialogShown) {
                 return;
             }
@@ -201,7 +199,7 @@ public class CallIntentProcessor {
         // If the broadcaster comes back with an immediate error, disconnect and show a dialog.
         NewOutgoingCallIntentBroadcaster.CallDisposition disposition = broadcaster.evaluateCall();
         if (disposition.disconnectCause != DisconnectCause.NOT_DISCONNECTED) {
-            showErrorDialog(mContext, mTelecomPackageName, disposition.disconnectCause);
+            showErrorDialog(disposition.disconnectCause);
             return;
         }
 
@@ -264,20 +262,19 @@ public class CallIntentProcessor {
     /**
      * Determines if the {@link RoleManager} for the specified user has a role holder for the dialer
      * role.
-     * @param context the context.
      * @param user the user to check.
      * @return {@code true} if the dialer role is held by a valid apk that meets the requirements of
      * being a dialer app, {@code false} otherwise.
      */
-    private static boolean doesUserHaveDialerRoleHolder(Context context, UserHandle user) {
-        Context userContext = context.createContextAsUser(user, 0);
+    private boolean doesUserHaveDialerRoleHolder(UserHandle user) {
+        Context userContext = mContext.createContextAsUser(user, 0);
         RoleManager roleManager = userContext.getSystemService(RoleManager.class);
         List<String> roleHolders = roleManager.getRoleHolders(RoleManager.ROLE_DIALER);
-        if (roleHolders == null || roleHolders.isEmpty()) {
+        if (roleHolders.isEmpty()) {
             return false;
         }
 
-        String dialerPackage = roleHolders.get(0);
+        String dialerPackage = roleHolders.getFirst();
         try {
             ApplicationInfo info = userContext.getPackageManager()
                     .getApplicationInfo(dialerPackage, 0);
@@ -293,11 +290,10 @@ public class CallIntentProcessor {
      *
      * @return whether the initiating user is fixed.
      */
-    static boolean fixInitiatingUserIfNecessary(Context context, Intent intent,
-            FeatureFlags featureFlags) {
+    private boolean fixInitiatingUserIfNecessary(Intent intent) {
         final UserHandle initiatingUser = intent.getParcelableExtra(KEY_INITIATING_USER,
                 UserHandle.class);
-        if (UserUtil.isManagedProfile(context, initiatingUser)) {
+        if (UserUtil.isManagedProfile(mContext, initiatingUser)) {
             // Note: We used to just check DefaultDialerManager.getInstalledDialerApplications to
             // see if some activity handles the ACTION_DIAL intent.  An OS bug was introduced
             // where we were seeing that a work profile had something handling the ACTION_DIAL
@@ -306,9 +302,9 @@ public class CallIntentProcessor {
             // RoleManager.  It is much more reliable to check if the RoleManager reports that
             // there is a role holder for that user instead.  Just because you handle the dial
             // intent it does not mean you are actually a dialer.
-            boolean noDialerInstalled = !doesUserHaveDialerRoleHolder(context, initiatingUser);
+            boolean noDialerInstalled = !doesUserHaveDialerRoleHolder(initiatingUser);
             if (noDialerInstalled) {
-                final UserManager userManager = context.getSystemService(UserManager.class);
+                final UserManager userManager = mContext.getSystemService(UserManager.class);
                 UserHandle parentUserHandle = userManager.getProfileParent(initiatingUser);
                 intent.putExtra(KEY_INITIATING_USER, parentUserHandle);
 
@@ -365,36 +361,30 @@ public class CallIntentProcessor {
         mCallsManager.addNewUnknownCall(phoneAccountHandle, intent.getExtras());
     }
 
-    private static void showErrorDialog(Context context, String telecomUiPackage, int errorCode) {
+    private void showErrorDialog(int errorCode) {
         final Intent errorIntent = new Intent();
-        errorIntent.setClassName(telecomUiPackage,
-              UiConstants.COMPONENT_ERROR_DIALOG);
+        errorIntent.setClassName(mTelecomPackageName, UiConstants.COMPONENT_ERROR_DIALOG);
 
-        CharSequence errorMessage = null;
-        switch (errorCode) {
-            case DisconnectCause.INVALID_NUMBER:
-            case DisconnectCause.NO_PHONE_NUMBER_SUPPLIED:
-                errorMessage = TelecomResourceId.getString(context,
-                        "outgoing_call_error_no_phone_number_supplied");
-                break;
-        }
+        CharSequence errorMessage = switch (errorCode) {
+            case DisconnectCause.INVALID_NUMBER, DisconnectCause.NO_PHONE_NUMBER_SUPPLIED ->
+                    TelecomResourceId.getString(mContext,
+                            "outgoing_call_error_no_phone_number_supplied");
+            default -> null;
+        };
         if (errorMessage != null) {
             errorIntent.putExtra(UiConstants.ERROR_MESSAGE_STRING_EXTRA, errorMessage);
             errorIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivityAsUser(errorIntent, UserHandle.CURRENT);
+            mContext.startActivityAsUser(errorIntent, UserHandle.CURRENT);
         }
     }
 
-    private static boolean maybeRedirectToIntentForwarderForPrivate(
-            Context context,
-            Intent forwardCallIntent,
+    private boolean maybeRedirectToIntentForwarderForPrivate(Intent forwardCallIntent,
             UserHandle initiatingUser) {
-
         // If CALL intent filters are set to SKIP_CURRENT_PROFILE, PM will resolve this to an
         // intent forwarder activity.
         forwardCallIntent.setComponent(null);
         forwardCallIntent.setPackage(null);
-        Context userContext = context.createContextAsUser(initiatingUser, 0 /* flags */);
+        Context userContext = mContext.createContextAsUser(initiatingUser, 0 /* flags */);
 
         ResolveInfo resolveInfo = userContext.getPackageManager().resolveActivity(
                 forwardCallIntent,
