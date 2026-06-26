@@ -1026,6 +1026,10 @@ public class ComponentContextFixture implements TestFixture<Context> {
         when(mResources.getFloat(eq(id))).thenReturn(value);
     }
 
+    public void putIntegerResource(int id, int value) {
+        when(mResources.getInteger(eq(id))).thenReturn(value);
+    }
+
     public void putBooleanResource(int id, boolean value) {
         when(mResources.getBoolean(eq(id))).thenReturn(value);
     }
