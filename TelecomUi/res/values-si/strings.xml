@@ -31,4 +31,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"මෙම ඇමතුම ගැනීම ඔබේ <xliff:g id="OTHER_APP">%1$s</xliff:g> ඇමතුම අවසන් කරනු ඇත."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"ඇමතුම <xliff:g id="OTHER_APP">%1$s</xliff:g> මගින් ගැනීමට නොහැක. වෙනස් ඇමතුම ප්‍රතියොමු කිරීමේ යෙදුමක් භාවිත කිරීමට හෝ සහාය සඳහා සංවර්ධකයා ඇමතීමට උත්සාහ කරන්න."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"හදිසි ඇමතුම් ගැනීම"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
+    <skip />
 </resources>

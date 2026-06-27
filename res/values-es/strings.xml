@@ -135,6 +135,8 @@
     <string name="callFailed_unholdable_call" msgid="7580834131274566524">"No se puede hacer una llamada porque ya hay otra que no se puede poner en espera. Interrumpe la llamada antes de hacer otra."</string>
     <string name="callSwapFailed_unholdable_call" msgid="4779540296319850415">"No se puede intercambiar la llamada activa porque no se puede poner en espera. Desconecta la llamada activa para activar la llamada en espera."</string>
     <string name="callFailed_already_ringing" msgid="7931232733958098270">"No se puede llamar porque hay una llamada entrante sin responder. Contéstala o recházala antes de hacer otra llamada."</string>
+    <!-- no translation found for callFailed_dialing_call (6119889808898403376) -->
+    <skip />
     <string name="callFailed_reject_mmi" msgid="5219280796733595167">"Este código MMI no está disponible para hacer llamadas con varias cuentas."</string>
     <string name="call_hangup_fail_during_merge" msgid="4216015878956379200">"El teléfono no puede colgarse mientras se combinan las llamadas."</string>
     <string name="emergencyCall_reject_mmi" msgid="5056319534549705785">"No se pueden marcar códigos MMI durante las llamadas de emergencia."</string>

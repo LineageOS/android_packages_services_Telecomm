@@ -135,6 +135,8 @@
     <string name="callFailed_unholdable_call" msgid="7580834131274566524">"أنت في مكالمة غير قابلة للتعليق، لذا لا يمكن إجراء مكالمة أخرى. يُرجى إنهاء المكالمة الحالية لإجراء مكالمة جديدة."</string>
     <string name="callSwapFailed_unholdable_call" msgid="4779540296319850415">"لا يمكن تبديل المكالمة النشطة لأنها لا تتيح التعليق. يمكنك إنهاء المكالمة الحالية لتصبح المكالمة المعلَّقة نشطة."</string>
     <string name="callFailed_already_ringing" msgid="7931232733958098270">"لا يمكن إجراء مكالمة لأن هناك مكالمة واردة لم يتم الرد عليها. يُرجى الرد على المكالمة الواردة أو رفضها قبل إجراء مكالمة جديدة."</string>
+    <!-- no translation found for callFailed_dialing_call (6119889808898403376) -->
+    <skip />
     <string name="callFailed_reject_mmi" msgid="5219280796733595167">"‏لا يتوفّر رمز MMI هذا للمكالمات على مستوى حسابات متعددة."</string>
     <string name="call_hangup_fail_during_merge" msgid="4216015878956379200">"لا يمكن إنهاء الاتصال أثناء مكالمة مدمجة."</string>
     <string name="emergencyCall_reject_mmi" msgid="5056319534549705785">"‏لا يمكن الاتصال برموز MMI أثناء إجراء مكالمة طوارئ."</string>
