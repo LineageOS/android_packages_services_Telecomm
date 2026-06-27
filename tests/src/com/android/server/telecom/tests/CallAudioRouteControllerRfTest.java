@@ -19,7 +19,9 @@ package com.android.server.telecom.tests;
 import static com.android.server.telecom.CallAudioRouteAdapter.ACTIVE_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.BT_DEVICE_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
+import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_REMOVED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.UPDATE_SYSTEM_AUDIO_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BLUETOOTH;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_SPEAKER;
 import static com.android.server.telecom.CallAudioRouteAdapter.VIDEO_STATE_CHANGED;
@@ -33,6 +35,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -95,6 +98,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
     @Mock private AudioModeSession mAudioModeSession;
     @Mock private Call mCall;
+    @Mock private Call mCall2;
     @Mock private AudioDeviceInfo mSpeakerDeviceInfo;
     @Mock private AudioDeviceInfo mEarpieceDeviceInfo;
     @Mock private WiredHeadsetManager mWiredHeadsetManager;
@@ -144,6 +148,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 ExtendedMockito.mockitoSession()
                         .strictness(Strictness.LENIENT)
                         .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                        .mockStatic(android.telecom.flags.Flags.class)
                         .startMocking();
 
         when(mAudioManager.createAudioModeSession(any(), any(), any()))
@@ -449,6 +454,96 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 eq(AudioRoute.TYPE_BLUETOOTH_SCO), any(Boolean.class));
         // Verify setRequestedRoute is NOT called for this device
         verify(mAudioModeSession, never()).setRequestedRoute(any());
+    }
+
+    @SmallTest
+    @Test
+    public void testAudioModeSessionCreatedPerCallOnCallAdded() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+        // Mock AudioManager to return different sessions for different calls
+        AudioModeSession session2 = mock(AudioModeSession.class);
+        when(mAudioManager.createAudioModeSession(any(), any(), any()))
+                .thenReturn(mAudioModeSession) // First call gets mAudioModeSession
+                .thenReturn(session2);          // Second call gets session2
+
+        mController.initialize();
+
+        // Add Call 1
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        verify(mAudioManager).createAudioModeSession(any(), any(), any());
+
+        // Add Call 2
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        // Verify createAudioModeSession called twice in total
+        verify(mAudioManager, times(2)).createAudioModeSession(any(), any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testAudioModeSessionReleasedOnCallRemoved() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+        AudioModeSession session2 = mock(AudioModeSession.class);
+        when(mAudioManager.createAudioModeSession(any(), any(), any()))
+                .thenReturn(mAudioModeSession)
+                .thenReturn(session2);
+
+        mController.initialize();
+
+        // Add both calls
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Remove Call 1
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        verify(mAudioModeSession).close();
+        verify(session2, never()).close();
+
+        // Remove Call 2
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        verify(session2).close();
+    }
+
+    @SmallTest
+    @Test
+    public void testForegroundCallChangedPausesResumesSessions() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+        AudioModeSession session2 = mock(AudioModeSession.class);
+        when(mAudioManager.createAudioModeSession(any(), any(), any()))
+                .thenReturn(mAudioModeSession)
+                .thenReturn(session2);
+
+        mController.initialize();
+
+        // Add both calls. mCall is foreground initially (set in setUp)
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        // Trigger UPDATE_SYSTEM_AUDIO_ROUTE to set initial foreground call
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Switch foreground to Call 2
+        when(mCallsManager.getForegroundCall()).thenReturn(mCall2);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mCall2);
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify Call 1's session is paused, and Call 2's session is resumed
+        verify(mAudioModeSession).setClientPaused(true);
+        verify(session2).setClientPaused(false);
     }
 
     public static BluetoothDevice makeBluetoothDevice(String address) {

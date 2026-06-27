@@ -202,6 +202,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     private AudioDeviceInfo mCurrentCommunicationDevice;
     private int mMode = AudioManager.MODE_NORMAL;
     private AudioModeSession mAudioModeSession;
+    private final Map<Call, AudioModeSession> mCallAudioModeSessionMap = new ConcurrentHashMap<>();
+    private Call mCurrentForegroundCall;
     private final AudioModeSession.Callback mAudioModeSessionCallback =
             new AudioModeSession.Callback() {
                 @Override
@@ -630,6 +632,22 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             }
                             case EXIT_PENDING_ROUTE -> handleExitPendingRoute();
                             case UPDATE_SYSTEM_AUDIO_ROUTE -> {
+                                if (isCallAudioRouteRf()
+                                        && com.android.internal.telecom.flags
+                                        .Flags.sessionPerCall()) {
+                                    Call newForegroundCall = mCallsManager.getForegroundCall();
+                                    if (newForegroundCall != mCurrentForegroundCall) {
+                                        Call oldForegroundCall = mCurrentForegroundCall;
+                                        mCurrentForegroundCall = newForegroundCall;
+                                        if (newForegroundCall != null
+                                                && !mCallAudioModeSessionMap.containsKey(
+                                                newForegroundCall)) {
+                                            createAudioModeSession(newForegroundCall);
+                                        }
+                                        handleForegroundCallChanged(
+                                                oldForegroundCall, newForegroundCall);
+                                    }
+                                }
                                 // Based on the available routes for foreground call, adjust
                                 // routing.
                                 updateRouteForForeground();
@@ -643,20 +661,43 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                                                 mCallAudioState
                                                         .getSupportedBluetoothDevices()));
                             }
-                            case ON_CALL_ADDED -> createAudioModeSession();
+                            case ON_CALL_ADDED -> {
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                createAudioModeSession(call);
+                            }
                             case ON_CALL_REMOVED -> {
-                                if (!mCallsManager.hasAnyCalls()) {
-                                    closeAudioModeSession();
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                                    closeAudioModeSession(call);
+                                } else {
+                                    if (!mCallsManager.hasAnyCalls()) {
+                                        closeAudioModeSession();
+                                    }
                                 }
                             }
                             case VIDEO_STATE_CHANGED -> {
                                 int videoState = msg.arg1;
-                                if (isCallAudioRouteRf()
-                                        && mAudioModeSession != null) {
-                                    Log.i(this, "AudioModeSession#setDisplayActiveUseCase %b",
-                                            VideoProfile.isVideo(videoState));
-                                    mAudioModeSession.setDisplayActiveUseCase(
-                                            VideoProfile.isVideo(videoState));
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                if (isCallAudioRouteRf()) {
+                                    if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                                        AudioModeSession session =
+                                                mCallAudioModeSessionMap.get(call);
+                                        if (session != null) {
+                                            Log.i(this, "AudioModeSession#"
+                                                    + "setDisplayActiveUseCase %b for call %s",
+                                                    VideoProfile.isVideo(videoState), call);
+                                            session.setDisplayActiveUseCase(
+                                                    VideoProfile.isVideo(videoState));
+                                        }
+                                    } else {
+                                        if (mAudioModeSession != null) {
+                                            Log.i(this, "AudioModeSession#"
+                                                    + "setDisplayActiveUseCase %b",
+                                                    VideoProfile.isVideo(videoState));
+                                            mAudioModeSession.setDisplayActiveUseCase(
+                                                    VideoProfile.isVideo(videoState));
+                                        }
+                                    }
                                 }
                             }
                             case SET_AUDIO_MODE -> setAudioMode(msg.arg1);
@@ -914,7 +955,17 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         }
 
         if (isCallAudioRouteRf()) {
-            if (mAudioModeSession != null) {
+            AudioModeSession session = null;
+            if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                Call foregroundCall = mCallsManager.getForegroundCall();
+                if (foregroundCall != null) {
+                    session = mCallAudioModeSessionMap.get(foregroundCall);
+                }
+            } else {
+                session = mAudioModeSession;
+            }
+
+            if (session != null) {
                 // Handle the user request first
                 if (isUserRequest) {
                     if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
@@ -926,14 +977,14 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     } else {
                         Log.i(this, "routeTo: requesting route by "
                                 + "AudioModeSession#setRequestedRoute with %s", destRoute);
-                        mAudioModeSession.setRequestedRoute(
+                        session.setRequestedRoute(
                                 mapTelecomRouteToAudioModeRoute(destRoute));
                     }
                 } else if (!isDestRouteActive) {
                     Log.i(this, "routeTo: moving to inactive route, clearing request "
                             + "by AudioModeSession#setRequestedRoute with null");
                     // This will take the default route by audio framework
-                    mAudioModeSession.setRequestedRoute(null);
+                    session.setRequestedRoute(null);
                 } else {
                     Log.i(this, "routeTo: skip requesting route for non-user request to %s",
                             destRoute);
@@ -941,7 +992,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     if (foregroundCall != null) {
                         Log.i(this, "AudioModeSession#setDisplayActiveUseCase %b",
                                 VideoProfile.isVideo(foregroundCall.getVideoState()));
-                        mAudioModeSession.setDisplayActiveUseCase(
+                        session.setDisplayActiveUseCase(
                                 VideoProfile.isVideo(foregroundCall.getVideoState()));
                     }
 
@@ -2953,12 +3004,63 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     public void setAudioMode(int mode) {
         mMode = mode;
         if (isCallAudioRouteRf()) {
-            if (mAudioModeSession != null) {
-                Log.i(this, "setAudioMode: requesting mode %d", mode);
-                mAudioModeSession.setMode(mode);
+            if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                Call foregroundCall = mCallsManager.getForegroundCall();
+                if (foregroundCall != null) {
+                    AudioModeSession session =
+                            mCallAudioModeSessionMap.get(foregroundCall);
+                    if (session != null) {
+                        Log.i(this, "setAudioMode: requesting mode %d for fg call %s",
+                                mode, foregroundCall);
+                        session.setMode(mode);
+                    } else {
+                        Log.i(this, "no active session for fg call %s, skip setAudioMode",
+                                foregroundCall);
+                    }
+                } else {
+                    Log.i(this, "no foreground call, skip setAudioMode");
+                }
             } else {
-                Log.i(this, "no active session, skip setAudioMode: requesting mode %d", mode);
+                if (mAudioModeSession != null) {
+                    Log.i(this, "setAudioMode: requesting mode %d", mode);
+                    mAudioModeSession.setMode(mode);
+                } else {
+                    Log.i(this, "no active session, skip setAudioMode: requesting mode %d",
+                            mode);
+                }
             }
+        }
+    }
+
+    private void createAudioModeSession(Call call) {
+        if (!isCallAudioRouteRf()) {
+            return;
+        }
+        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            if (call == null) {
+                Log.w(this, "createAudioModeSession: call is null");
+                return;
+            }
+            if (mCallAudioModeSessionMap.containsKey(call)) {
+                Log.i(this, "createAudioModeSession: session already exists for call %s", call);
+                return;
+            }
+            boolean isVideo = VideoProfile.isVideo(call.getVideoState());
+            Log.i(this, "createAudioModeSession: creating new session for call %s, "
+                            + "mode = %d, isVideo=%b",
+                    call, mMode, isVideo);
+            AudioModeSession.Request request =
+                    new AudioModeSession.Request.Builder()
+                            .setInitialMode(mMode)
+                            .setDisplayActiveUseCase(isVideo)
+                            .build();
+            AudioModeSession session =
+                    mAudioManager.createAudioModeSession(
+                            request, mHandler::post, new AudioModeSessionCallback(call));
+            mCallAudioModeSessionMap.put(call, session);
+            Log.i(this, "new AudioModeSession:" + session + " is created for call " + call);
+        } else {
+            createAudioModeSession();
         }
     }
 
@@ -2985,11 +3087,34 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         Log.i(this, "new AudioModeSession:" + mAudioModeSession + " is created");
     }
 
+    private void closeAudioModeSession(Call call) {
+        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            if (call == null) {
+                return;
+            }
+            AudioModeSession session = mCallAudioModeSessionMap.remove(call);
+            if (session != null) {
+                Log.i(this, "closeAudioModeSession: closing session for call %s", call);
+                session.close();
+            }
+        } else {
+            closeAudioModeSession();
+        }
+    }
+
     private void closeAudioModeSession() {
-        if (mAudioModeSession != null) {
-            Log.i(this, "closeAudioModeSession: closing session");
-            mAudioModeSession.close();
-            mAudioModeSession = null;
+        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            Log.i(this, "closeAudioModeSession: closing all sessions");
+            for (AudioModeSession session : mCallAudioModeSessionMap.values()) {
+                session.close();
+            }
+            mCallAudioModeSessionMap.clear();
+        } else {
+            if (mAudioModeSession != null) {
+                Log.i(this, "closeAudioModeSession: closing session");
+                mAudioModeSession.close();
+                mAudioModeSession = null;
+            }
         }
     }
 
@@ -3120,4 +3245,148 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             onAvailableRoutesChanged();
         }
     }
+
+    @Override
+    public void sendMessageWithSessionInfo(int message, int arg, Call call) {
+        SomeArgs args = SomeArgs.obtain();
+        args.arg1 = Log.createSubsession();
+        args.arg2 = call;
+        sendMessage(message, arg, 0, args);
+    }
+
+    private void handleForegroundCallChanged(Call oldCall, Call newCall) {
+        if (!isCallAudioRouteRf() || !com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            return;
+        }
+        Log.i(this, "handleForegroundCallChanged: oldCall=%s, newCall=%s", oldCall, newCall);
+        if (oldCall != null) {
+            AudioModeSession oldSession = mCallAudioModeSessionMap.get(oldCall);
+            if (oldSession != null) {
+                Log.i(this, "Pausing session for old foreground call: %s", oldCall);
+                oldSession.setClientPaused(true);
+            }
+        }
+        if (newCall != null) {
+            AudioModeSession newSession = mCallAudioModeSessionMap.get(newCall);
+            if (newSession != null) {
+                Log.i(this, "Resuming session for new foreground call: %s", newCall);
+                newSession.setClientPaused(false);
+            }
+        }
+    }
+
+    @Override
+    public void onCallStateChanged(Call call, int oldState, int newState) {
+        super.onCallStateChanged(call, oldState, newState);
+        if (!isCallAudioRouteRf() || !com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            return;
+        }
+        mHandler.post(() -> {
+            if (newState == CallState.ON_HOLD) {
+                AudioModeSession session = mCallAudioModeSessionMap.get(call);
+                if (session != null) {
+                    Log.i(this, "onCallStateChanged: Pausing session for hold call: %s", call);
+                    session.setClientPaused(true);
+                }
+            } else if (newState == CallState.ACTIVE) {
+                AudioModeSession session = mCallAudioModeSessionMap.get(call);
+                if (session != null) {
+                    Log.i(this, "onCallStateChanged: Resuming session for active call: %s", call);
+                    session.setClientPaused(false);
+                }
+            }
+        });
+    }
+
+    private class AudioModeSessionCallback implements AudioModeSession.Callback {
+        private final Call mCall;
+
+        AudioModeSessionCallback(Call call) {
+            mCall = call;
+        }
+
+        @Override
+        public void onAvailableRoutesChanged(
+                @NonNull List<AudioModeSession.AudioRoute> routes) {
+            Log.i(CallAudioRouteController.this, "onAvailableRoutesChanged: %s, call=%s",
+                    routes, mCall);
+            if (isCallAudioRouteRf()) {
+                mHandler.post(
+                        () -> {
+                            if (mCall == mCallsManager.getForegroundCall()) {
+                                handleAvailableRoutesChanged(routes);
+                            }
+                        });
+            }
+        }
+
+        @Override
+        public void onExternalRequestedRouteChanged(
+                @Nullable AudioModeSession.AudioRoute newRoute, int requestId) {
+            Log.i(CallAudioRouteController.this,
+                    "onExternalRequestedRouteChanged: %s, id=%d, call=%s",
+                    newRoute, requestId, mCall);
+            if (isCallAudioRouteRf()) {
+                mHandler.post(
+                        () -> {
+                            if (mCall == mCallsManager.getForegroundCall()) {
+                                AudioRoute telecomRoute =
+                                        mapAudioModeRouteToTelecomRoute(newRoute);
+                                Log.i(CallAudioRouteController.this,
+                                        "External route change to %s", telecomRoute);
+                                setAudioRouteResult(telecomRoute);
+                            }
+                        });
+            }
+        }
+
+        @Override
+        public void onPaused() {
+            Log.i(CallAudioRouteController.this, "onPaused, call=%s", mCall);
+        }
+
+        @Override
+        public void onResumed(int requestId) {
+            Log.i(CallAudioRouteController.this, "onResumed: requestId=%d, call=%s",
+                    requestId, mCall);
+        }
+
+        @Override
+        public void onClosed() {
+            Log.i(CallAudioRouteController.this, "onClosed, call=%s", mCall);
+            mCallAudioModeSessionMap.remove(mCall);
+        }
+
+        @Override
+        public void onRoutingResult(
+                int requestId, @Nullable AudioModeSession.AudioRoute route, int status) {
+            Log.i(CallAudioRouteController.this,
+                    "onRoutingResult: id=%d, route=%s, status=%d, call=%s",
+                    requestId, route, status, mCall);
+            if (isCallAudioRouteRf()) {
+                mHandler.post(
+                        () -> {
+                            if (mCall == mCallsManager.getForegroundCall()) {
+                                if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
+                                    AudioRoute telecomRoute =
+                                            mapAudioModeRouteToTelecomRoute(route);
+                                    Log.i(CallAudioRouteController.this,
+                                            "Routing success: %s", telecomRoute);
+                                    setAudioRouteResult(telecomRoute);
+                                } else {
+                                    Log.w(CallAudioRouteController.this,
+                                            "Routing failed: %d", status);
+                                    if (mIsActive) {
+                                        fallBack(null);
+                                    } else {
+                                        mIsPending = false;
+                                        mPendingAudioRoute.clearPendingMessages();
+                                    }
+                                }
+                            }
+                        });
+            }
+        }
+    }
 }
+
