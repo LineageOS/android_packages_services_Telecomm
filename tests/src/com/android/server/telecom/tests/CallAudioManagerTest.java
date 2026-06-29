@@ -1399,6 +1399,6 @@ public class CallAudioManagerTest extends TelecomTestCase {
         mCallAudioManager.onExternalCallChanged(mockCall, false);
 
         verify(mCallAudioRouteController).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED));
+                eq(CallAudioRouteController.ON_CALL_ADDED), eq(0), eq(mockCall));
     }
 }
