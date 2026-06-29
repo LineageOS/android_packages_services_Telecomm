@@ -140,7 +140,7 @@ public class CallIntentProcessorTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousCall_dialerPrivileged_callForwarding_DialogProceed() {
         Intent intent = new Intent(Intent.ACTION_CALL);
         intent.setData(Uri.fromParts("tel", "*21*1234567#", null));
@@ -178,7 +178,7 @@ public class CallIntentProcessorTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousCall_dialerPrivileged_callForwarding_DialogCancel() {
         Intent intent = new Intent(Intent.ACTION_CALL);
         intent.setData(Uri.fromParts("tel", "*21*1234567#", null));
@@ -212,7 +212,7 @@ public class CallIntentProcessorTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousCall_dialerPrivileged_otherDangerousCode_noDialog() {
         Intent intent = new Intent(Intent.ACTION_CALL);
         intent.setData(Uri.parse("tel:*60"));
