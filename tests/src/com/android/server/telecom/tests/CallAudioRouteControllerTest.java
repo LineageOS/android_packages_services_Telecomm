@@ -1108,6 +1108,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Mock that there is an external call active.
         when(mCallsManager.hasExternalCalls()).thenReturn(true);
@@ -1132,6 +1133,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // 2. External call ends. Both hasAnyCalls and hasExternalCalls must be false.
         doReturn(false).when(mCallsManager).hasAnyCalls();
@@ -1158,6 +1160,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Local call ends, multiple external calls remain.
         when(mCallsManager.hasExternalCalls()).thenReturn(true);

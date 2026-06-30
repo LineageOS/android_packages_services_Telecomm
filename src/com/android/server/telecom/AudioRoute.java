@@ -344,7 +344,7 @@ public class AudioRoute {
                     mInfo = deviceInfo;
                 }
                 if (deviceInfo.equals(mInfo)) {
-                    if (!CallAudioRouteController.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                    if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                         result = audioManager.setCommunicationDevice(mInfo);
                         Log.i(this, "onDestRouteAsPendingRoute: route=%s, "
                                 + "AudioManager#setCommunicationDevice(%s)=%b", this,
@@ -490,7 +490,7 @@ public class AudioRoute {
         // Only clear communication device if the destination route will be inactive; route to
         // route transitions do not require clearing the communication device.
         if (!pendingAudioRoute.isActive()) {
-            if (!CallAudioRouteController.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 Log.i(this, "clearCommunicationDevice: AudioManager#clearCommunicationDevice,"
                         + " type=" + DEVICE_TYPE_STRINGS.get(
                                 pendingAudioRoute.getCommunicationDeviceType()));

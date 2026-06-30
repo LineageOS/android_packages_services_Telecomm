@@ -303,6 +303,22 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
             maybeStartLocalVoicemailTimeout(call, newState);
         } else if (mCall == call && newState == CallState.LOCAL_VOICEMAIL) {
             Log.i(this, "onCallStateChanged: call %s is local voicemail", mCall.getId());
+            // TODO: b/533061944 - Investigate AudioManager.OnModeChangedListener behavior under
+            // session_per_call and revert when it's fixed.
+            if (CallAudioManager.isSessionPerCall()) {
+                maybeBindLocalVoicemailService();
+            }
+        } else if (call == mCall && oldState == CallState.LOCAL_VOICEMAIL
+                && newState != CallState.LOCAL_VOICEMAIL) {
+            Log.i(this, "onCallStateChanged: call %s left local voicemail (newState=%s); "
+                    + "stopping local VM.",
+                    mCall.getId(), CallState.toString(newState));
+            // TODO: b/533061944 - Investigate AudioManager.OnModeChangedListener behavior under
+            // session_per_call and revert when it's fixed.
+            if (CallAudioManager.isSessionPerCall()
+                    || newState == CallState.DISCONNECTED) {
+                maybeUnbindLocalVoicemailService();
+            }
         } else if ((call == mCall) && (newState == CallState.DISCONNECTED)) {
             Log.i(this, "onCallStateChanged: call %s disconnected; stopping local VM.",
                     mCall.getId());
@@ -461,7 +477,9 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
         // Cancel any pending future auto-pickup.
         if (mScheduledFutureMap.containsKey(call)) {
             ScheduledFuture<?> existingTimeout = mScheduledFutureMap.remove(call);
-            existingTimeout.cancel(false /* cancelIfRunning */);
+            if (existingTimeout != null) {
+                existingTimeout.cancel(false /* cancelIfRunning */);
+            }
         }
         answerForLocalVoicemail(call);
     }
@@ -474,7 +492,9 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
     private void maybeCleanupCall(Call call) {
         if (mScheduledFutureMap.containsKey(call)) {
             ScheduledFuture<?> existingTimeout = mScheduledFutureMap.remove(call);
-            existingTimeout.cancel(false /* cancelIfRunning */);
+            if (existingTimeout != null) {
+                existingTimeout.cancel(false /* cancelIfRunning */);
+            }
         }
         if (mCall == call) {
             mCall = null;

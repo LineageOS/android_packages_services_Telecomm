@@ -32,6 +32,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import org.mockito.MockitoSession;
+import org.mockito.quality.Strictness;
+
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -237,15 +241,44 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallStateChangedToLocalVoicemail() {
-        Call mockCall = mock(Call.class);
-        when(mockCall.isExternalCall()).thenReturn(false);
-        when(mockCall.getState()).thenReturn(CallState.RINGING);
-        when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
-                .thenReturn(Duration.ofSeconds(10));
-        mController.onCallAdded(mockCall);
+        Call mockCall = setupCallForBinding();
 
         mController.onCallStateChanged(mockCall, CallState.RINGING, CallState.LOCAL_VOICEMAIL);
         // Just logs, no other side effects to verify yet.
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallStateChangedToLocalVoicemail_SessionPerCallEnabled() {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            Call mockCall = setupCallForBinding();
+
+            PackageManager pm = mContext.getPackageManager();
+            List<ResolveInfo> resolveInfos = new ArrayList<>();
+            ResolveInfo ri = new ResolveInfo();
+            ri.serviceInfo = new ServiceInfo();
+            ri.serviceInfo.packageName = PACKAGE_NAME;
+            ri.serviceInfo.name = "LocalVoicemailService";
+            resolveInfos.add(ri);
+            doReturn(resolveInfos).when(pm).queryIntentServices(any(Intent.class), anyInt());
+            doReturn(true).when(mContext).bindServiceAsUser(any(), any(), anyInt(), any());
+
+            mController.onCallStateChanged(mockCall, CallState.RINGING, CallState.LOCAL_VOICEMAIL);
+
+            verify(mContext).bindServiceAsUser(any(), any(), anyInt(), any());
+
+            // When call leaves LOCAL_VOICEMAIL state, verify unbind is called
+            mController.onCallStateChanged(mockCall, CallState.LOCAL_VOICEMAIL, CallState.ACTIVE);
+            verify(mContext).unbindService(any());
+        } finally {
+            mockitoSession.finishMocking();
+        }
     }
 
     @SmallTest

@@ -485,7 +485,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             // the method will return false and we will not get audio focus.
             if (mCallAudioManager.startRinging()) {
                 mCurrentAudioFocusRequest = RING_AUDIO_FOCUS_REQUEST;
-                if (!isCallAudioRouteRf()) {
+                if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                     int focusResult = mAudioManager.requestAudioFocus(RING_AUDIO_FOCUS_REQUEST,
                             null /* no policy */);
                     Log.i(this, "tryStartRinging: AudioManager#requestAudioFocus(RING)=%s",
@@ -608,7 +608,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             Log.i(LOG_TAG, "Audio focus entering SIM CALL state");
             mLocalLog.log("Enter SIM_CALL");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            if (!isCallAudioRouteRf()) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
                 int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
                         null /* no policy */);
@@ -708,7 +708,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             Log.i(LOG_TAG, "Audio focus entering VOIP CALL state");
             mLocalLog.log("Enter VOIP_CALL");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            if (!isCallAudioRouteRf()) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
                 int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
                         null /* no policy */);
@@ -965,7 +965,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             Log.i(LOG_TAG, "Audio focus entering TONE/HOLDING state");
             mLocalLog.log("Enter TONE/HOLDING");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            if (!isCallAudioRouteRf()) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
                         null /* no policy */);
                 Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
@@ -1189,7 +1189,7 @@ public class CallAudioModeStateMachine extends StateMachine {
      */
     private void abandonAudioFocus() {
         if (mCurrentAudioFocusRequest != null) {
-            if (!isCallAudioRouteRf()) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 Log.i(this, "abandonAudioFocus: "
                         + "AudioManager#abandonAudioFocusRequest(); now unfocused");
                 mAudioManager.abandonAudioFocusRequest(mCurrentAudioFocusRequest);
@@ -1203,16 +1203,15 @@ public class CallAudioModeStateMachine extends StateMachine {
     }
 
     private void setMode(int mode) {
-        if (!isCallAudioRouteRf()) {
+        if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
             mAudioManager.setMode(mode);
         } else {
-            mCallAudioManager.setAudioMode(mode);
+            if (CallAudioManager.isSessionPerCall()) {
+                Log.i(this, "setMode: skip global setMode for sessionPerCall");
+            } else {
+                mCallAudioManager.setAudioMode(mode);
+            }
         }
-    }
-
-    private boolean isCallAudioRouteRf() {
-        return mCallAudioManager != null && mCallAudioManager.getCallAudioRouteAdapter() != null
-                && mCallAudioManager.getCallAudioRouteAdapter().isCallAudioRouteRf();
     }
 
     private String audioFocusRequestResultToString(int audioFocusRequest) {

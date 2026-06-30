@@ -124,7 +124,6 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     @Mock private AudioManager mUserAudioManager;
 
     private CallAudioRouteController mController;
-    private boolean mIsAtLeast26Q3 = true;
     private boolean mOverrideSessionPerCall = false;
     private boolean mSessionPerCallValue = false;
     private MockitoSession mMockitoSession;
@@ -194,11 +193,6 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                                 mMockitoTelecomMetricsController,
                                 mRingtonePlayer,
                                 mAnomalyReporterAdapter) {
-                    @Override
-                    public boolean isAtLeast26Q3() {
-                        return mIsAtLeast26Q3;
-                    }
-
                     @Override
                     public boolean isSessionPerCall() {
                         if (mOverrideSessionPerCall) {
@@ -372,24 +366,9 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
-        mController.setAudioMode(AudioManager.MODE_IN_COMMUNICATION);
+        mController.setAudioMode(null, AudioManager.MODE_IN_COMMUNICATION);
 
         verify(mAudioModeSession).setMode(AudioManager.MODE_IN_COMMUNICATION);
-    }
-
-    @SmallTest
-    @Test
-    public void testAudioModeSessionNotCreatedOnCallAdded_NotAtLeast26Q3() {
-        mIsAtLeast26Q3 = false;
-        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
-                .thenReturn(true);
-
-        mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
-        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
-
-        verify(mAudioManager, never()).createAudioModeSession(any(), any(), any());
-        assertNull(mController.getAudioModeSession());
     }
 
     @Test
