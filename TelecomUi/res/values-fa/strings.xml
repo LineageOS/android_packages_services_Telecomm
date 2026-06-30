@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"اگر این تماس را برقرار کنید، تماس <xliff:g id="OTHER_APP">%1$s</xliff:g> شما قطع می‌شود."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"نمی‌توان با <xliff:g id="OTHER_APP">%1$s</xliff:g> تماس برقرار کرد. لطفاً از برنامه هدایت تماس دیگری استفاده کنید یا برای دریافت راهنمایی با توسعه‌دهنده تماس بگیرید."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"تماس اضطراری برقرار شد"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"تماس‌هایتان به شماره تلفن دیگری بازارسال شوند؟"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"اگر تماس‌هایتان را بازارسال کنید، تماس‌های ورودی به‌طور خودکار به شماره تلفن دیگری هدایت می‌شوند"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"بازارسال تماس‌ها"</string>
 </resources>

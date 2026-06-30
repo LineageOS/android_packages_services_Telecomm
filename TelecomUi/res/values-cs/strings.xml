@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Když zahájíte tento hovor, hovor v aplikaci <xliff:g id="OTHER_APP">%1$s</xliff:g> se ukončí."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Aplikace <xliff:g id="OTHER_APP">%1$s</xliff:g> nemůže hovor spojit. Zkuste jinou aplikaci na přesměrování hovorů nebo požádejte o pomoc vývojáře."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Uskutečněno tísňové volání"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Přesměrovávat hovory na jiné telefonní číslo?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Pokud zapnete přesměrování hovorů, příchozí hovory se automaticky přesměrují na jiné telefonní číslo"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Přesměrovávat hovory"</string>
 </resources>

@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"이 전화를 걸면 현재 <xliff:g id="OTHER_APP">%1$s</xliff:g>에서 진행 중인 통화가 종료됩니다."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> 앱으로는 전화를 걸 수 없습니다. 다른 통화 리디렉션 앱을 사용하거나 개발자에게 도움을 요청해 보세요."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"긴급 전화가 사용됨"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"통화를 다른 전화번호로 전달하시겠습니까?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"통화를 전달하면 수신 전화가 다른 전화번호로 자동 리디렉션됩니다."</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"착신전환"</string>
 </resources>

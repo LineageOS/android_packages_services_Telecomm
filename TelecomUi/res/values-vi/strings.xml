@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Việc thực hiện cuộc gọi này sẽ kết thúc cuộc gọi <xliff:g id="OTHER_APP">%1$s</xliff:g> của bạn."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Không thể thực hiện cuộc gọi bằng <xliff:g id="OTHER_APP">%1$s</xliff:g>. Hãy thử dùng ứng dụng chuyển hướng cuộc gọi khác hoặc liên hệ với nhà phát triển để được trợ giúp."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Đã thực hiện cuộc gọi khẩn cấp"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Chuyển tiếp cuộc gọi đến một số điện thoại khác?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Nếu bạn chuyển tiếp cuộc gọi, các cuộc gọi đến sẽ tự động được chuyển hướng đến một số điện thoại khác"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Chuyển tiếp cuộc gọi"</string>
 </resources>

@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"拨打此电话将导致“<xliff:g id="OTHER_APP">%1$s</xliff:g>”通话结束。"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"无法使用“<xliff:g id="OTHER_APP">%1$s</xliff:g>”拨打电话。请尝试使用其他通话转接应用，或联系开发者获取帮助。"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"已拨打紧急电话"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"要将您的来电转接到其他电话号码吗？"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"如果您设置了来电转接，系统会自动将来电重定向到其他电话号码"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"转接电话"</string>
 </resources>

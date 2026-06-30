@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"As jy hierdie oproep maak, sal dit jou <xliff:g id="OTHER_APP">%1$s</xliff:g>-oproep beëindig."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Oproep kan nie deur <xliff:g id="OTHER_APP">%1$s</xliff:g> gemaak word nie. Probeer om ’n ander oproepherleidingapp te gebruik of die ontwikkelaar vir hulp te kontak."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Noodoproep is gemaak"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Stuur jou oproepe aan na ’n ander foonnommer?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"As jy jou oproepe aanstuur, sal inkomende oproepe outomaties na ’n ander foonnommer herlei word"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Stuur oproepe aan"</string>
 </resources>

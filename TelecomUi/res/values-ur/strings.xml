@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"یہ کال کرنے سے <xliff:g id="OTHER_APP">%1$s</xliff:g> کال ختم ہو جائے گی۔"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"‫<xliff:g id="OTHER_APP">%1$s</xliff:g> کے ذریعے کال نہیں کی جا سکتی۔ کال آگے بڑھانے والی کوئی دوسری ایپ آزما کر یا مدد کے لیے ڈیولپر سے رابطہ کر کے دیکھیں۔"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ایمرجنسی کال کی گئی"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"اپنی کالز کو کسی دوسرے فون نمبر پر فارورڈ کریں؟"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"اگر آپ اپنی کالز کو فارورڈ کرتے ہیں، تو آنے والی کالز خودکار طور پر دوسرے فون نمبر پر ری ڈائریکٹ ہو جائیں گی"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"کالز فارورڈ کریں"</string>
 </resources>
