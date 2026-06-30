@@ -125,6 +125,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
     private CallAudioRouteController mController;
     private boolean mIsAtLeast26Q3 = true;
+    private boolean mOverrideSessionPerCall = false;
+    private boolean mSessionPerCallValue = false;
     private MockitoSession mMockitoSession;
     private UserHandle mCurrentUser = UserHandle.SYSTEM;
 
@@ -195,6 +197,14 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                     @Override
                     public boolean isAtLeast26Q3() {
                         return mIsAtLeast26Q3;
+                    }
+
+                    @Override
+                    public boolean isSessionPerCall() {
+                        if (mOverrideSessionPerCall) {
+                            return mSessionPerCallValue;
+                        }
+                        return super.isSessionPerCall();
                     }
                 };
         mController.setAudioManager(mAudioManager);
@@ -459,6 +469,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testAudioModeSessionCreatedPerCallOnCallAdded() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
@@ -486,6 +498,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testAudioModeSessionReleasedOnCallRemoved() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
@@ -517,6 +531,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testForegroundCallChangedPausesResumesSessions() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
@@ -545,6 +561,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(mAudioModeSession).setClientPaused(true);
         verify(session2).setClientPaused(false);
     }
+
 
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
