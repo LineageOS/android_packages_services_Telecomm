@@ -31,6 +31,8 @@
     <!-- Button to unblock a number. -->
     <!-- [BACKUP_MESSAGE_ID: 8732021675729981781] -->
     <string name="unblock_button">Unblock</string>
+    <!-- Content description of button to unblock a specific number [CHAR LIMIT=NONE] -->
+    <string name="unblock_number_description">Unblock <xliff:g id="unblocked_number">%1$s</xliff:g></string>
     <!-- Body of dialog to block a number.  -->
     <!-- [BACKUP_MESSAGE_ID: 8599974422407139255] -->
     <string name="add_blocked_dialog_body">Block calls and texts from</string>
