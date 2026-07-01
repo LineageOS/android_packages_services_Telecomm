@@ -293,9 +293,16 @@ public class CallSequencingController {
                 // call will still fail.
                 if (com.android.internal.telecom.flags.Flags.dialingCallErrorDialog()
                         && activeCall.getState() == CallState.DIALING) {
-                    showErrorDialogForCannotHoldCall(activeCall,
-                            UNHOLDABLE_DIALING_CALL_RESOURCE, false /* setCallFailure */);
-                    return CompletableFuture.completedFuture(false);
+                    if (isVoipCall(activeCall)) {
+                        CompletableFuture<Boolean> disconnectFuture = activeCall.disconnect(
+                                "Disconnect dialing call in favor of " + call.getId());
+                        return isSequencingRequiredActiveAndCall ? disconnectFuture
+                                : CompletableFuture.completedFuture(true);
+                    } else {
+                        showErrorDialogForCannotHoldCall(activeCall,
+                                UNHOLDABLE_DIALING_CALL_RESOURCE, false /* setCallFailure */);
+                        return CompletableFuture.completedFuture(false);
+                    }
                 }
                 // Handle the case where active call supports hold but can't currently be held.
                 // In this case, we'll look for the currently held call to disconnect prior to
