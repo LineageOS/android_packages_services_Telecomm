@@ -135,8 +135,7 @@
     <string name="callFailed_unholdable_call" msgid="7580834131274566524">"No es pot fer la trucada perquè n\'hi ha una que no es pot posar en espera. Desconnecta-la abans de fer-ne més de noves."</string>
     <string name="callSwapFailed_unholdable_call" msgid="4779540296319850415">"No es pot intercanviar la trucada activa perquè no admet la posada en espera. Desconnecta la trucada per activar la que està en espera."</string>
     <string name="callFailed_already_ringing" msgid="7931232733958098270">"No es pot fer la trucada perquè hi ha una trucada entrant sense resposta. Respon-hi o rebutja-la abans de fer més trucades."</string>
-    <!-- no translation found for callFailed_dialing_call (6119889808898403376) -->
-    <skip />
+    <string name="callFailed_dialing_call" msgid="6119889808898403376">"La trucada no s\'ha pogut posar en espera. Desconnecta-la o espera que es respongui per continuar."</string>
     <string name="callFailed_reject_mmi" msgid="5219280796733595167">"Aquest codi MMI no es pot utilitzar per fer trucades amb diversos comptes."</string>
     <string name="call_hangup_fail_during_merge" msgid="4216015878956379200">"La trucada no es pot desconnectar durant una combinació."</string>
     <string name="emergencyCall_reject_mmi" msgid="5056319534549705785">"No es poden marcar codis MMI durant una trucada d\'emergència."</string>

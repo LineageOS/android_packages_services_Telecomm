@@ -135,8 +135,7 @@
     <string name="callFailed_unholdable_call" msgid="7580834131274566524">"Opkaldet kan ikke foretages, fordi der er et opkald i gang, som ikke kan sættes på hold. Afslut opkaldet, før du foretager et nyt."</string>
     <string name="callSwapFailed_unholdable_call" msgid="4779540296319850415">"Det aktive opkald kan ikke udskiftes, da det ikke understøtter funktionen til at sætte opkald på hold. Afslut det nuværende opkald for at gøre opkaldet, der er på hold, aktivt."</string>
     <string name="callFailed_already_ringing" msgid="7931232733958098270">"Der kan ikke foretages et opkald, fordi et indgående opkald ringer. Besvar eller afvis det indgående opkald, før du foretager et nyt opkald."</string>
-    <!-- no translation found for callFailed_dialing_call (6119889808898403376) -->
-    <skip />
+    <string name="callFailed_dialing_call" msgid="6119889808898403376">"Opkaldet, der ringes op til, kunne ikke sættes på hold. Afbryd forbindelsen, eller vent på, at opkaldet besvares, før du fortsætter."</string>
     <string name="callFailed_reject_mmi" msgid="5219280796733595167">"Denne MMI-kode er ikke tilgængelig for opkald på tværs af flere konti."</string>
     <string name="call_hangup_fail_during_merge" msgid="4216015878956379200">"Opkaldet kan ikke afbrydes under en fletning."</string>
     <string name="emergencyCall_reject_mmi" msgid="5056319534549705785">"MMI-koder kan ikke ringe under et nødopkald."</string>

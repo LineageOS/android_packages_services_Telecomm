@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Placing this call will end your <xliff:g id="OTHER_APP">%1$s</xliff:g> call."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Call can\'t be placed by <xliff:g id="OTHER_APP">%1$s</xliff:g>. Try using a different call redirecting app or contacting the developer for help."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Emergency call made"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Forward your calls to another phone number?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"If you forward your calls, incoming calls will be redirected automatically to another phone number"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Forward calls"</string>
 </resources>

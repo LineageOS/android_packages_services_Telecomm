@@ -135,8 +135,7 @@
     <string name="callFailed_unholdable_call" msgid="7580834131274566524">"Chaqirish imkonsiz, chunki joriy chaqiruv pauza qilinmaydi. Yangisini boshlash uchun chaqiruvni bekor qiling."</string>
     <string name="callSwapFailed_unholdable_call" msgid="4779540296319850415">"Faol chaqiruvni almashtirish imkonsiz, chunki u ushlab turishni dastaklamaydi. Ushlab turilgan chaqiruvni faol qilish uchun chaqiruvni uzing."</string>
     <string name="callFailed_already_ringing" msgid="7931232733958098270">"Telefon qilish imkonsiz. Telefon qilish uchun avval kiruvchi chaqiruvni qabul qiling yoki rad eting."</string>
-    <!-- no translation found for callFailed_dialing_call (6119889808898403376) -->
-    <skip />
+    <string name="callFailed_dialing_call" msgid="6119889808898403376">"Chaqiruvni ushlab turish imkonsiz. Davom etish uchun uni uzing yoki javob berilishini kuting."</string>
     <string name="callFailed_reject_mmi" msgid="5219280796733595167">"Bu MMI kodi bir nechta hisobdagi chaqiruvlarda ishlamaydi."</string>
     <string name="call_hangup_fail_during_merge" msgid="4216015878956379200">"Birlashtirish paytida chaqiruvni uzish imkonsiz."</string>
     <string name="emergencyCall_reject_mmi" msgid="5056319534549705785">"Favqulodda chaqiruv paytida MMI kodlarini terish imkonsiz."</string>

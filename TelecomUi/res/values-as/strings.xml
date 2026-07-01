@@ -31,10 +31,7 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"এই কলটো কৰিলে আপোনাৰ <xliff:g id="OTHER_APP">%1$s</xliff:g>ৰ কলটোৰ অন্ত পৰিব।"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>এ কলটো কৰিব পৰা নাই। বেলেগ এটা কল ৰিডাইৰেক্ট কৰা এপ্ ব্যৱহাৰ কৰি চাওক বা বিকাশকৰ্তাৰ সৈতে যোগাযোগ কৰক।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"জৰুৰীকালীন কল ম\'ড"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_header (579952341398356031) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_description (8497576776439805530) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_proceed_button (8716558161278991831) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"আপোনাৰ কলসমূহ অন্য এটা ফ’ন নম্বৰলৈ ফৰৱাৰ্ড কৰিবনে?"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"যদি আপুনি আপোনাৰ কলসমূহ ফৰৱাৰ্ড কৰে, অন্তৰ্গামী কলসমূহ স্বয়ংক্ৰিয়ভাৱে অন্য এটা ফ’ন নম্বৰলৈ ৰিডাইৰেক্ট কৰা হ’ব"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"কল ফৰৱাৰ্ড কৰক"</string>
 </resources>
