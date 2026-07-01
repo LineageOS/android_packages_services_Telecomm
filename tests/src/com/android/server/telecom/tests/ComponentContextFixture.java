@@ -601,6 +601,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
             when(info.getType()).thenReturn(type);
             when(info.getAddress()).thenReturn(address);
             when(info.isSink()).thenReturn(true);
+            when(info.toString()).thenReturn(
+                    String.format("AudioDeviceInfo: type: %d, address: %s", type, address));
             return info;
         }
 
