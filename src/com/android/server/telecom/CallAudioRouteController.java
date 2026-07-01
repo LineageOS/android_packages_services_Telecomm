@@ -301,6 +301,12 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     }
 
     @VisibleForTesting
+    public boolean isSessionPerCall() {
+        // TODO: b/529772310 revert when b/529772310 fixed
+        return false && com.android.internal.telecom.flags.Flags.sessionPerCall();
+    }
+
+    @VisibleForTesting
     public boolean isAtLeast26Q3() {
         return isAtLeast26Q3Static();
     }
@@ -633,8 +639,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             case EXIT_PENDING_ROUTE -> handleExitPendingRoute();
                             case UPDATE_SYSTEM_AUDIO_ROUTE -> {
                                 if (isCallAudioRouteRf()
-                                        && com.android.internal.telecom.flags
-                                        .Flags.sessionPerCall()) {
+                                        && isSessionPerCall()) {
                                     Call newForegroundCall = mCallsManager.getForegroundCall();
                                     if (newForegroundCall != mCurrentForegroundCall) {
                                         Call oldForegroundCall = mCurrentForegroundCall;
@@ -667,7 +672,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             }
                             case ON_CALL_REMOVED -> {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
-                                if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                                if (isSessionPerCall()) {
                                     closeAudioModeSession(call);
                                 } else {
                                     if (!mCallsManager.hasAnyCalls()) {
@@ -679,7 +684,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                                 int videoState = msg.arg1;
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
                                 if (isCallAudioRouteRf()) {
-                                    if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+                                    if (isSessionPerCall()) {
                                         AudioModeSession session =
                                                 mCallAudioModeSessionMap.get(call);
                                         if (session != null) {
@@ -956,7 +961,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
 
         if (isCallAudioRouteRf()) {
             AudioModeSession session = null;
-            if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            if (isSessionPerCall()) {
                 Call foregroundCall = mCallsManager.getForegroundCall();
                 if (foregroundCall != null) {
                     session = mCallAudioModeSessionMap.get(foregroundCall);
@@ -3004,7 +3009,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     public void setAudioMode(int mode) {
         mMode = mode;
         if (isCallAudioRouteRf()) {
-            if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+            if (isSessionPerCall()) {
                 Call foregroundCall = mCallsManager.getForegroundCall();
                 if (foregroundCall != null) {
                     AudioModeSession session =
@@ -3036,7 +3041,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
         if (!isCallAudioRouteRf()) {
             return;
         }
-        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+        if (isSessionPerCall()) {
             if (call == null) {
                 Log.w(this, "createAudioModeSession: call is null");
                 return;
@@ -3088,7 +3093,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     }
 
     private void closeAudioModeSession(Call call) {
-        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+        if (isSessionPerCall()) {
             if (call == null) {
                 return;
             }
@@ -3103,7 +3108,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     }
 
     private void closeAudioModeSession() {
-        if (com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+        if (isSessionPerCall()) {
             Log.i(this, "closeAudioModeSession: closing all sessions");
             for (AudioModeSession session : mCallAudioModeSessionMap.values()) {
                 session.close();
@@ -3255,7 +3260,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     }
 
     private void handleForegroundCallChanged(Call oldCall, Call newCall) {
-        if (!isCallAudioRouteRf() || !com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+        if (!isCallAudioRouteRf() || !isSessionPerCall()) {
             return;
         }
         Log.i(this, "handleForegroundCallChanged: oldCall=%s, newCall=%s", oldCall, newCall);
@@ -3278,7 +3283,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
         super.onCallStateChanged(call, oldState, newState);
-        if (!isCallAudioRouteRf() || !com.android.internal.telecom.flags.Flags.sessionPerCall()) {
+        if (!isCallAudioRouteRf() || !isSessionPerCall()) {
             return;
         }
         mHandler.post(() -> {
