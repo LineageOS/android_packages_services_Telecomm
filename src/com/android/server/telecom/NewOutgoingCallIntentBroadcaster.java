@@ -32,8 +32,8 @@ import android.telephony.DisconnectCause;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.callredirection.CallRedirectionProcessor;
 
@@ -218,7 +218,7 @@ public class NewOutgoingCallIntentBroadcaster {
                     launchSystemDialer(intent.getData());
                     result.disconnectCause = DisconnectCause.OUTGOING_CANCELED;
                     return result;
-                } else if (Flags.callForwardingConfirmationDialog()
+                } else if (Flags.callForwardingConfirmationDialogEnabled()
                         && MmiUtils.isCallForwardingMmiCode(Uri.fromParts(
                                 handle.getScheme(), number, null))) {
                     result.showCallForwardingConfirmationDialog = true;

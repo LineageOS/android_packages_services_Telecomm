@@ -264,8 +264,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         when(mAudioManager.setCommunicationDevice(any(AudioDeviceInfo.class)))
                 .thenReturn(true);
         when(mContext.getAttributionTag()).thenReturn("");
-        doNothing().when(mCallsManager).onCallAudioStateChanged(any(CallAudioState.class),
-                any(CallAudioState.class));
+
         when(mCallsManager.getCurrentUserHandle()).thenReturn(mCurrentUser);
         when(mCallsManager.getLock()).thenReturn(mLock);
         when(mCallsManager.getForegroundCall()).thenReturn(mCall);

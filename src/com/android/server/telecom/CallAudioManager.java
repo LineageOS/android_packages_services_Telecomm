@@ -149,7 +149,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 mBypassedRoutingCalls.add(call);
             } else {
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                        CallAudioRouteController.ON_CALL_ADDED);
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
             }
         }
 
@@ -215,7 +215,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
             Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
             if (!call.isExternalTetheredCall() && mBypassedRoutingCalls.contains(call)) {
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                        CallAudioRouteController.ON_CALL_ADDED);
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
                 mBypassedRoutingCalls.remove(call);
             }
             return; // No guarantees that the same call won't get added twice.
@@ -235,7 +235,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 mBypassedRoutingCalls.add(call);
             } else {
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                        CallAudioRouteController.ON_CALL_ADDED);
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
             }
         }
         sendCallStatusToBluetoothStateReceiver();
@@ -259,7 +259,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
             mBypassedRoutingCalls.remove(call);
         } else {
             mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.ON_CALL_REMOVED);
+                    CallAudioRouteController.ON_CALL_REMOVED, 0, call);
         }
         sendCallStatusToBluetoothStateReceiver();
 
@@ -487,7 +487,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
         if (!call.isExternalTetheredCall()) {
             mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState);
+                    CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState, call);
         }
 
         if (!VideoProfile.isVideo(previousVideoState) &&

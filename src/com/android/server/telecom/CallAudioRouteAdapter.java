@@ -141,6 +141,7 @@ public interface CallAudioRouteAdapter {
     void sendMessageWithSessionInfo(int message, int arg, int data);
     void sendMessageWithSessionInfoAtFront(int message, int arg, int data);
     void sendMessageWithSessionInfo(int message, int arg, BluetoothDevice bluetoothDevice);
+    void sendMessageWithSessionInfo(int message, int arg, Call call);
     void sendMessage(int message, Runnable r);
     void setCallAudioManager(CallAudioManager callAudioManager);
     CallAudioState getCurrentCallAudioState();

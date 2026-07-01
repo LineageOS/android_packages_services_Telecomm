@@ -108,8 +108,6 @@ public class MissedInformationTest extends TelecomSystemTest {
         mCallsManager = mTelecomSystem.getCallsManager();
         mCallIntentProcessor = new CallIntentProcessor(mContext, mCallsManager,
                 mCallsManager.getDefaultDialerCache(), TELECOM_UI_PACKAGE_NAME, mFeatureFlags);
-        mNotificationManager = spy((NotificationManager) mContext.getSystemService(
-                Context.NOTIFICATION_SERVICE));
         when(mFeatureFlags.telecomResolveHiddenDependencies()).thenReturn(true);
         when(mContentResolver.getPackageName()).thenReturn(PACKAGE_NAME);
         when(mContentResolver.acquireProvider(any(String.class))).thenReturn(mContentProvider);
@@ -346,7 +344,7 @@ public class MissedInformationTest extends TelecomSystemTest {
 
         // Wait for ringer attributes build completed
         verify(mNotificationManager, timeout(TEST_TIMEOUT_MILLIS))
-                .matchesCallFilter(any(Bundle.class));
+                .matchesCallFilter(any(Uri.class));
         mCallsManager.getRinger().waitForAttributesCompletion();
 
         mCallsManager.markCallAsDisconnected(mIncomingCall,

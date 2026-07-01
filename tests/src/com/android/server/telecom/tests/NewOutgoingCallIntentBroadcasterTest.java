@@ -341,7 +341,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousMmiCodeWithDefaultDialer_showCallForwardingConfirmationDialog() {
         Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
         doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
@@ -353,7 +353,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG)
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousVerticalCodeWithDefaultDialer_noDialogShown() {
         Uri handle = Uri.parse("tel:*77");
         doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
