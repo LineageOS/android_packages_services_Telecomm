@@ -59,6 +59,8 @@ public class EventStats extends TelecomPulledAtom {
             .TELECOM_EVENT_STATS__EVENT__EVENT_LOG_VOIP_CALL_OUTGOING_VIDEO;
     public static final int ID_CALL_BACK = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT__EVENT_CALL_BACK;
+    public static final int ID_CALL_FORWARDING_CONFIRMATION_DIALOG = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT__EVENT_CALL_FORWARDING_CONFIRMATION_DIALOG;
 
     public static final int CAUSE_UNKNOWN = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CAUSE_UNKNOWN;
@@ -87,6 +89,16 @@ public class EventStats extends TelecomPulledAtom {
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_LOG_OPT_IN;
     public static final int CAUSE_CALL_LOG_OPT_IN_EXCLUDED = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_LOG_OPT_IN_EXCLUDED;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_SHOWN = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_SHOWN;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_OK = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_OK;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_CANCEL = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_CANCEL;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_DISMISSED = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_DISMISSED;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_UNKNOWN = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_UNKNOWN;
 
     private static final String TAG = EventStats.class.getSimpleName();
     private static final String FILE_NAME = "event_stats";
@@ -193,7 +205,8 @@ public class EventStats extends TelecomPulledAtom {
             ID_LOG_VOIP_CALL_INCOMING_VIDEO,
             ID_LOG_VOIP_CALL_OUTGOING_VOICE,
             ID_LOG_VOIP_CALL_OUTGOING_VIDEO,
-            ID_CALL_BACK
+            ID_CALL_BACK,
+            ID_CALL_FORWARDING_CONFIRMATION_DIALOG
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface EventId {
@@ -212,7 +225,12 @@ public class EventStats extends TelecomPulledAtom {
             CAUSE_CALL_TRANSACTION_OPERATION_TIMED_OUT,
             CAUSE_CALL_LOG_OPT_OUT,
             CAUSE_CALL_LOG_OPT_IN,
-            CAUSE_CALL_LOG_OPT_IN_EXCLUDED
+            CAUSE_CALL_LOG_OPT_IN_EXCLUDED,
+            CAUSE_CALL_FORWARDING_DIALOG_SHOWN,
+            CAUSE_CALL_FORWARDING_DIALOG_OK,
+            CAUSE_CALL_FORWARDING_DIALOG_CANCEL,
+            CAUSE_CALL_FORWARDING_DIALOG_DISMISSED,
+            CAUSE_CALL_FORWARDING_DIALOG_UNKNOWN
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface CauseId {
