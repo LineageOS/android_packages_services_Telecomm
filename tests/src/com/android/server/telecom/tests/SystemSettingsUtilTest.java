@@ -26,7 +26,6 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.os.VibrationAttributes;
 import android.os.Vibrator;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -71,8 +70,6 @@ public class SystemSettingsUtilTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags
-            .FLAG_VIBRATION_ACCOUNTS_FOR_MAIN_SETTING)
     public void testIsRingVibrationEnabled_BothSettingsOn_ReturnsTrue() throws Exception {
         when(mMockSystemSettingsReader.getInt(any(), eq(Settings.System.VIBRATE_ON), anyInt()))
                 .thenReturn(1);
@@ -85,8 +82,6 @@ public class SystemSettingsUtilTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags
-            .FLAG_VIBRATION_ACCOUNTS_FOR_MAIN_SETTING)
     public void testIsRingVibrationEnabled_RingVibrationOff_ReturnsFalse() {
         when(mMockSystemSettingsReader.getInt(any(), eq(Settings.System.VIBRATE_ON), anyInt()))
                 .thenReturn(1);
@@ -97,8 +92,6 @@ public class SystemSettingsUtilTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags
-            .FLAG_VIBRATION_ACCOUNTS_FOR_MAIN_SETTING)
     public void testIsRingVibrationEnabled_MainVibrationOff_ReturnsFalse() {
         when(mMockSystemSettingsReader.getInt(any(), eq(Settings.System.VIBRATE_ON), anyInt()))
                 .thenReturn(0);
@@ -110,8 +103,6 @@ public class SystemSettingsUtilTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags
-            .FLAG_VIBRATION_ACCOUNTS_FOR_MAIN_SETTING)
     public void testIsRingVibrationEnabled_DefaultIntensityOff_ReturnsFalse() {
         when(mMockSystemSettingsReader.getInt(any(), eq(Settings.System.VIBRATE_ON), anyInt()))
                 .thenReturn(1);
