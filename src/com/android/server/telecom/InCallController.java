@@ -33,7 +33,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.hardware.SensorPrivacyManager;
@@ -59,8 +58,8 @@ import android.telecom.TelecomManager;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
-import android.util.Pair;
 import android.util.IndentingPrintWriter;
+import android.util.Pair;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telecom.IInCallService;
@@ -72,7 +71,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -3027,8 +3025,7 @@ public class InCallController extends CallsManagerListenerBase implements
     private void updateCall(Call call) {
         // If a bulk state update is in progress,
         // defer sending the call update to the InCallUi.
-        if (mFeatureFlags.bulkStateUpdateCall() &&
-                call.isBulkStateUpdateInProgress()) {
+        if (call.isBulkStateUpdateInProgress()) {
             Log.d(this, "Call is still setting its initial state. " +
                     "Do not send update to InCallUi yet - " + call.getId());
             return;
