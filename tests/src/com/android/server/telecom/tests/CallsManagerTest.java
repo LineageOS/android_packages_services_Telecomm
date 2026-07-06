@@ -73,6 +73,7 @@ import android.os.ResultReceiver;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -1458,7 +1459,8 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    public void testDisconnectDialingCallOnIncoming() {
+    @RequiresFlagsDisabled(com.android.internal.telecom.flags.Flags.FLAG_DIALING_CALL_ERROR_DIALOG)
+    public void testDisconnectDialingCallOnIncoming_FlagDisabled() {
         // GIVEN a CallsManager with a self-managed call which is dialing, and this call can be held
         Call ongoingCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.DIALING);
         ongoingCall.setState(CallState.DIALING, "test");
@@ -1482,6 +1484,47 @@ public class CallsManagerTest extends TelecomTestCase {
 
         // THEN the ongoing call is disconnected
         verify(ongoingCall, timeout(TEST_TIMEOUT)).hold();
+        assertEquals(CallState.DISCONNECTED, ongoingCall.getState());
+
+        // AND focus is requested for the new call
+        ArgumentCaptor<CallsManager.RequestCallback> requestCaptor =
+                ArgumentCaptor.forClass(CallsManager.RequestCallback.class);
+        verify(mConnectionSvrFocusMgr, timeout(TEST_TIMEOUT))
+                .requestFocus(eq(newCall), requestCaptor.capture());
+        // since we're mocking the focus manager, we'll just pretend it did its thing.
+        requestCaptor.getValue().onRequestFocusDone(newCall);
+
+        // and the new call is marked answered
+        assertEquals(CallState.ANSWERED, newCall.getState());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags.FLAG_DIALING_CALL_ERROR_DIALOG)
+    public void testDisconnectDialingCallOnIncoming_FlagEnabled() {
+        // GIVEN a CallsManager with a self-managed call which is dialing, and this call can be held
+        Call ongoingCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.DIALING);
+        ongoingCall.setState(CallState.DIALING, "test");
+        doReturn(true).when(ongoingCall).can(Connection.CAPABILITY_HOLD);
+        doReturn(true).when(ongoingCall).can(Connection.CAPABILITY_SUPPORT_HOLD);
+        doReturn(true).when(ongoingCall).isSelfManaged();
+        doReturn(ongoingCall).when(mConnectionSvrFocusMgr).getCurrentFocusCall();
+        // Emulate not being able to hold self-managed call and awaiting disconnect instead
+        doAnswer(invocation -> {
+            ongoingCall.setState(CallState.DISCONNECTED, "test");
+            return CompletableFuture.completedFuture(true);
+        }).when(ongoingCall).disconnect(anyString());
+
+        // and a new incoming managed call
+        Call newCall = addSpyCall();
+        doReturn(false).when(newCall).isRespondViaSmsCapable();
+        newCall.setState(CallState.RINGING, "test");
+
+        // WHEN answering the new call
+        mCallsManager.answerCall(newCall, VideoProfile.STATE_AUDIO_ONLY);
+
+        // THEN the ongoing call is disconnected
+        verify(ongoingCall, timeout(TEST_TIMEOUT)).disconnect(anyString());
         assertEquals(CallState.DISCONNECTED, ongoingCall.getState());
 
         // AND focus is requested for the new call
