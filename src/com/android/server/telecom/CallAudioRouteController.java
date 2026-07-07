@@ -1034,6 +1034,11 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 mLastScoDisconnectedDevice != null
                         && Objects.equals(
                                 mLastScoDisconnectedDevice, mBluetoothRoutes.get(originRoute));
+        // Additionally, if the route is already removed, it was explicitly signaled by the BT
+        // stack, so explicitly calling BluetoothHeadset#disconnectAudio is redundant.
+        if (com.android.internal.telecom.flags.Flags.preventMultiHfpDisconnect()) {
+            isOriginAlreadyDisconnected |= !mBluetoothRoutes.containsKey(originRoute);
+        }
         // The last-disconnected state is transient and only relevant for this specific
         // routing operation. Clear it immediately after use to prevent stale state issues.
         if (mLastScoDisconnectedDevice != null) {

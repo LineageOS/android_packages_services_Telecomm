@@ -61,6 +61,8 @@ public class BlockedNumbersAdapter extends SimpleCursorAdapter {
         }
 
         View deleteButton = view.findViewById(R.id.delete_blocked_number);
+        deleteButton.setContentDescription(context.getString(
+                R.string.unblock_number_description, formattedNumber));
         deleteButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {

@@ -3376,4 +3376,64 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         when(mCallAudioManager.getCrsAudioController()).thenReturn(mockCrsAudioController);
         when(mockCrsAudioController.shouldControlCrsWithParameters()).thenReturn(false);
     }
+
+    @Test
+    @SmallTest
+    public void testPreventMultiHfpDisconnect_RouteRemoved_FlagEnabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.preventMultiHfpDisconnect())
+                .thenReturn(true);
+
+        // Connect first BT SCO device.
+        verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
+
+        // Connect second BT SCO device.
+        String scoDeviceAddress2 = "00:00:00:00:00:03";
+        BluetoothDevice scoDevice2 = makeBluetoothDevice(scoDeviceAddress2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Remove origin BT SCO device (BLUETOOTH_DEVICE_1) from mBluetoothRoutes
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that BluetoothHeadset#disconnectAudio is not called for origin device because it
+        // was already removed
+        if (!mIsScoManagedByAudio) {
+            verify(mBluetoothDeviceManager, never()).disconnectSco();
+        }
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
+    @Test
+    @SmallTest
+    public void testPreventMultiHfpDisconnect_RouteRemoved_FlagDisabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.preventMultiHfpDisconnect())
+                .thenReturn(false);
+
+        // Connect first BT SCO device.
+        verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
+
+        // Connect second BT SCO device.
+        String scoDeviceAddress2 = "00:00:00:00:00:03";
+        BluetoothDevice scoDevice2 = makeBluetoothDevice(scoDeviceAddress2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Remove origin BT SCO device (BLUETOOTH_DEVICE_1) from mBluetoothRoutes
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that BluetoothHeadset#disconnectAudio is called for origin device when flag is
+        // disabled
+        if (!mIsScoManagedByAudio) {
+            verify(mBluetoothDeviceManager).disconnectSco();
+        }
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
 }
