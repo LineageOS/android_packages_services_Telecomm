@@ -200,10 +200,6 @@ public class PhoneAccountRegistrar {
     private final FeatureFlags mTelephonyFeatureFlags;
     private final com.android.server.telecom.flags.FeatureFlags mTelecomFeatureFlags;
     private final AnomalyReporterAdapter mAnomalyReporter;
-    public static final UUID EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_UUID =
-            UUID.fromString("8a23a3b0-7513-4475-9e61-a5e2b02e47e8");
-    public static final String EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_MSG =
-            "Telecom could not resolve a component for a specific user";
     @VisibleForTesting
     public PhoneAccountRegistrar(Context context, TelecomSystem.SyncRoot lock,
             DefaultDialerCache defaultDialerCache, AppLabelProxy appLabelProxy,
@@ -915,12 +911,9 @@ public class PhoneAccountRegistrar {
                     info = UserUtil.getPackageManagerFromUserHandler(mContext, userHandle)
                             .queryIntentServices(intent, 0);
                 } catch (Exception e) {
-                    Log.e(this, e, "encountered an exception while" +
+                    Log.e(this, e, "encountered an exception while " +
                                     "resolving the component=[%s] under userHandle=[%s]",
                             componentName, userHandle);
-                    mAnomalyReporter.reportAnomaly(
-                            EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_UUID,
-                            EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_MSG);
                     return Collections.EMPTY_LIST;
                 }
                 return info;
