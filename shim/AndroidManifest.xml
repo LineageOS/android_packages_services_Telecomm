@@ -76,6 +76,10 @@
 
     <uses-permission android:name="com.android.telephonycore.permission.TELECOM_UI_ACCESS" />
 
+    <permission android:name="android.permission.PROCESS_CALLLOG_INFO"
+         android:label="Register to handle the broadcasted call type/duration information"
+         android:protectionLevel="signature|privileged"/>
+
     <!-- protectionLevel system has been deprecated, beware when modifying this permission. -->
     <permission android:name="android.permission.PROCESS_PHONE_ACCOUNT_REGISTRATION"
          android:label="Process phone account registration"
