@@ -21,6 +21,8 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"ନମ୍ବର ଯୋଗ କରନ୍ତୁ"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>ରୁ ବ୍ଲକ ହଟାଇବେ?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"ଅନବ୍ଲକ କରନ୍ତୁ"</string>
+    <!-- no translation found for unblock_number_description (4775123301799725844) -->
+    <skip />
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"ଏହାର କଲ ଓ ଟେକ୍ସଟକୁ ବ୍ଲକ କରନ୍ତୁ"</string>
     <string name="block_button" msgid="2455086271060345610">"ବ୍ଲକ କରନ୍ତୁ"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"କେବଳ ଡିଭାଇସର ମାଲିକ ଅବରୋଧ କରାଯାଇଥିବା ନମ୍ବରକୁ ଦେଖିପାରିବେ ଓ ପରିଚାଳନା କରିପାରିବେ।"</string>

@@ -21,6 +21,8 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"新增電話號碼"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"要解除封鎖 <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> 嗎？"</string>
     <string name="unblock_button" msgid="2085988753097438725">"解除封鎖"</string>
+    <!-- no translation found for unblock_number_description (4775123301799725844) -->
+    <skip />
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"封鎖下列號碼的來電和短訊："</string>
     <string name="block_button" msgid="2455086271060345610">"封鎖"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"只有裝置擁有者可查看和管理已封鎖的號碼。"</string>
