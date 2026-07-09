@@ -33,5 +33,5 @@
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Nødopkald foretaget"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Vil du viderestille dine opkald til et andet telefonnummer?"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Hvis du viderestiller dine opkald, videresendes indgående opkald automatisk til et andet telefonnummer"</string>
-    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Videresend opkald"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Viderestil opkald"</string>
 </resources>
