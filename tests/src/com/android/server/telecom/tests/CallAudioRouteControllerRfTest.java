@@ -18,8 +18,6 @@ package com.android.server.telecom.tests;
 
 import static com.android.server.telecom.CallAudioRouteAdapter.ACTIVE_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.BT_DEVICE_ADDED;
-import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
-import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_REMOVED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.UPDATE_SYSTEM_AUDIO_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BLUETOOTH;
@@ -222,7 +220,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 .thenReturn(true);
 
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), any());
@@ -236,7 +234,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 .thenReturn(false);
 
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager, never()).createAudioModeSession(any(), any(), any());
@@ -249,7 +247,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
@@ -275,7 +273,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         mController.sendMessageWithSessionInfo(
@@ -298,7 +296,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
@@ -335,7 +333,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
@@ -363,7 +361,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         mController.setAudioMode(null, AudioManager.MODE_IN_COMMUNICATION);
@@ -412,7 +410,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.onCallAdded(mCall);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
@@ -463,12 +461,12 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.initialize();
 
         // Add Call 1
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.onCallAdded(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
         verify(mAudioManager).createAudioModeSession(any(), any(), any());
 
         // Add Call 2
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        mController.onCallAdded(mCall2);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
         // Verify createAudioModeSession called twice in total
         verify(mAudioManager, times(2)).createAudioModeSession(any(), any(), any());
@@ -491,18 +489,18 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.initialize();
 
         // Add both calls
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        mController.onCallAdded(mCall);
+        mController.onCallAdded(mCall2);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Remove Call 1
-        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
+        mController.onCallRemoved(mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
         verify(mAudioModeSession).close();
         verify(session2, never()).close();
 
         // Remove Call 2
-        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall2);
+        mController.onCallRemoved(mCall2);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
         verify(session2).close();
     }
@@ -524,8 +522,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.initialize();
 
         // Add both calls. mCall is foreground initially (set in setUp)
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        mController.onCallAdded(mCall);
+        mController.onCallAdded(mCall2);
         // Trigger UPDATE_SYSTEM_AUDIO_ROUTE to set initial foreground call
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);

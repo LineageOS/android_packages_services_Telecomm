@@ -1277,8 +1277,6 @@ public class CallAudioManagerTest extends TelecomTestCase {
         waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
 
         verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED));
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
                 eq(CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE));
         verify(mBluetoothStateReceiver).setIsInCall(false);
         verify(mBluetoothStateReceiver, never()).setIsInCall(true);
@@ -1295,8 +1293,6 @@ public class CallAudioManagerTest extends TelecomTestCase {
                 eq(CallAudioRouteController.SWITCH_SPEAKER));
 
         mCallAudioManager.onCallRemoved(mockCall);
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_REMOVED));
     }
 
     @Test
@@ -1313,9 +1309,6 @@ public class CallAudioManagerTest extends TelecomTestCase {
         waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
 
         mCallAudioManager.onCallStateChanged(mockCall, CallState.NEW, CallState.ACTIVE);
-
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED));
     }
 
     @Test
@@ -1373,16 +1366,10 @@ public class CallAudioManagerTest extends TelecomTestCase {
         future.complete(true);
         waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
 
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED));
-
         // Simulate properties clearing on disconnect (external/tethered becomes false)
         when(mockCall.isExternalTetheredCall()).thenReturn(false);
 
         mCallAudioManager.onCallRemoved(mockCall);
-
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_REMOVED));
     }
 
     @Test
@@ -1398,17 +1385,11 @@ public class CallAudioManagerTest extends TelecomTestCase {
         future.complete(true);
         waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
 
-        verify(mCallAudioRouteController, never()).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED));
-
         // Pull the call.
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.isExternalTetheredCall()).thenReturn(false);
 
         mCallAudioManager.onExternalCallChanged(mockCall, false);
-
-        verify(mCallAudioRouteController).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED), eq(0), eq(mockCall));
     }
 
     @Test
