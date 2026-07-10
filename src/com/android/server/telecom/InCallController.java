@@ -41,6 +41,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
+import android.os.DeadObjectException;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -2834,6 +2835,10 @@ public class InCallController extends CallsManagerListenerBase implements
                             mCallIdMapper,
                             mLock,
                             info.getComponentName().getPackageName()));
+        } catch (DeadObjectException e) {
+            Log.w(this, "Failed to set the in-call adapter due to DeadObjectException. "
+                    + "Service might have died.");
+            return false;
         } catch (RemoteException e) {
             Log.e(this, e, "Failed to set the in-call adapter.");
             mAnomalyReporter.reportAnomaly(SET_IN_CALL_ADAPTER_ERROR_UUID,
