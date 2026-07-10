@@ -217,6 +217,8 @@ public class CallAudioModeStateMachine extends StateMachine {
 
     public static final int CRS_FALLBACK_TO_LOCAL_RINGING = 5002;
 
+    public static final int RINGER_SILENCED = 5003;
+
     // Used to indicate that Telecom is done doing things to the AudioManager and that it's safe
     // to release focus for other apps to take over.
     public static final int AUDIO_OPERATIONS_COMPLETE = 6001;
@@ -251,6 +253,7 @@ public class CallAudioModeStateMachine extends StateMachine {
         put(NEW_LOCAL_VOICEMAIL_CALL, "START_LOCAL_VOICEMAIL");
         put(NO_MORE_LOCAL_VOICEMAIL_CALLS, "STOP_LOCAL_VOICEMAIL");
         put(CRS_FALLBACK_TO_LOCAL_RINGING, "CRS_FALLBACK_TO_LOCAL_RINGING");
+        put(RINGER_SILENCED, "RINGER_SILENCED");
 
         put(RUN_RUNNABLE, "RUN_RUNNABLE");
     }};
@@ -588,6 +591,14 @@ public class CallAudioModeStateMachine extends StateMachine {
                 case AUDIO_OPERATIONS_COMPLETE:
                     Log.w(LOG_TAG, "Should not be seeing AUDIO_OPERATIONS_COMPLETE in a focused"
                             + " state");
+                    return HANDLED;
+                case RINGER_SILENCED:
+                    Log.i(LOG_TAG, "RINGING state, received RINGER_SILENCED");
+                    setMode(AudioManager.MODE_NORMAL);
+                    abandonAudioFocus();
+                    mCallAudioManager.setCallAudioRouteFocusState(
+                            CallAudioRouteController.NO_FOCUS);
+                    mHasFocus = false;
                     return HANDLED;
                 case CRS_FALLBACK_TO_LOCAL_RINGING:
                     Log.i(LOG_TAG, "RINGING state, received CRS_FALLBACK_TO_LOCAL_RINGING");

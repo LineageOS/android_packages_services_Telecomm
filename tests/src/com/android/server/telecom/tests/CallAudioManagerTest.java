@@ -38,9 +38,13 @@ import static org.mockito.Mockito.when;
 import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.Looper;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.DisconnectCause;
 import android.util.SparseArray;
 
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
 import com.android.server.telecom.CallAudioModeStateMachine;
@@ -64,6 +68,7 @@ import android.telecom.VideoProfile;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -79,6 +84,8 @@ import java.util.stream.Collectors;
 
 @RunWith(JUnit4.class)
 public class CallAudioManagerTest extends TelecomTestCase {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Mock private CallAudioRouteController mCallAudioRouteController;
     @Mock private InCallController mInCallController;
     @Mock private CallsManager mCallsManager;
@@ -209,6 +216,28 @@ public class CallAudioManagerTest extends TelecomTestCase {
         mCallAudioManager.silenceRingers(mContext, null, true);
 
         verify(mCrsAudioController, never()).setCrsSpeechMuted(true);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_DROP_AUDIO_FOCUS_WHEN_RINGER_SILENCED)
+    public void testSilenceRingersWithFlagEnabled() {
+        Call call = createIncomingCall();
+
+        mCallAudioManager.silenceRingers(mContext, null, true);
+
+        verify(mCallAudioModeStateMachine).sendMessageWithArgs(
+                eq(CallAudioModeStateMachine.RINGER_SILENCED), any());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_DROP_AUDIO_FOCUS_WHEN_RINGER_SILENCED)
+    public void testSilenceRingersWithFlagDisabled() {
+        Call call = createIncomingCall();
+
+        mCallAudioManager.silenceRingers(mContext, null, true);
+
+        verify(mCallAudioModeStateMachine, never()).sendMessageWithArgs(
+                eq(CallAudioModeStateMachine.RINGER_SILENCED), any());
     }
 
 
