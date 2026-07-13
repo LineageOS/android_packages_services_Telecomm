@@ -60,6 +60,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     private CallEndpoint mActiveCallEndpoint;
     private ParcelUuid mRequestedEndpointId;
     private CompletableFuture<Integer> mPendingChangeRequest;
+    private volatile boolean mIsInitialized = false;
 
     public CallEndpointController(Context context, CallsManager callsManager, FeatureFlags flags) {
         mContext = context;
@@ -80,17 +81,43 @@ public class CallEndpointController extends CallsManagerListenerBase {
         mTypeToRouteMap.put(CallEndpoint.TYPE_STREAMING, CallAudioState.ROUTE_STREAMING);
     }
 
+    private void lazyInitialize() {
+        if (mFeatureFlags != null && !mFeatureFlags.lazyInitializeCallEndpointController()) {
+            return;
+        }
+        if (!mIsInitialized) {
+            Log.i(this, "lazyInitialize: initializing call endpoints");
+            if (mCallsManager != null) {
+                CallAudioState audioState = mCallsManager.getAudioState();
+                if (audioState != null) {
+                    mIsInitialized = true;
+                    createAvailableCallEndpoints(audioState);
+                    notifyAvailableCallEndpointsChange();
+                    notifyCallEndpointChange();
+                    notifyMuteStateChange(audioState.isMuted());
+                } else {
+                    Log.w(this, "lazyInitialize: audioState is null");
+                }
+            } else {
+                Log.w(this, "lazyInitialize: mCallsManager is null");
+            }
+        }
+    }
+
     @VisibleForTesting
     public CallEndpoint getCurrentCallEndpoint() {
+        lazyInitialize();
         return mActiveCallEndpoint;
     }
 
     @VisibleForTesting
     public Set<CallEndpoint> getAvailableEndpoints() {
+        lazyInitialize();
         return mAvailableCallEndpoints;
     }
 
     public void requestCallEndpointChange(CallEndpoint endpoint, ResultReceiver callback) {
+        lazyInitialize();
         Log.i(this, "requestCallEndpointChange %s", endpoint);
         int route = getRoute(endpoint);
         String bluetoothAddress = getBluetoothAddress(endpoint);
@@ -130,6 +157,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     }
 
     public boolean isCurrentEndpointRequestedEndpoint(int requestedRoute, String requestedAddress) {
+        lazyInitialize();
         if (mCallsManager.getCallAudioManager() == null
                 || mCallsManager.getCallAudioManager().getCallAudioState() == null) {
             return false;
@@ -184,6 +212,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
 
     @VisibleForTesting
     public String getBluetoothAddress(CallEndpoint endpoint) {
+        lazyInitialize();
         return mBluetoothAddressMap.get(endpoint.getIdentifier());
     }
 
@@ -323,6 +352,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     }
 
     public CallEndpoint findMatchingRouteEndpoint(int targetRoute) {
+        lazyInitialize();
         for (CallEndpoint endpoint : mAvailableCallEndpoints) {
             if (endpoint.getEndpointType() == mRouteToTypeMap.get(targetRoute)) {
                 return endpoint;
@@ -332,6 +362,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     }
 
     public CallEndpoint findMatchingBluetoothEndpoint(BluetoothDevice device) {
+        lazyInitialize();
         final String targetAddress = device.getAddress();
         if (targetAddress != null) {
             for (CallEndpoint endpoint : mAvailableCallEndpoints) {
@@ -421,6 +452,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
             return;
         }
 
+        mIsInitialized = true;
         createAvailableCallEndpoints(newState);
 
         boolean isforce = true;
