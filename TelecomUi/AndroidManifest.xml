@@ -19,6 +19,14 @@
     package="com.android.server.telecomui"
     coreApp="true">
 
+    <!-- Declare package visibility for TelecomShim's LegacyQuickResponseProvider authority.
+         Required on Android 11+ package visibility rules to allow TelecomUi to query
+         legacy user Quick Responses from the system process during FOTA migration
+         (b/524080046). -->
+    <queries>
+        <provider android:authorities="com.android.server.telecom.legacy.responses" />
+    </queries>
+
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.CALL_PRIVILEGED" />

@@ -221,5 +221,16 @@
             </intent-filter>
         </service>
 
+        <!-- ContentProvider exposed by Telecom (system UID) to allow TelecomUi
+             (unprivileged) to query legacy pre-A17 user-configured Quick Responses
+             stored in system SharedPreferences. Protected by signature|privileged permission
+             TELECOM_UI_ACCESS to prevent unauthorized access. Required for FOTA upgrade
+             migration from Android 16 to 17+ (b/524080046). -->
+        <provider
+            android:name=".LegacyQuickResponseProvider"
+            android:authorities="com.android.server.telecom.legacy.responses"
+            android:exported="true"
+            android:permission="com.android.telephonycore.permission.TELECOM_UI_ACCESS" />
+
     </application>
 </manifest>
