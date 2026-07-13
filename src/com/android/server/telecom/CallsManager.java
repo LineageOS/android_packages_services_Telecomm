@@ -5864,6 +5864,14 @@ public class CallsManager extends Call.ListenerBase
                 ONGOING_CALL_STATES) > 0;
     }
 
+    public boolean hasOngoingCalls() {
+        return getNumCallsWithState(
+                CALL_FILTER_ALL, null /* excludeCall */,
+                null /* phoneAccountHandle */,
+                ONGOING_CALL_STATES) > 0;
+    }
+
+
     /**
      * Determines if there are any ongoing managed calls.
      * @param callingUser The user to scope the calls to.

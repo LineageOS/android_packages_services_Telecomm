@@ -2849,7 +2849,8 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             int newAudioType,
             AudioDeviceInfo newCommunicationDevice,
             AudioDeviceInfo previousCommunicationDevice) {
-        if (!mIsActive) {
+        boolean hasOngoingCalls = mCallsManager.hasOngoingCalls();
+        if (!mIsActive && !hasOngoingCalls) {
             Log.i(this, "handleCommunicationDeviceChanged: Not active, skipping. New audio type: "
                             + "%d, new communication device: %s, previous communication device: %s",
                     newAudioType, newCommunicationDevice, previousCommunicationDevice);
