@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"ნომრის დამატება"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"გსურთ, განბლოკოთ <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"განბლოკვა"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>-ის განბლოკვა"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"ზარებისა და ტექსტური შეტყობინებების დაბლოკვა ნომრიდან:"</string>
     <string name="block_button" msgid="2455086271060345610">"დაბლოკვა"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"დაბლოკილი ნომრების ნახვა და მართვა მხოლოდ მოწყობილობის მფლობელს შეუძლია."</string>

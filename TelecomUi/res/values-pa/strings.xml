@@ -21,6 +21,8 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"ਨੰਬਰ ਸ਼ਾਮਲ ਕਰੋ"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"ਕੀ <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> ਨੂੰ ਅਣਬਲਾਕ ਕਰਨਾ ਹੈ?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"ਅਣਬਲਾਕ ਕਰੋ"</string>
+    <!-- no translation found for unblock_number_description (4775123301799725844) -->
+    <skip />
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"ਇਸ ਨੰਬਰ ਤੋਂ ਕਾਲਾਂ ਅਤੇ ਲਿਖਤੀ ਸੁਨੇਹਿਆਂ ਨੂੰ ਬਲਾਕ ਕਰੋ"</string>
     <string name="block_button" msgid="2455086271060345610">"ਬਲਾਕ ਕਰੋ"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"ਸਿਰਫ਼ ਡੀਵਾਈਸ ਮਾਲਕ ਹੀ ਬਲਾਕ ਕੀਤੇ ਗਏ ਨੰਬਰਾਂ ਨੂੰ ਦੇਖ ਅਤੇ ਪ੍ਰਬੰਧਿਤ ਕਰ ਸਕਦਾ ਹੈ।"</string>

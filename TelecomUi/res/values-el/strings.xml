@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Προσθήκη αριθμού"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Να καταργηθεί ο αποκλεισμός του αριθμού <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>;"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Κατάργηση αποκλεισμού"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Κατάργηση αποκλεισμού του <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Αποκλεισμός κλήσεων και μηνυμάτων από"</string>
     <string name="block_button" msgid="2455086271060345610">"Αποκλεισμός"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Μόνο ο κάτοχος της συσκευής μπορεί να προβάλλει και να διαχειρίζεται αποκλεισμένους αριθμούς."</string>
