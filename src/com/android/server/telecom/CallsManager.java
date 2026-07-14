@@ -120,6 +120,7 @@ import android.widget.Button;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telephony.flags.Flags;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
+import com.android.server.telecom.metrics.UniqueIdGenerator;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
 import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.callfiltering.BlockCheckerAdapter;
@@ -519,6 +520,7 @@ public class CallsManager extends Call.ListenerBase
      * Stores the current foreground user.
      */
     private UserHandle mCurrentUserHandle = UserHandle.of(ActivityManager.getCurrentUser());
+    private UniqueIdGenerator mTelemetryIdGenerator = null;
 
     private final ConnectionServiceRepository mConnectionServiceRepository;
     private final DtmfLocalTonePlayer mDtmfLocalTonePlayer;
@@ -1808,7 +1810,8 @@ public class CallsManager extends Call.ListenerBase
                 isConference, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                getNextTelemetryId());
         // Ensure new calls related to self-managed calls/connections are set as such. This will
         // be overridden when the actual connection is returned in startCreateConnection, however
         // doing this now ensures the logs and any other logic will treat this call as self-managed
@@ -2067,7 +2070,8 @@ public class CallsManager extends Call.ListenerBase
                 false, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                getNextTelemetryId());
         Log.addEvent(call, LogUtils.Events.CREATED);
         // For unknown calls, base the associated user off of the target phone account handle.
         UserHandle associatedUser = UserUtil.getAssociatedUserForCall(
@@ -2218,7 +2222,8 @@ public class CallsManager extends Call.ListenerBase
                     isConference, /* isConference */
                     mClockProxy,
                     mToastFactory,
-                    mFeatureFlags);
+                    mFeatureFlags,
+                    getNextTelemetryId());
 
             if (extras.containsKey(TelecomManager.TRANSACTION_CALL_ID_KEY)) {
                 call.setIsTransactionalCall(true);
@@ -5186,7 +5191,8 @@ public class CallsManager extends Call.ListenerBase
                 connectElapsedTime,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                getNextTelemetryId());
 
         // Unlike connections, conferences are not created first and then notified as create
         // connection complete from the CS.  They originate from the CS and are reported directly to
@@ -6022,7 +6028,8 @@ public class CallsManager extends Call.ListenerBase
                 connection.getConnectElapsedTimeMillis(), /* connectElapsedTimeMillis */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                getNextTelemetryId());
 
         Log.addEvent(call, LogUtils.Events.CREATED);
         setCallState(call, Call.getStateFromConnectionState(connection.getState()),
@@ -6676,7 +6683,8 @@ public class CallsManager extends Call.ListenerBase
                 handoverFromCall.getHandle(), null,
                 null, null,
                 Call.CALL_DIRECTION_OUTGOING, false,
-                false, mClockProxy, mToastFactory, mFeatureFlags);
+                false, mClockProxy, mToastFactory, mFeatureFlags,
+                getNextTelemetryId());
         Log.addEvent(call, LogUtils.Events.CREATED);
 
         // Set self-managed and voipAudioMode if destination is self-managed CS
@@ -6874,7 +6882,8 @@ public class CallsManager extends Call.ListenerBase
                 false, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                getNextTelemetryId());
 
         if (fromCall == null || isHandoverInProgress() ||
                 !isHandoverFromPhoneAccountSupported(fromCall.getTargetPhoneAccount()) ||
@@ -6931,6 +6940,17 @@ public class CallsManager extends Call.ListenerBase
                 fromCall.getTargetPhoneAccount());
         notifyStartCreateConnection(call);
         call.startCreateConnection(mPhoneAccountRegistrar);
+    }
+
+    private int getNextTelemetryId() {
+        boolean isEnabled = android.telecom.flags.Flags.callMetricsApi();
+        if (isEnabled) {
+            if (mTelemetryIdGenerator == null) {
+                mTelemetryIdGenerator = new UniqueIdGenerator(2048);
+            }
+            return mTelemetryIdGenerator.nextId();
+        }
+        return -1;
     }
 
     public ConnectionServiceFocusManager getConnectionServiceFocusManager() {

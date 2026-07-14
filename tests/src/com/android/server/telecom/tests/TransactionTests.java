@@ -571,7 +571,8 @@ public class TransactionTests extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         Call callSpy = Mockito.spy(call);
 

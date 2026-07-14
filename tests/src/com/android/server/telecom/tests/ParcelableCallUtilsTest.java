@@ -82,7 +82,8 @@ public class ParcelableCallUtilsTest extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy /* ClockProxy */,
                 mToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
     }
 
     @Override

@@ -894,6 +894,7 @@ public class CallAnomalyWatchdogTest extends TelecomTestCase {
                 false /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
     }
 }

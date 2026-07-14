@@ -453,6 +453,7 @@ public class CallExtrasTest extends TelecomSystemTest {
         ParcelableCall call = makeConferenceCall(null, null);
         String conferenceId = call.getId();
         Conference conference = mConnectionServiceFixtureA.mLatestConference;
+        mConnectionServiceFixtureA.waitForExtras();
 
         Bundle someExtras = new Bundle();
         someExtras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
