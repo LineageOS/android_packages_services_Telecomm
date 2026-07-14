@@ -21,8 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"नंबर जोड़ें"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"क्या आपको <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> को अनब्लॉक करना है?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"अनब्लॉक करें"</string>
-    <!-- no translation found for unblock_number_description (4775123301799725844) -->
-    <skip />
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> को अनब्लॉक करें"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"इसके कॉल और मैसेज ब्लॉक करें"</string>
     <string name="block_button" msgid="2455086271060345610">"ब्लॉक करें"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"सिर्फ़ डिवाइस के मालिक ब्लॉक किए गए नंबर देख सकते हैं और उन्हें मैनेज कर सकते हैं."</string>
