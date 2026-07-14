@@ -18,7 +18,9 @@ package com.android.server.telecom;
 
 import android.annotation.NonNull;
 import android.content.Context;
+import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.UserHandle;
@@ -153,6 +155,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
             }
         }
 
+        updateAudioModeForCall(call);
+
         removeCallFromAllBins(call);
         HashSet<Call> newBinForCall = getBinForCall(call);
         if (newBinForCall != null) {
@@ -237,6 +241,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                         CallAudioRouteController.ON_CALL_ADDED, 0, call);
             }
+            updateAudioModeForCall(call);
         }
         sendCallStatusToBluetoothStateReceiver();
 
@@ -505,6 +510,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
     public void setAudioMode(int mode) {
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.SET_AUDIO_MODE, mode);
+    }
+
+    public void setAudioMode(Call call, int mode) {
+        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                CallAudioRouteController.SET_AUDIO_MODE, mode, call);
     }
 
     public CallAudioState getCallAudioState() {
@@ -1064,6 +1074,9 @@ public class CallAudioManager extends CallsManagerListenerBase {
             }
         } else if (mRingingCalls.size() > 0) {
             mForegroundCall = mRingingCalls.iterator().next();
+        } else if (isSessionPerCall()
+                && mAudioProcessingCalls.size() > 0) {
+            mForegroundCall = mAudioProcessingCalls.iterator().next();
         } else if (mHoldingCalls.size() > 0) {
             mForegroundCall = mHoldingCalls.iterator().next();
         } else {
@@ -1156,7 +1169,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
         if (mCallConnectedIndicatorSettings != null &&
                 mCallConnectedIndicatorSettings.isCallConnectedToneEnabled()) {
-            mPlayerFactory.createPlayer(call, InCallTonePlayer.TONE_OUTGOING_CALL_ACCEPTED).startTone();
+            mPlayerFactory.createPlayer(call, InCallTonePlayer.TONE_OUTGOING_CALL_ACCEPTED)
+                    .startTone();
         }
     }
 
@@ -1337,8 +1351,83 @@ public class CallAudioManager extends CallsManagerListenerBase {
         return mCallDialingActiveOrConnectingFuture;
     }
 
+    private void updateAudioModeForCall(Call call) {
+        if (mCallAudioRouteAdapter.isCallAudioRouteRf()
+                && isSessionPerCall()) {
+            int mode = getAudioModeForCall(call);
+            // Skip setting MODE_NORMAL for silent ringing calls under
+            // session_per_call to prevent overriding ongoing call audio modes.
+            if (call != null && (call.getState() == CallState.RINGING
+                    || call.getState() == CallState.SIMULATED_RINGING)
+                    && mode == AudioManager.MODE_NORMAL) {
+                Log.i(this, "updateAudioModeForCall: skip setting MODE_NORMAL for silent "
+                        + "ringing call %s", call);
+                return;
+            }
+            setAudioMode(call, mode);
+        }
+    }
+
+    /**
+     * Calculates the appropriate AudioManager mode for a ringing call when session_per_call
+     * is enabled.
+     */
+    private int calculateRingingCallAudioMode(Call call) {
+        if (call == null || call.isSilentRingingRequested()
+                || (mRinger != null && !mRinger.shouldRingForContact(call))) {
+            return AudioManager.MODE_NORMAL;
+        }
+        if ((isCrsInCallMode() || (getCrsAudioController() != null
+                && getCrsAudioController().isCrsInCallMode(call)))
+                && getCrsAudioController() != null) {
+            return AudioManager.MODE_IN_CALL;
+        }
+        return AudioManager.MODE_RINGTONE;
+    }
+
+    private int getAudioModeForCall(Call call) {
+        if (call == null) {
+            return AudioManager.MODE_NORMAL;
+        }
+        int state = call.getState();
+        if (call == mStreamingCall) {
+            return AudioManager.MODE_COMMUNICATION_REDIRECT;
+        }
+        switch (state) {
+            case CallState.RINGING:
+            case CallState.SIMULATED_RINGING:
+                return calculateRingingCallAudioMode(call);
+            case CallState.ACTIVE:
+            case CallState.DIALING:
+            case CallState.PULLING:
+            case CallState.CONNECTING:
+            case CallState.ON_HOLD:
+                return isCallVoip(call) ? AudioManager.MODE_IN_COMMUNICATION
+                        : AudioManager.MODE_IN_CALL;
+            case CallState.AUDIO_PROCESSING:
+                return CallAudioModeStateMachine.NEW_AUDIO_MODE_FOR_AUDIO_PROCESSING;
+            case CallState.LOCAL_VOICEMAIL:
+                return AudioManager.MODE_CALL_REDIRECT;
+            default:
+                return AudioManager.MODE_NORMAL;
+        }
+    }
+
     public boolean isCrsInCallMode() {
         return mIsCrsInCallMode;
+    }
+
+    public static boolean isSessionPerCall() {
+        return com.android.internal.telecom.flags.Flags.sessionPerCall();
+    }
+
+    public static boolean isCallAudioRouteRf(boolean isScoManagedByAudio) {
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && isAtLeast26Q3Static() && isScoManagedByAudio;
+    }
+
+    private static boolean isAtLeast26Q3Static() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 
     public boolean isFocusStateUnfocused() {

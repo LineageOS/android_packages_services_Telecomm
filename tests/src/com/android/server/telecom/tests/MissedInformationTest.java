@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
@@ -343,7 +344,7 @@ public class MissedInformationTest extends TelecomSystemTest {
         mCallsManager.onCallFilteringComplete(mIncomingCall, result, false);
 
         // Wait for ringer attributes build completed
-        verify(mNotificationManager, timeout(TEST_TIMEOUT_MILLIS))
+        verify(mNotificationManager, timeout(TEST_TIMEOUT_MILLIS).atLeastOnce())
                 .matchesCallFilter(any(Uri.class));
         mCallsManager.getRinger().waitForAttributesCompletion();
 

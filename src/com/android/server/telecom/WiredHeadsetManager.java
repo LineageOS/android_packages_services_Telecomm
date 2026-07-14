@@ -86,7 +86,7 @@ public class WiredHeadsetManager {
             mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
         }
 
-        if (!CallAudioRouteController.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+        if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
             mAudioManager.registerAudioDeviceCallback(new WiredHeadsetCallback(), null);
         }
     }
