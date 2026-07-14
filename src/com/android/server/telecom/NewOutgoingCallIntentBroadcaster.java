@@ -196,6 +196,7 @@ public class NewOutgoingCallIntentBroadcaster {
         intent.setAction(action);
 
         if (Intent.ACTION_CALL.equals(action)) {
+            Uri uri = Uri.fromParts(handle.getScheme(), number, null);
             if (isEmergencyNumber) {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this, "Cannot call potential emergency number %s with CALL Intent %s "
@@ -207,8 +208,7 @@ public class NewOutgoingCallIntentBroadcaster {
                     result.callImmediately = true;
                     result.requestRedirection = false;
                 }
-            } else if (mMmiUtils.isDangerousMmiOrVerticalCode(Uri.fromParts(
-                    handle.getScheme(), number, null))) {
+            } else if (mMmiUtils.isDangerousMmiOrVerticalCode(uri)) {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this,
                             "Potentially dangerous MMI code %s with CALL Intent %s can only be "
@@ -219,9 +219,13 @@ public class NewOutgoingCallIntentBroadcaster {
                     result.disconnectCause = DisconnectCause.OUTGOING_CANCELED;
                     return result;
                 } else if (Flags.callForwardingConfirmationDialogEnabled()
-                        && MmiUtils.isCallForwardingMmiCode(Uri.fromParts(
-                                handle.getScheme(), number, null))) {
-                    result.showCallForwardingConfirmationDialog = true;
+                        && MmiUtils.isCallForwardingMmiCode(uri)) {
+                    String mmiAction = MmiUtils.getMmiCodeAction(uri);
+                    if (!MmiUtils.ACTION_DEACTIVATE.equals(mmiAction)
+                            && !MmiUtils.ACTION_INTERROGATE.equals(mmiAction)
+                            && !MmiUtils.ACTION_ERASURE.equals(mmiAction)) {
+                        result.showCallForwardingConfirmationDialog = true;
+                    }
                 }
             }
         } else if (Intent.ACTION_CALL_EMERGENCY.equals(action)) {

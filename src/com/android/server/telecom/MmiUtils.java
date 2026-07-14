@@ -19,6 +19,8 @@ package com.android.server.telecom;
 import android.net.Uri;
 import android.telecom.PhoneAccount;
 
+import com.android.internal.annotations.VisibleForTesting;
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -49,6 +51,18 @@ public class MmiUtils {
     static final int MATCH_GROUP_SIC = 9;
     static final int MATCH_GROUP_PWD_CONFIRM = 11;
     static final int MATCH_GROUP_DIALING_NUMBER = 12;
+
+    // From TS 22.030 6.5.2
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static final String ACTION_ACTIVATE = "*";
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static final String ACTION_DEACTIVATE = "#";
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static final String ACTION_INTERROGATE = "*#";
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static final String ACTION_REGISTER = "**";
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static final String ACTION_ERASURE = "##";
 
     // Call Forwarding service codes
     static final String SC_CFU = "21";
@@ -112,6 +126,27 @@ public class MmiUtils {
 
         return false;
 
+    }
+
+    /**
+     * Extracts the MMI action from the given URI.
+     *
+     * @param handle The URI to parse.
+     * @return The MMI action string, or {@code null} if the URI doesn't represent a valid MMI code.
+     */
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
+    public static String getMmiCodeAction(Uri handle) {
+        String dialString = handle.getSchemeSpecificPart();
+        if (dialString == null) {
+            return null;
+        }
+        dialString = dialString.trim();
+
+        Matcher m = sPatternSuppService.matcher(dialString);
+        if (m.matches()) {
+            return m.group(MATCH_GROUP_ACTION);
+        }
+        return null;
     }
 
     private static boolean isTelScheme(Uri handle) {
