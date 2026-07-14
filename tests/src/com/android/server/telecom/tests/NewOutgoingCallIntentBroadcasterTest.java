@@ -93,7 +93,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     @Mock private DefaultDialerCache mDefaultDialerCache;
     @Mock private FeatureFlags mFeatureFlags;
 
-    @Mock private MmiUtils mMmiUtils;
+    private MmiUtils mMmiUtils;
     private PhoneNumberUtilsAdapter mPhoneNumberUtilsAdapter;
 
     @Override
@@ -112,6 +112,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
             any(PhoneAccountHandle.class))).thenReturn(mPhoneAccount);
         when(mPhoneAccount.isSelfManaged()).thenReturn(true);
         when(mSystemStateHelper.isCarModeOrProjectionActive()).thenReturn(false);
+        mMmiUtils = new MmiUtils();
         mPhoneNumberUtilsAdapter = new PhoneNumberUtilsAdapterImpl(mContext);
     }
 
@@ -252,8 +253,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testDangerousMmiCodeWithNonDefaultDialer() {
-        Uri handle = Uri.parse("tel:*21*1234567#");
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         String ui_package_string = "sample_string_1";
@@ -286,8 +286,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testDangerousMmiCodeWithLeadingSpacesAndNonDefaultDialer() {
-        Uri handleWithSpace = Uri.parse("tel: *21*1234567#");
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Uri handleWithSpace = Uri.fromParts("tel", " *21*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handleWithSpace);
 
         String ui_package_string = "sample_string_1";
@@ -320,8 +319,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testNonDangerousMmiCodeWithNonDefaultDialer() {
-        Uri handle = Uri.parse("tel:*12*1234567#");
-        doReturn(false).when(mMmiUtils).isDangerousMmiOrVerticalCode(handle);
+        Uri handle = Uri.fromParts("tel", "*12*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         String ui_package_string = "sample_string_1";
@@ -344,7 +342,6 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousMmiCodeWithDefaultDialer_showCallForwardingConfirmationDialog() {
         Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
@@ -356,7 +353,6 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
     public void testDangerousVerticalCodeWithDefaultDialer_noDialogShown() {
         Uri handle = Uri.parse("tel:*77");
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;

@@ -207,7 +207,7 @@ public class CrsAudioController {
     public void setAudioManagerInCallMode() {
         mExecutor.execute(() -> {
             Log.i(TAG, "Setting audio mode to MODE_IN_CALL");
-            if (!CallAudioRouteController.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 mAudioManager.setMode(AudioManager.MODE_IN_CALL);
             } else if (mCallAudioManager != null) {
                 mCallAudioManager.setAudioMode(AudioManager.MODE_IN_CALL);
