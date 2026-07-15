@@ -435,6 +435,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
         if (call != mForegroundCall) {
             return;
         }
+        updateAudioModeForCall(call);
         mCallAudioModeStateMachine.sendMessageWithArgs(
                 CallAudioModeStateMachine.FOREGROUND_VOIP_MODE_CHANGE,
                 makeArgsForModeStateMachine());
