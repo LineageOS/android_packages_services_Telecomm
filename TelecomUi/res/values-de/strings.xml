@@ -21,8 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Nummer hinzufügen"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Blockierung von <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> aufheben?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Blockierung aufheben"</string>
-    <!-- no translation found for unblock_number_description (4775123301799725844) -->
-    <skip />
+    <string name="unblock_number_description" msgid="4775123301799725844">"Blockierung von <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> aufheben"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Anrufe und SMS blockieren von"</string>
     <string name="block_button" msgid="2455086271060345610">"Blockieren"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Nur der Geräteeigentümer kann blockierte Nummern sehen und verwalten."</string>

@@ -21,8 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"نمبر شامل کریں"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"‫<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> غیر مسدود کریں؟"</string>
     <string name="unblock_button" msgid="2085988753097438725">"غیر مسدود کریں"</string>
-    <!-- no translation found for unblock_number_description (4775123301799725844) -->
-    <skip />
+    <string name="unblock_number_description" msgid="4775123301799725844">"‫<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> کو غیر مسدود کریں"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"اس نمبر سے کالز اور پیغامات مسدود کریں"</string>
     <string name="block_button" msgid="2455086271060345610">"مسدود کریں"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"صرف آلہ کا مالک مسدود کردہ نمبرز کو دیکھ سکتا ہے اور ان کا نظم کر سکتا ہے۔"</string>
