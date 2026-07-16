@@ -559,7 +559,8 @@ public class CallsManagerTest extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
         ongoingCall.setState(CallState.ACTIVE, "just cuz");
         return ongoingCall;
     }
@@ -4389,7 +4390,8 @@ public class CallsManagerTest extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
         ongoingCall.setState(initialState, "just cuz");
         if (targetPhoneAccount == SELF_MANAGED_HANDLE
                 || targetPhoneAccount == SELF_MANAGED_2_HANDLE) {

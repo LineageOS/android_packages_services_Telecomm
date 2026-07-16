@@ -560,7 +560,8 @@ public class CallTest extends TelecomTestCase {
                 false /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         // To start with connection creation isn't complete.
         assertFalse(call.isCreateConnectionComplete());
@@ -717,7 +718,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         assertFalse(call.wasDndCheckComputedForCall());
         assertFalse(call.isCallSuppressedByDoNotDisturb());
@@ -744,7 +746,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         assertNull(call.getConnectionServiceWrapper());
         assertFalse(call.isTransactionalCall());
@@ -775,7 +778,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         // setup
         call.setIsTransactionalCall(true);
@@ -1291,7 +1295,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         call.setIsTransactionalCall(true);
         call.setAssociatedUser(UserHandle.CURRENT);
@@ -1344,7 +1349,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         call.setIsSelfManaged(true);
         // Verify that we will not log the self-managed call when the integrated call logs flags is
@@ -2376,13 +2382,13 @@ public class CallTest extends TelecomTestCase {
 
         Details details1 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras1,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
         Details details2 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras2,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
         Details details3 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras3,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
 
         assertEquals(details1, details2);
         assertNotEquals(details1, details3);
@@ -2416,7 +2422,8 @@ public class CallTest extends TelecomTestCase {
                 false,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
     }
 
     private void processMaybeLoadCannedSmsResponsesCallback(boolean onResult) {

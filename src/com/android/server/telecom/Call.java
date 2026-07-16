@@ -716,6 +716,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     private final TelecomSystem.SyncRoot mLock;
     private final String mId;
     private String mConnectionId;
+    private int mTelemetryId = -1;
     private CallStateChangedAtomWriter mCallStateChangedAtomWriter =
             new CallStateChangedAtomWriter();
     private char mPlayingDtmfTone;
@@ -1104,11 +1105,12 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             boolean isConference,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         this(callId, context, callsManager, lock, repository, phoneNumberUtilsAdapter,
                handle, null, gatewayInfo, connectionManagerPhoneAccountHandle,
                targetPhoneAccountHandle, callDirection, shouldAttachToExistingConnection,
-               isConference, clockProxy, toastFactory, featureFlags);
+               isConference, clockProxy, toastFactory, featureFlags, telemetryId);
 
     }
 
@@ -1129,7 +1131,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             boolean isConference,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         mFlags = featureFlags;
         mId = callId;
         mConnectionId = callId;
@@ -1139,6 +1142,13 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         mAudioProcessingUseCase = android.telecom.Call.AUDIO_PROCESSING_USE_CASE_UNKNOWN;
         mContext = context;
         mCallsManager = callsManager;
+        mTelemetryId = telemetryId;
+        if (mTelemetryId != -1) {
+            if (mExtras == null) {
+                mExtras = new Bundle();
+            }
+            mExtras.putInt(Connection.EXTRA_TELEMETRY_ID, mTelemetryId);
+        }
         mLock = lock;
         mRepository = repository;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
@@ -1203,12 +1213,13 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             long connectElapsedTimeMillis,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         this(callId, context, callsManager, lock, repository,
                 phoneNumberUtilsAdapter, handle, gatewayInfo,
                 connectionManagerPhoneAccountHandle, targetPhoneAccountHandle, callDirection,
                 shouldAttachToExistingConnection, isConference, clockProxy, toastFactory,
-                featureFlags);
+                featureFlags, telemetryId);
 
         mConnectTimeMillis = connectTimeMillis;
         mConnectElapsedTimeMillis = connectElapsedTimeMillis;
@@ -1283,9 +1294,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         if (mIsLocallyDisconnecting && (mState != android.telecom.Call.STATE_DISCONNECTED)) {
             state = CallState.DISCONNECTING;
         }
-        return String.format(Locale.US, "[Call id=%s, state=%s, tpac=%s, cmgr=%s, handle=%s, "
-                        + "vidst=%s, childs(%d), has_parent(%b), cap=%s, prop=%s], voip=%b",
+        return String.format(Locale.US, "[Call id=%s, tId=%d, state=%s, tpac=%s, cmgr=%s, " +
+                "handle=%s, vidst=%s, childs(%d), has_parent(%b), cap=%s, prop=%s], voip=%b",
                 mId,
+                mTelemetryId,
                 CallState.toString(state),
                 mTargetPhoneAccountHandle,
                 mConnectionManagerPhoneAccountHandle,
@@ -1309,6 +1321,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             s.append("Call");
         }
         s.append(getId());
+        s.append("/");
+        s.append(getTelemetryId());
         s.append(" [");
         s.append(SimpleDateFormat.getDateTimeInstance().format(new Date(getCreationTimeMillis())));
         s.append("]");
@@ -1497,6 +1511,17 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
      */
     public String getId() {
         return mId;
+    }
+
+    /**
+     * Returns the telemetry ID associated with the call. This is not a globally unique
+     * identifier, but is used to associate calls in telemetry between the Telephony and Telecom
+     * stacks.
+     *
+     * @return The telemetry ID.
+     */
+    public int getTelemetryId() {
+        return mTelemetryId;
     }
 
     /**

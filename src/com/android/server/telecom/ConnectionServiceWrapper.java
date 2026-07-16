@@ -744,6 +744,13 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                             childCall.setParentAndChildCall(conferenceCall);
                         }
                     }
+
+                    if (conferenceCall != null && conferenceCall.getTelemetryId() != -1) {
+                        Bundle extras = new Bundle();
+                        extras.putInt(Connection.EXTRA_TELEMETRY_ID,
+                                conferenceCall.getTelemetryId());
+                        onExtrasChanged(conferenceCall, extras);
+                    }
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
@@ -892,6 +899,13 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 parcelableConference.getDisconnectCause());
                         existingTelecomCall.setRingbackRequested(
                                 parcelableConference.isRingbackRequested());
+                    }
+
+                    if (existingTelecomCall != null && existingTelecomCall.getTelemetryId() != -1) {
+                        Bundle extras = new Bundle();
+                        extras.putInt(Connection.EXTRA_TELEMETRY_ID,
+                                existingTelecomCall.getTelemetryId());
+                        onExtrasChanged(existingTelecomCall, extras);
                     }
                 }
             } catch (Throwable t) {
@@ -1334,7 +1348,12 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 .createCallForExistingConnection(callId, connection);
                         mCallIdMapper.addCall(existingCall, callId);
                         existingCall.setConnectionService(ConnectionServiceWrapper.this);
-                    } else {
+                        if (existingCall.getTelemetryId() != -1) {
+                            Bundle extras = new Bundle();
+                            extras.putInt(Connection.EXTRA_TELEMETRY_ID,
+                                    existingCall.getTelemetryId());
+                            onExtrasChanged(existingCall, extras);
+                        }                    } else {
                         Log.e(this, new RemoteException("The PhoneAccount being used is not " +
                                 "currently registered with Telecom."), "Unable to " +
                                 "addExistingConnection.");
@@ -1865,6 +1884,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         .setRttPipeToInCall(call.getCsToInCallRttPipeForCs())
                         .setParticipants(call.getParticipants())
                         .setIsAdhocConferenceCall(call.isAdhocConferenceCall())
+                        .setTelemetryId(call.getTelemetryId())
                         .build();
                 Runnable r = new Runnable("CSW.cC", mLock) {
                     @Override
@@ -2009,6 +2029,7 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 !mCallsManager.shouldShowSystemIncomingCallUi(call))
                         .setRttPipeFromInCall(call.getInCallToCsRttPipeForCs())
                         .setRttPipeToInCall(call.getCsToInCallRttPipeForCs())
+                        .setTelemetryId(call.getTelemetryId())
                         .build();
                 Runnable r = new Runnable("CSW.cC", mLock) {
                     @Override

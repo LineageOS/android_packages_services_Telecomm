@@ -21,8 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Legg til nummer"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Vil du oppheve blokkeringen av <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Opphev blokkering"</string>
-    <!-- no translation found for unblock_number_description (4775123301799725844) -->
-    <skip />
+    <string name="unblock_number_description" msgid="4775123301799725844">"Opphev blokkeringen av <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Blokker anrop og meldinger fra"</string>
     <string name="block_button" msgid="2455086271060345610">"Blokkér"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Bare enhetseieren kan se og administrere blokkerte numre."</string>

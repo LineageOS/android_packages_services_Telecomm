@@ -319,6 +319,7 @@ public class ParcelableCallUtils {
                 .setContactPhotoUri(contactPhotoUri)
                 .setAssociatedUser(call.getAssociatedUser())
                 .setAudioProcessingUseCase(call.getAudioProcessingUseCase())
+                .setTelemetryId(call.getTelemetryId())
                 .createParcelableCall();
     }
 

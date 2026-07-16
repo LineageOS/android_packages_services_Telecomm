@@ -388,7 +388,7 @@ public class MissedInformationTest extends TelecomSystemTest {
                 null, mCallsManager.getPhoneNumberUtilsAdapter(), null,
                 null, null, mPhoneAccountA0.getAccountHandle(),
                 Call.CALL_DIRECTION_INCOMING, false, false,
-                mClockProxy, null, mFeatureFlags));
+                mClockProxy, null, mFeatureFlags, -1 /* telemetryId */));
         doReturn(1L).when(mIncomingCall).getStartRingTime();
         doAnswer((x) -> {
             mCountDownLatch.countDown();
