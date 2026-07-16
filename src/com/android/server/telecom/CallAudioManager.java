@@ -57,6 +57,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      */
     private final LinkedHashSet<Call> mLocalVoicemailCalls;
     private final Set<Call> mCalls;
+    private final Set<Call> mBypassedRoutingCalls = new HashSet<>();
     private final SparseArray<LinkedHashSet<Call>> mCallStateToCalls;
 
     private final CallAudioRouteAdapter mCallAudioRouteAdapter;
@@ -145,6 +146,17 @@ public class CallAudioManager extends CallsManagerListenerBase {
         Log.i(this, "onCallStateChanged: Call state changed for TC@%s: %s -> %s", call.getId(),
                 CallState.toString(oldState), CallState.toString(newState));
 
+        if (oldState == CallState.NEW && newState != CallState.NEW) {
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
+            }
+        }
+
+        updateAudioModeForCall(call);
+
         removeCallFromAllBins(call);
         HashSet<Call> newBinForCall = getBinForCall(call);
         if (newBinForCall != null) {
@@ -153,7 +165,6 @@ public class CallAudioManager extends CallsManagerListenerBase {
         sendCallStatusToBluetoothStateReceiver();
 
         updateForegroundCall();
-        updateAudioModeForCall(call);
         if (shouldPlayDisconnectTone(oldState, newState)) {
             playToneForDisconnectedCall(call);
         } else {
@@ -206,6 +217,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
     private void addCall(Call call) {
         if (mCalls.contains(call)) {
             Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
+            if (!call.isExternalTetheredCall() && mBypassedRoutingCalls.contains(call)) {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
+                mBypassedRoutingCalls.remove(call);
+            }
             return; // No guarantees that the same call won't get added twice.
         }
 
@@ -218,7 +234,15 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
         updateForegroundCall();
         mCalls.add(call);
-        updateAudioModeForCall(call);
+        if (call.getState() != CallState.NEW) {
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, 0, call);
+            }
+            updateAudioModeForCall(call);
+        }
         sendCallStatusToBluetoothStateReceiver();
 
         onCallEnteringState(call, call.getState());
@@ -236,6 +260,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
         updateForegroundCall();
         mCalls.remove(call);
+        if (mBypassedRoutingCalls.contains(call)) {
+            mBypassedRoutingCalls.remove(call);
+        } else {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.ON_CALL_REMOVED, 0, call);
+        }
         sendCallStatusToBluetoothStateReceiver();
 
         onCallLeavingState(call, call.getState());
