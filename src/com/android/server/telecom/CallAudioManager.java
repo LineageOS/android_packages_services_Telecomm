@@ -617,6 +617,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
             if (allCallSilenced) {
                 mRinger.stopRinging();
                 mRinger.stopCallWaiting();
+                if (com.android.internal.telecom.flags.Flags.dropAudioFocusWhenRingerSilenced()) {
+                    mCallAudioModeStateMachine.sendMessageWithArgs(
+                            CallAudioModeStateMachine.RINGER_SILENCED,
+                            makeArgsForModeStateMachine());
+                }
             }
         }
         return userHandles;
@@ -673,7 +678,6 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
     }
 
-    @VisibleForTesting
     public void setCallAudioRouteFocusState(int focusState) {
         mFocusState = focusState;
         if (focusState == CallAudioRouteController.NO_FOCUS) {
