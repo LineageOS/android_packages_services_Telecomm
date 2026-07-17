@@ -650,6 +650,20 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                                                 mCallAudioState
                                                         .getSupportedBluetoothDevices()));
                             }
+                            case ON_CALL_ADDED -> {
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                createAudioModeSession(call);
+                            }
+                            case ON_CALL_REMOVED -> {
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                if (isSessionPerCall()) {
+                                    closeAudioModeSession(call);
+                                } else {
+                                    if (!mCallsManager.hasAnyCalls()) {
+                                        closeAudioModeSession();
+                                    }
+                                }
+                            }
                             case VIDEO_STATE_CHANGED -> {
                                 int videoState = msg.arg1;
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
@@ -842,36 +856,18 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     @Override
     public void dump(IndentingPrintWriter pw) {}
 
-    private boolean shouldIgnoreCallForAudio(Call call) {
-        return call.getParentCall() != null || call.isExternalCall();
-    }
-
     @Override
-    public void onCallAdded(final Call call) {
+    public void onCallAdded(Call call) {
         Log.i(this, "onCallAdded(%s)", call);
         // Tracks the added call internally and the latest audio route request type (whether it's
         // a user request or not)
         mCallsActiveFocusSwitch.put(call, false);
-        if (!shouldIgnoreCallForAudio(call)) {
-            mHandler.post(() -> {
-                createAudioModeSession(call);
-            });
-        }
     }
 
     @Override
-    public void onCallRemoved(final Call call) {
+    public void onCallRemoved(Call call) {
         Log.i(this, "onCallRemoved(%s)", call);
         mCallsActiveFocusSwitch.remove(call);
-        mHandler.post(() -> {
-            if (isSessionPerCall()) {
-                closeAudioModeSession(call);
-            } else if (!shouldIgnoreCallForAudio(call)) {
-                if (!mCallsManager.hasAnyCalls()) {
-                    closeAudioModeSession();
-                }
-            }
-        });
         // Reset the mute state if all external and non-external calls have been removed. This
         // should only be performed for the watch case.
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)
@@ -879,28 +875,6 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 && !mCallsManager.hasExternalCalls()) {
             Log.i(this, "Last call removed in NO_FOCUS, resetting mute.");
             handleMuteChanged(false, false);
-        }
-    }
-
-    @Override
-    public void onExternalCallChanged(Call call, boolean isExternalCall) {
-        Log.i(this, "onExternalCallChanged(%s, %b)", call, isExternalCall);
-        if (!isExternalCall) {
-            if (!shouldIgnoreCallForAudio(call)) {
-                mHandler.post(() -> {
-                    createAudioModeSession(call);
-                });
-            }
-        } else {
-            mHandler.post(() -> {
-                if (isSessionPerCall()) {
-                    closeAudioModeSession(call);
-                } else if (!shouldIgnoreCallForAudio(call)) {
-                    if (!mCallsManager.hasAnyCalls()) {
-                        closeAudioModeSession();
-                    }
-                }
-            });
         }
     }
 
