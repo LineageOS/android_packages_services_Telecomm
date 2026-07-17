@@ -25,6 +25,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
 
+import com.android.server.telecom.ui.UiConstants;
+
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
@@ -47,9 +49,7 @@ public class CallForwardingConfirmationDialogActivityTest {
             protected void onReceiveResult(int resultCode, Bundle resultData) {
             }
         };
-        intent.putExtra(
-                CallForwardingConfirmationDialogActivity
-                        .EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+        intent.putExtra(UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
                 receiver);
 
         mActivityRule.launchActivity(intent);

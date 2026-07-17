@@ -5,6 +5,7 @@ import static android.content.pm.PackageManager.MATCH_DEFAULT_ONLY;
 import android.Manifest;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.ui.UiConstants;
+import com.android.server.telecom.metrics.EventStats;
 
 import android.app.Activity;
 import android.app.role.RoleManager;
@@ -208,14 +209,52 @@ public class CallIntentProcessor {
             dialogIntent.setClassName(mTelecomPackageName,
                     UiConstants.COMPONENT_CALL_FORWARDING_CONFIRMATION_DIALOG);
 
+            int callerUid = -1;
+            if (callingPackage != null) {
+                try {
+                    callerUid = UserUtil.getPackageManagerFromUserHandler(mContext, initiatingUser)
+                            .getPackageUid(callingPackage, 0);
+                } catch (PackageManager.NameNotFoundException e) {
+                    Log.w(CallIntentProcessor.class,
+                            "unable to find the uid for package " + callingPackage);
+                }
+            } else {
+                Log.w(CallIntentProcessor.class,
+                        "unable to find the uid for null calling package");
+            }
+            int finalCallerUid = callerUid;
+
             Handler handler = new Handler(Looper.getMainLooper());
             ResultReceiver resultReceiver = new ResultReceiver(handler) {
                 @Override
                 protected void onReceiveResult(int resultCode, Bundle resultData) {
                     Log.i(CallIntentProcessor.class, "onReceiveResult: resultCode=" + resultCode);
-                    if (resultCode == Activity.RESULT_OK) {
+                    if (resultCode == UiConstants.DIALOG_RESULT_OK) {
+                        mCallsManager.getMetricsController().getEventStats().log(
+                                new EventStats.CriticalEvent(
+                                        EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                                        finalCallerUid,
+                                        EventStats.CAUSE_CALL_FORWARDING_DIALOG_OK));
                         startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser,
                                 intent, callingPackage, broadcaster, disposition);
+                    } else if (resultCode == UiConstants.DIALOG_RESULT_CANCEL) {
+                        mCallsManager.getMetricsController().getEventStats().log(
+                                new EventStats.CriticalEvent(
+                                        EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                                        finalCallerUid,
+                                        EventStats.CAUSE_CALL_FORWARDING_DIALOG_CANCEL));
+                    } else if (resultCode == UiConstants.DIALOG_RESULT_DISMISSED) {
+                        mCallsManager.getMetricsController().getEventStats().log(
+                                new EventStats.CriticalEvent(
+                                        EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                                        finalCallerUid,
+                                        EventStats.CAUSE_CALL_FORWARDING_DIALOG_DISMISSED));
+                    } else {
+                        mCallsManager.getMetricsController().getEventStats().log(
+                                new EventStats.CriticalEvent(
+                                        EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                                        finalCallerUid,
+                                        EventStats.CAUSE_CALL_FORWARDING_DIALOG_UNKNOWN));
                     }
                 }
             };
@@ -225,6 +264,13 @@ public class CallIntentProcessor {
                     prepareForIpc(resultReceiver));
             dialogIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             mContext.startActivityAsUser(dialogIntent, UserHandle.CURRENT);
+
+            // Log dialog shown
+            mCallsManager.getMetricsController().getEventStats().log(
+                    new EventStats.CriticalEvent(
+                            EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                            finalCallerUid,
+                            EventStats.CAUSE_CALL_FORWARDING_DIALOG_SHOWN));
         } else {
             startOutgoingCall(handle, phoneAccountHandle, clientExtras, initiatingUser, intent,
                     callingPackage, broadcaster, disposition);

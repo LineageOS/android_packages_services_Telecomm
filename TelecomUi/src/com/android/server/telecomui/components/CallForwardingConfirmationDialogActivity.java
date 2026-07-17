@@ -17,6 +17,7 @@
 package com.android.server.telecomui.components;
 
 import com.android.server.telecomui.R;
+import com.android.server.telecom.ui.UiConstants;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -32,15 +33,13 @@ public class CallForwardingConfirmationDialogActivity extends Activity {
     private static final String TAG =
             CallForwardingConfirmationDialogActivity.class.getSimpleName();
 
-    public static final String EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER =
-            "android.telecom.extra.CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER";
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         ResultReceiver resultReceiver = getIntent().getParcelableExtra(
-                EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER, ResultReceiver.class);
+                UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+                ResultReceiver.class);
         if (resultReceiver == null) {
             Log.w(TAG,
                     "CallForwardingConfirmationDialogActivity called with no ResultReceiver extra");
@@ -55,13 +54,23 @@ public class CallForwardingConfirmationDialogActivity extends Activity {
         AlertDialog confirmationDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.call_forwarding_confirmation_dialog_header)
                 .setMessage(R.string.call_forwarding_confirmation_dialog_description)
+                // Intentionally swapping the positive and negative buttons here per UX design, so
+                // the primary (highlighted/filled) button is the default safe action (canceling the
+                // call forwarding USSD code) and the secondary button is the dangerous action
+                // (proceeding with call forwarding).
                 .setNegativeButton(R.string.call_forwarding_confirmation_dialog_proceed_button,
                         (dialog, which) -> {
-                            resultReceiver.send(RESULT_OK, null);
+                            resultReceiver.send(UiConstants.DIALOG_RESULT_OK, null);
                             finish();
                         })
-                .setPositiveButton(android.R.string.cancel, (dialog, which) -> finish())
-                .setOnCancelListener(dialog -> finish())
+                .setPositiveButton(android.R.string.cancel, (dialog, which) -> {
+                    resultReceiver.send(UiConstants.DIALOG_RESULT_CANCEL, null);
+                    finish();
+                })
+                .setOnCancelListener(dialog -> {
+                    resultReceiver.send(UiConstants.DIALOG_RESULT_DISMISSED, null);
+                    finish();
+                })
                 .create();
 
         confirmationDialog.setCanceledOnTouchOutside(false);
