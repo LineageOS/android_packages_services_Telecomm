@@ -149,5 +149,6 @@ public interface CallAudioRouteAdapter {
     Handler getAdapterHandler();
     PendingAudioRoute getPendingAudioRoute();
     boolean isCallAudioRouteRf();
+    default void onCallStateChanged(Call call, int oldState, int newState) {}
     void dump(IndentingPrintWriter pw);
 }

@@ -156,6 +156,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
 
         updateAudioModeForCall(call);
+        mCallAudioRouteAdapter.onCallStateChanged(call, oldState, newState);
 
         removeCallFromAllBins(call);
         HashSet<Call> newBinForCall = getBinForCall(call);
