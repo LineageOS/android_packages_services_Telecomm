@@ -354,6 +354,20 @@ public class CallTest extends TelecomTestCase {
     }
 
     @Test
+    @SmallTest
+    public void testDisconnectWithoutServices() {
+        Call call = createCall("1", Call.CALL_DIRECTION_OUTGOING);
+        call.setState(CallState.DIALING, "test");
+        call.setTransactionServiceWrapper(null);
+
+        call.disconnect();
+
+        assertEquals(DisconnectCause.ERROR, call.getDisconnectCause().getCode());
+        verify(mMockCallsManager).markCallAsDisconnected(eq(call), any(DisconnectCause.class));
+        verify(mMockCallsManager).markCallAsRemoved(eq(call));
+    }
+
+    @Test
     public void testCacheAfterServiceSet() {
         TransactionalServiceWrapper tsw = Mockito.mock(TransactionalServiceWrapper.class);
         Call call = createCall("1", Call.CALL_DIRECTION_INCOMING);
