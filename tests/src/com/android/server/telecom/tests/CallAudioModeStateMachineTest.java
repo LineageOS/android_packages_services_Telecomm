@@ -39,6 +39,7 @@ import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
 import com.android.server.telecom.CallAudioModeStateMachine;
 import com.android.server.telecom.CallAudioModeStateMachine.MessageArgs.Builder;
+import com.android.server.telecom.CallAudioRouteAdapter;
 import com.android.server.telecom.CallAudioRouteController;
 import com.android.server.telecom.CrsAudioController;
 import com.android.server.telecom.SystemStateHelper;
@@ -122,8 +123,42 @@ public class CallAudioModeStateMachineTest extends TelecomTestCase {
         verify(mAudioManager, never()).setMode(anyInt());
 
         verify(mCallAudioManager, never()).stopRinging();
-
         verify(mCallAudioManager).stopCallWaiting();
+    }
+
+    @SmallTest
+    @Test
+    public void testRingerSilencedDropsFocus() throws Throwable {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        resetMocks();
+        when(mCallAudioManager.startRinging()).thenReturn(true);
+
+        // Enter ringing state
+        sm.sendMessage(CallAudioModeStateMachine.NEW_RINGING_CALL, new Builder()
+                .setHasActiveOrDialingCalls(false)
+                .setHasRingingCalls(true)
+                .setHasHoldingCalls(false)
+                .setIsTonePlaying(false)
+                .setForegroundCallIsVoip(false)
+                .setSession(null)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        assertEquals(CallAudioModeStateMachine.RING_STATE_NAME, sm.getCurrentStateName());
+
+        // Receive RINGER_SILENCED
+        sm.sendMessage(CallAudioModeStateMachine.RINGER_SILENCED);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        // We should remain in RING_STATE_NAME but focus and mode are reset.
+        assertEquals(CallAudioModeStateMachine.RING_STATE_NAME, sm.getCurrentStateName());
+        verify(mCallAudioManager).setCallAudioRouteFocusState(
+                CallAudioRouteController.NO_FOCUS);
     }
 
     @SmallTest

@@ -617,6 +617,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
             if (allCallSilenced) {
                 mRinger.stopRinging();
                 mRinger.stopCallWaiting();
+                if (com.android.internal.telecom.flags.Flags.dropAudioFocusWhenRingerSilenced()) {
+                    mCallAudioModeStateMachine.sendMessageWithArgs(
+                            CallAudioModeStateMachine.RINGER_SILENCED,
+                            makeArgsForModeStateMachine());
+                }
             }
         }
         return userHandles;
@@ -673,7 +678,6 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
     }
 
-    @VisibleForTesting
     public void setCallAudioRouteFocusState(int focusState) {
         mFocusState = focusState;
         if (focusState == CallAudioRouteController.NO_FOCUS) {
@@ -1328,8 +1332,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
             int mode = getAudioModeForCall(call);
             // Skip setting MODE_NORMAL for silent ringing calls under
             // session_per_call to prevent overriding ongoing call audio modes.
-            if (call != null && (call.getState() == CallState.RINGING
-                    || call.getState() == CallState.SIMULATED_RINGING)
+            if (call != null && call.getState() == CallState.RINGING
                     && mode == AudioManager.MODE_NORMAL) {
                 Log.i(this, "updateAudioModeForCall: skip setting MODE_NORMAL for silent "
                         + "ringing call %s", call);
@@ -1366,7 +1369,6 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
         switch (state) {
             case CallState.RINGING:
-            case CallState.SIMULATED_RINGING:
                 return calculateRingingCallAudioMode(call);
             case CallState.ACTIVE:
             case CallState.DIALING:
@@ -1375,8 +1377,9 @@ public class CallAudioManager extends CallsManagerListenerBase {
             case CallState.ON_HOLD:
                 return isCallVoip(call) ? AudioManager.MODE_IN_COMMUNICATION
                         : AudioManager.MODE_IN_CALL;
+            case CallState.SIMULATED_RINGING:
             case CallState.AUDIO_PROCESSING:
-                return CallAudioModeStateMachine.NEW_AUDIO_MODE_FOR_AUDIO_PROCESSING;
+                return AudioManager.MODE_CALL_SCREENING;
             case CallState.LOCAL_VOICEMAIL:
                 return AudioManager.MODE_CALL_REDIRECT;
             default:
