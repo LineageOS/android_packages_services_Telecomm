@@ -1174,7 +1174,7 @@ public class CallAudioModeStateMachine extends StateMachine {
         // want tones since we actually hold focus during them, then the audio processing state
         // because that will release focus.
         if (args.isStreaming) {
-            return mSimCallFocusState;
+            return mStreamingFocusState;
         } else if (args.hasActiveOrDialingCalls) {
             if (args.foregroundCallIsVoip) {
                 return mVoipCallFocusState;
