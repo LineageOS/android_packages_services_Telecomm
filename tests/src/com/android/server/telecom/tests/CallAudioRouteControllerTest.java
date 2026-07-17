@@ -2463,7 +2463,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Mock hasOngoingCalls to return true
-        when(mCallsManager.hasOngoingCalls()).thenReturn(true);
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
 
         // Call handleCommunicationDeviceChanged: SCO -> earpiece
         mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
