@@ -2105,7 +2105,7 @@ public class CallAudioRouteController extends CallsManagerListenerBase
             boolean isExplicitUserRequest, boolean includeBluetooth, String btAddressToExclude) {
         if (shouldIgnoreActionForCrs("getPreferredAudioRouteFromDefault")) return mSpeakerDockRoute;
         boolean skipEarpiece = false;
-        if (!isExplicitUserRequest) {
+        if (!isExplicitUserRequest && !mIsLastRequestedRouteUserSwitch) {
             synchronized (mTelecomLock) {
                 Call foregroundCall = mCallAudioManager.getForegroundCall();
                 skipEarpiece =
