@@ -65,4 +65,77 @@
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
 
+    <!-- Call Forwarding Confirmation Dialog -->
+
+    <style name="CallForwardingConfirmationDialog">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fadeScrollbars">false</item>
+        <item name="android:paddingTop">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small4</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogHeaderIcon">
+        <item name="android:layout_width">@dimen/settingslib_expressive_space_medium1</item>
+        <item name="android:layout_height">@dimen/settingslib_expressive_space_medium1</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/settingslib_materialColorPrimary</item>
+        <item name="android:contentDescription">@null</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogSubheader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_extrasmall4</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.LabelLarge</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogHeader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_extrasmall6</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.HeadlineSmall</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogDescription">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginVertical">@dimen/settingslib_expressive_space_small1</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.BodyMedium</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuideline">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingVertical">@dimen/settingslib_expressive_space_extrasmall6</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuidelineIcon">
+        <item name="android:layout_width">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:layout_height">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:layout_marginEnd">@dimen/settingslib_expressive_space_small3</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuidelineText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.BodyLarge.Emphasized</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
 </resources>

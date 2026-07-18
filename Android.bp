@@ -355,6 +355,7 @@ android_app {
         "telecom-strings", // All strings and translations
         "telecom_flags_core_java_lib",
         "telecom_module_bugfix_flags-java",
+        "SettingsLibSettingsTheme",
     ],
     libs: [
         "framework-telecom.stubs.module_lib",

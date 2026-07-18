@@ -38,6 +38,7 @@ android_test {
         "flag-junit-base",
         "telecom_flags_core_java_lib",
         "telecom_module_bugfix_flags-java",
+        "SettingsLibSettingsTheme",
     ],
     libs: [
         "android.test.runner.stubs.system",

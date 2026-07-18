@@ -68,6 +68,9 @@
 
     <!-- Call forwarding confirmation dialog feature strings -->
     <string name="call_forwarding_confirmation_dialog_header">Forward your calls to another phone number?</string>
+    <string name="call_forwarding_confirmation_dialog_subheader">Security &amp; privacy</string>
     <string name="call_forwarding_confirmation_dialog_description">If you forward your calls, incoming calls will be automatically redirected to another phone number</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text">If someone asked you to dial this number, it&#8217;s likely a scam</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text">Scammers use call forwarding to steal security codes and take over accounts</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button">Forward calls</string>
 </resources>

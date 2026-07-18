@@ -24,6 +24,9 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.ResultReceiver;
 import android.util.Log;
+import android.view.LayoutInflater;
+
+import com.android.internal.annotations.VisibleForTesting;
 
 /**
  * Used to display a confirmation dialog from within the Telecom service when the user dials a
@@ -33,48 +36,76 @@ public class CallForwardingConfirmationDialogActivity extends Activity {
     private static final String TAG =
             CallForwardingConfirmationDialogActivity.class.getSimpleName();
 
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PRIVATE)
+    AlertDialog mConfirmationDialog;
+
+    private ResultReceiver mResultReceiver;
+    private boolean mResultSent = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // setTheme() must be called before super.onCreate() so that the theme is applied to the
+        // activity context before view inflation. This allows view-level attributes (such as
+        // android:filterTouchesWhenObscured) resolved from the theme to take effect, protecting the
+        // dialog from overlay (tapjacking) attacks.
+        setTheme(R.style.Theme_Telecom_CallForwardingConfirmationDialogActivity_FilterTouches);
         super.onCreate(savedInstanceState);
 
-        ResultReceiver resultReceiver = getIntent().getParcelableExtra(
+        mResultReceiver = getIntent().getParcelableExtra(
                 UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
                 ResultReceiver.class);
-        if (resultReceiver == null) {
+        if (mResultReceiver == null) {
             Log.w(TAG,
                     "CallForwardingConfirmationDialogActivity called with no ResultReceiver extra");
             finish();
             return;
         }
 
-        showConfirmationDialog(resultReceiver);
+        showConfirmationDialog();
     }
 
-    private void showConfirmationDialog(ResultReceiver resultReceiver) {
-        AlertDialog confirmationDialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.call_forwarding_confirmation_dialog_header)
-                .setMessage(R.string.call_forwarding_confirmation_dialog_description)
+    private void showConfirmationDialog() {
+        mConfirmationDialog = new AlertDialog.Builder(this)
+                .setView(R.layout.call_forwarding_confirmation_dialog)
                 // Intentionally swapping the positive and negative buttons here per UX design, so
                 // the primary (highlighted/filled) button is the default safe action (canceling the
                 // call forwarding USSD code) and the secondary button is the dangerous action
                 // (proceeding with call forwarding).
                 .setNegativeButton(R.string.call_forwarding_confirmation_dialog_proceed_button,
                         (dialog, which) -> {
-                            resultReceiver.send(UiConstants.DIALOG_RESULT_OK, null);
+                            sendResult(UiConstants.DIALOG_RESULT_OK);
                             finish();
                         })
                 .setPositiveButton(android.R.string.cancel, (dialog, which) -> {
-                    resultReceiver.send(UiConstants.DIALOG_RESULT_CANCEL, null);
+                    sendResult(UiConstants.DIALOG_RESULT_CANCEL);
                     finish();
                 })
                 .setOnCancelListener(dialog -> {
-                    resultReceiver.send(UiConstants.DIALOG_RESULT_DISMISSED, null);
+                    sendResult(UiConstants.DIALOG_RESULT_DISMISSED);
                     finish();
                 })
                 .create();
 
-        confirmationDialog.setCanceledOnTouchOutside(false);
-        confirmationDialog.show();
+        mConfirmationDialog.setCanceledOnTouchOutside(false);
+        mConfirmationDialog.show();
+    }
+
+    private void sendResult(int resultCode) {
+        if (!mResultSent && mResultReceiver != null) {
+            mResultSent = true;
+            mResultReceiver.send(resultCode, null);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (mConfirmationDialog != null && mConfirmationDialog.isShowing()) {
+            mConfirmationDialog.dismiss();
+        }
+        if (!isChangingConfigurations()) {
+            sendResult(UiConstants.DIALOG_RESULT_DISMISSED);
+        }
     }
 
     @Override
