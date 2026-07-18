@@ -16,14 +16,16 @@
 
 package com.android.server.telecom.tests;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.net.Uri;
 
-import androidx.test.filters.SmallTest;
-
 import com.android.server.telecom.MmiUtils;
+
+import androidx.test.filters.SmallTest;
 
 import org.junit.After;
 import org.junit.Before;
@@ -97,5 +99,37 @@ public class MmiUtilsTest extends TelecomTestCase {
             b.scheme("tel").opaquePart(s);
             assertFalse(mMmiUtils.isDangerousMmiOrVerticalCode(b.build()));
         }
+    }
+
+    @SmallTest
+    @Test
+    public void testGetMmiCodeAction() {
+        // Activation
+        Uri activation = Uri.fromParts("tel", "*67#", null);
+        assertEquals(MmiUtils.ACTION_ACTIVATE, MmiUtils.getMmiCodeAction(activation));
+
+        // Deactivation
+        Uri deactivation = Uri.fromParts("tel", "#67#", null);
+        assertEquals(MmiUtils.ACTION_DEACTIVATE, MmiUtils.getMmiCodeAction(deactivation));
+
+        // Interrogation
+        Uri interrogation = Uri.fromParts("tel", "*#67#", null);
+        assertEquals(MmiUtils.ACTION_INTERROGATE, MmiUtils.getMmiCodeAction(interrogation));
+
+        // Registration
+        Uri registration = Uri.fromParts("tel", "**61*1234567*11*42#", null);
+        assertEquals(MmiUtils.ACTION_REGISTER, MmiUtils.getMmiCodeAction(registration));
+
+        // Erasure
+        Uri erasure = Uri.fromParts("tel", "##67#", null);
+        assertEquals(MmiUtils.ACTION_ERASURE, MmiUtils.getMmiCodeAction(erasure));
+
+        // Non-MMI
+        Uri nonMmi = Uri.fromParts("tel", "88849", null);
+        assertNull(MmiUtils.getMmiCodeAction(nonMmi));
+
+        // Blank dial string (with whitespace)
+        Uri blank = Uri.fromParts("tel", " ", null);
+        assertNull(MmiUtils.getMmiCodeAction(blank));
     }
 }
