@@ -21,6 +21,12 @@
     android:fitsSystemWindows="true"
     tools:context="com.android.server.telecom.testapps.localvoicemail.VoicemailListActivity">
 
+    <Button
+        android:id="@+id/toggle_localvoicemailservice"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Toggle Service" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/voicemail_recycler_view"
         android:layout_width="match_parent"

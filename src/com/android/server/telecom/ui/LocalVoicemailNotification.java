@@ -32,10 +32,12 @@ import android.telecom.TelecomManager;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.TextUtils;
+import android.telephony.PhoneNumberUtils;
 import android.text.style.ForegroundColorSpan;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.server.telecom.AppLabelProxy;
+import com.android.server.telecom.TelephonyUtil;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallsManagerListenerBase;
@@ -159,10 +161,9 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
      * @param call the call to post notification for.
      */
     private void enqueueVoicemailNotification(Call call) {
+        final String packageName = mLocalVoicemailController.getActiveLocalVoicemailService(call);
         mAsyncTaskExecutor.execute(() -> {
             Icon contactPhotoIcon = makePersonIcon();
-
-            String packageName = mLocalVoicemailController.getActiveLocalVoicemailService();
             showLocalVoicemailProcessingNotification(call.getId(),
                     call.getAssociatedUser(), call.getCallerDisplayName(),
                     call.getHandle(), call.getHandlePresentation(), contactPhotoIcon,
@@ -188,7 +189,7 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
     private void enqueueSendToVoicemailNotification(Call call) {
         mAsyncTaskExecutor.execute(() -> {
             Icon contactPhotoIcon = makePersonIcon();
-            String packageName = mLocalVoicemailController.getActiveLocalVoicemailService();
+            String packageName = mLocalVoicemailController.getActiveLocalVoicemailService(call);
             showSendToVoicemailNotification(call.getId(),
                     call.getAssociatedUser(), call.getCallerDisplayName(),
                     call.getHandle(), call.getHandlePresentation(), contactPhotoIcon,
@@ -217,16 +218,20 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
         CharSequence title = TelecomResourceId.getString(mContext,
                 "notification_local_voicemail_title");
 
+        String resolvedCallerName = callerName;
+        if (callerPresentation == TelecomManager.PRESENTATION_ALLOWED
+                && TextUtils.isEmpty(resolvedCallerName)) {
+            resolvedCallerName = getFormattedPhoneNumber(callerAddress);
+        }
+
         CharSequence contentText;
-        if (TextUtils.isEmpty(callerName) ||
-                callerPresentation != TelecomManager.PRESENTATION_ALLOWED) {
+        if (callerPresentation != TelecomManager.PRESENTATION_ALLOWED) {
             contentText = TelecomResourceId.getString(mContext,
                     "notification_send_to_voicemail_unknown_details", appName);
         } else {
             contentText = TelecomResourceId.getString(mContext,
                     "notification_send_to_voicemail_details",
-
-                    appName, callerName);
+                    appName, resolvedCallerName);
         }
 
         // Content of the public notification with the caller name removed.
@@ -299,6 +304,12 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
         Log.i(this, "showLocalVoicemailProcessingNotification; callid=%s, hasPhoto=%b", callId,
                 photoIcon != null);
 
+        String resolvedCallerName = callerName;
+        if (callerPresentation == TelecomManager.PRESENTATION_ALLOWED
+                && TextUtils.isEmpty(resolvedCallerName)) {
+            resolvedCallerName = getFormattedPhoneNumber(callerAddress);
+        }
+
         String appName = "";
         if (appPackageName != null) {
             appName = mAppLabelProxy.getAppLabel(appPackageName, userHandle).toString();
@@ -321,7 +332,8 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
         PendingIntent pickupPendingIntent = PendingIntent.getBroadcast(mContext, 0, pickupIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Person person = makePerson(callerName, callerAddress, callerPresentation, photoIcon);
+        Person person = makePerson(
+                resolvedCallerName, callerAddress, callerPresentation, photoIcon);
 
         // Call Style notification requires a full screen intent, so we'll just link in a null
         // pending intent
@@ -332,13 +344,12 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
         CharSequence title = TelecomResourceId.getString(mContext,
                 "notification_local_voicemail_title");
         CharSequence contentText;
-        if (TextUtils.isEmpty(callerName) ||
-                callerPresentation != TelecomManager.PRESENTATION_ALLOWED) {
+        if (callerPresentation != TelecomManager.PRESENTATION_ALLOWED) {
             contentText = TelecomResourceId.getString(mContext,
                     "notification_local_voicemail_unknown_details", appName);
         } else {
             contentText = TelecomResourceId.getString(mContext,
-                    "notification_local_voicemail_details", appName, callerName);
+                    "notification_local_voicemail_details", appName, resolvedCallerName);
         }
         CharSequence publicContentText = TelecomResourceId.getString(mContext,
                 "notification_local_voicemail_public_details", appName);
@@ -411,6 +422,20 @@ public class LocalVoicemailNotification extends CallsManagerListenerBase
                 Log.e(this, e, "Notification post failed.");
             }
         }
+    }
+
+    private String getFormattedPhoneNumber(Uri callerAddress) {
+        if (callerAddress == null) {
+            return "";
+        }
+        String number = callerAddress.getSchemeSpecificPart();
+        String scheme = callerAddress.getScheme();
+        if (PhoneAccount.SCHEME_TEL.equals(scheme)) {
+            String countryIso = TelephonyUtil.getCurrentCountryIso(mContext);
+            String formatted = PhoneNumberUtils.formatNumber(number, countryIso);
+            return formatted != null ? formatted : number;
+        }
+        return number;
     }
 
     private Icon makePersonIcon() {

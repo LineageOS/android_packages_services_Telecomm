@@ -79,6 +79,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     private ScheduledExecutorService mMockScheduledExecutorService;
     @Mock
     private TelecomSystem.SyncRoot mMockLock;
+    @Mock private ILocalVoicemailService mILocalVoicemailService;
 
     private LocalVoicemailController mController;
     private static final String PACKAGE_NAME = "com.android.server.telecom.tests";
@@ -89,21 +90,44 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     public void setUp() throws Exception {
         super.setUp();
         when(mMockCallsManagerAdapter.getCurrentUserHandle()).thenReturn(USER_HANDLE);
+
+        // Setup default enabled service
+        PackageManager pm = mContext.getPackageManager();
+        List<ResolveInfo> resolveInfos = new ArrayList<>();
+        ResolveInfo ri = new ResolveInfo();
+        ri.serviceInfo = new ServiceInfo();
+        ri.serviceInfo.packageName = PACKAGE_NAME;
+        ri.serviceInfo.name = "LocalVoicemailService";
+        ri.serviceInfo.enabled = true;
+        resolveInfos.add(ri);
+        doReturn(resolveInfos).when(pm).queryIntentServices(any(Intent.class), anyInt());
+        doReturn(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+                .when(pm).getComponentEnabledSetting(any(ComponentName.class));
+        mComponentContextFixture.addLocalVoicemailService(new ComponentName(PACKAGE_NAME,
+                        "LocalVoicemailService"), mILocalVoicemailService);
+        when(mILocalVoicemailService.asBinder()).thenReturn(mock(IBinder.class));
+
         mController = new LocalVoicemailController(mMockCallsManagerAdapter, mContext,
                 mMockScheduledExecutorService, mMockLock, PACKAGE_NAME);
+    }
+
+    private Call createMockCall() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getAssociatedUser()).thenReturn(USER_HANDLE);
+        return mockCall;
     }
 
     @SmallTest
     @Test
     public void testIsEligibleForLocalVoicemail() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         java.util.Set<Call> calls = new java.util.HashSet<>();
         calls.add(mockCall);
 
         assertTrue(LocalVoicemailController.isEligibleForLocalVoicemail(mockCall, calls));
         assertFalse(LocalVoicemailController.isEligibleForLocalVoicemail(null, calls));
 
-        Call mockCall2 = mock(Call.class);
+        Call mockCall2 = createMockCall();
         calls.add(mockCall2);
         assertFalse(LocalVoicemailController.isEligibleForLocalVoicemail(mockCall, calls));
     }
@@ -120,7 +144,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallAddedEligible() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -135,7 +159,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testAnswerForLocalVoicemail() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -154,11 +178,11 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallAddedNotEligible() {
-        Call mockCall1 = mock(Call.class);
+        Call mockCall1 = createMockCall();
         when(mockCall1.isExternalCall()).thenReturn(false);
         mController.onCallAdded(mockCall1);
 
-        Call mockCall2 = mock(Call.class);
+        Call mockCall2 = createMockCall();
         when(mockCall2.isExternalCall()).thenReturn(false);
         mController.onCallAdded(mockCall2);
 
@@ -169,7 +193,8 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallStateChangedSameState() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
+        mController.onCallAdded(mockCall);
         mController.onCallStateChanged(mockCall, CallState.RINGING, CallState.RINGING);
         verify(mMockScheduledExecutorService, never()).schedule(any(Runnable.class), anyLong(),
                 any());
@@ -223,7 +248,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallRemoved() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -241,7 +266,12 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallStateChangedToLocalVoicemail() {
-        Call mockCall = setupCallForBinding();
+        Call mockCall = createMockCall();
+        when(mockCall.isExternalCall()).thenReturn(false);
+        when(mockCall.getState()).thenReturn(CallState.RINGING);
+        when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
+                .thenReturn(Duration.ofSeconds(10));
+        mController.onCallAdded(mockCall);
 
         mController.onCallStateChanged(mockCall, CallState.RINGING, CallState.LOCAL_VOICEMAIL);
         // Just logs, no other side effects to verify yet.
@@ -284,7 +314,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallStateChangedToDisconnected() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -300,11 +330,12 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallStateChangedRinging() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
                 .thenReturn(Duration.ofSeconds(10));
 
+        mController.onCallAdded(mockCall);
         mController.onCallStateChanged(mockCall, CallState.NEW, CallState.RINGING);
         verify(mMockScheduledExecutorService).schedule(any(Runnable.class), eq(10L),
                 eq(TimeUnit.SECONDS));
@@ -326,7 +357,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnAudioModeChangedStartVoicemail() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -352,7 +383,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testPerformLocalVoicemailCorrectnessCheck() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -363,7 +394,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
         mController.onCallAdded(mockCall);
         // mCall is now mockCall
 
-        Call mockCall2 = mock(Call.class);
+        Call mockCall2 = createMockCall();
         when(mockCall2.isExternalCall()).thenReturn(false);
         when(mockCall2.isActiveFocus()).thenReturn(true);
         mController.onCallAdded(mockCall2);
@@ -376,7 +407,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnCallAddedExternal() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(true);
         mController.onCallAdded(mockCall);
         verify(mMockScheduledExecutorService, never()).schedule(any(Runnable.class), anyLong(),
@@ -386,7 +417,9 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testOnExternalCallChanged() {
-        mController.onExternalCallChanged(mock(Call.class), true);
+        Call mockCall = createMockCall();
+        mController.onCallAdded(mockCall);
+        mController.onExternalCallChanged(mockCall, true);
         // Should trigger correctness check, which returns early because mCall is null
     }
 
@@ -500,7 +533,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     }
 
     private Call setupCallForBinding() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -535,7 +568,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testLocalVoicemailServiceAdapter() throws Exception {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
         when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
@@ -555,7 +588,7 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testDump() {
-        Call mockCall = mock(Call.class);
+        Call mockCall = createMockCall();
         when(mockCall.getId()).thenReturn("call1");
         when(mockCall.isExternalCall()).thenReturn(false);
         when(mockCall.getState()).thenReturn(CallState.RINGING);
