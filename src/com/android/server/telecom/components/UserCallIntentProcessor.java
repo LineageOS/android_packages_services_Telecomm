@@ -138,8 +138,8 @@ public class UserCallIntentProcessor {
         // VOIP app will initiate the call themselves via {@link TelecomManager#addCall}.
         if (isProcessingCallbackAction(handle, intent)) {
             try {
-                int uid = mContext.getPackageManager().getPackageUid(
-                        callingPackageName, PackageManager.PackageInfoFlags.of(0));
+                int uid = UserUtil.getPackageManagerFromUserHandler(mContext, mUserHandle)
+                        .getPackageUid(callingPackageName, PackageManager.PackageInfoFlags.of(0));
                 TelecomSystem.getInstance().getMetricsController().getEventStats().log(
                         new CriticalEvent(
                                 EventStats.ID_CALL_BACK, uid,
