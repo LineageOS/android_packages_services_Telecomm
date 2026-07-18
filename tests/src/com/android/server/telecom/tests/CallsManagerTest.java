@@ -4721,6 +4721,51 @@ public class CallsManagerTest extends TelecomTestCase {
                 eq(true), eq(result));
     }
 
+    @SmallTest
+    @Test
+    public void testHasManagedRingingOrSimulatedRingingCall_SkipsSelfManaged() {
+        when(mFeatureFlags.skipSelfManagedInGetFirstCallWithState()).thenReturn(true);
+
+        // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
+
+        // Verify it is the foreground call
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 2. Search for managed ringing call.
+        // The foreground call (selfManagedCall) should be skipped, so it should return false.
+        assertFalse(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+
+        // 3. Add a managed call in RINGING state. It will be second in mRingingCalls.
+        Call managedCall = addSpyCall(SIM_1_HANDLE, CallState.RINGING);
+
+        // Verify self-managed call is still the foreground call (due to LinkedHashSet
+        // insertion order)
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 4. Search again.
+        // The foreground call (selfManagedCall) is skipped, but it should find the
+        // managedCall in the list and return true.
+        assertTrue(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+    }
+
+    @SmallTest
+    @Test
+    public void testHasManagedRingingOrSimulatedRingingCall_FlagDisabled() {
+        when(mFeatureFlags.skipSelfManagedInGetFirstCallWithState()).thenReturn(false);
+
+        // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
+
+        // Verify it is the foreground call
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 2. Search for managed ringing call.
+        // With flag disabled, the foreground call (selfManagedCall) is NOT skipped,
+        // so it matches and returns true.
+        assertTrue(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+    }
+
     protected interface Condition {
         Object expected();
         Object actual();
