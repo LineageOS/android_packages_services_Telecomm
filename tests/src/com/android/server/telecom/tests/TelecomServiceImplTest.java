@@ -3374,7 +3374,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 mock(LocalVoicemailController.class);
         when(mFakeCallsManager.getLocalVoicemailController())
                 .thenReturn(mockLocalVoicemailController);
-        when(mockLocalVoicemailController.getActiveLocalVoicemailService())
+        when(mockLocalVoicemailController.getActiveLocalVoicemailService(any(UserHandle.class)))
                 .thenReturn("pkg/cls");
         doReturn(PackageManager.PERMISSION_GRANTED).when(mContext).checkCallingOrSelfPermission(
                 eq(Manifest.permission.READ_PRIVILEGED_PHONE_STATE));

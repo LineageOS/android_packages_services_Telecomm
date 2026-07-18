@@ -2926,11 +2926,12 @@ public class TelecomServiceImpl {
                 Log.startSession("TSI.iLVS", Log.getPackageAbbreviation(callingPackage));
                 mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
                         "READ_PRIVILEGED_PHONE_STATE required.");
+                UserHandle callingUser = Binder.getCallingUserHandle();
+                long token = Binder.clearCallingIdentity();
                 // NOTE: This DOES NOT sync on `mLock` since we are just getting a single
                 // value from `LocalVoicemailController`.
-                long token = Binder.clearCallingIdentity();
                 try {
-                    return getLocalVoicemailSupported();
+                    return getLocalVoicemailSupported(callingUser);
                 } finally {
                     Binder.restoreCallingIdentity(token);
                 }
@@ -2952,10 +2953,14 @@ public class TelecomServiceImpl {
             Log.startSession("TSI.iLVS", Log.getPackageAbbreviation(callingPackage));
             try {
                 enforceModifyPermission();
+                if (phoneAccountHandle == null) {
+                    throw new IllegalArgumentException("phoneAccountHandle cannot be null.");
+                }
                 synchronized (mLock) {
+                    UserHandle userHandle = phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -2983,9 +2988,11 @@ public class TelecomServiceImpl {
                 enforceModifyPermission();
                 synchronized (mLock) {
                     enforceModifyPermission();
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -3014,9 +3021,11 @@ public class TelecomServiceImpl {
                 mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
                         "READ_PRIVILEGED_PHONE_STATE required.");
                 synchronized (mLock) {
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -3046,14 +3055,15 @@ public class TelecomServiceImpl {
                 PhoneAccountHandle phoneAccountHandle) {
             try {
                 Log.startSession("TSI.iLVE", Log.getPackageAbbreviation(callingPackage));
-
+                mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
+                        "READ_PRIVILEGED_PHONE_STATE required.");
                 synchronized (mLock) {
-                    if (!getLocalVoicemailSupported()) {
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
+                    if (!getLocalVoicemailSupported(userHandle)) {
                         throw new IllegalArgumentException("Local voicemail is disabled.");
                     }
 
-                    mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
-                            "READ_PRIVILEGED_PHONE_STATE required.");
                     long token = Binder.clearCallingIdentity();
                     try {
                         return mPhoneAccountRegistrar.getLocalVoicemailTimeout(phoneAccountHandle)
@@ -3554,14 +3564,14 @@ public class TelecomServiceImpl {
      * Determines whether the local voicemail service is supported on this device.
      * @return {@code true} if local voicemail is supported, {@code false} otherwise.
      */
-    private boolean getLocalVoicemailSupported() {
+    private boolean getLocalVoicemailSupported(UserHandle userHandle) {
 
             LocalVoicemailController localVoicemailController =
                     mCallsManager.getLocalVoicemailController();
             if (localVoicemailController == null) {
                 return false;
             }
-            return localVoicemailController.getActiveLocalVoicemailService() != null;
+            return localVoicemailController.getActiveLocalVoicemailService(userHandle) != null;
     }
 
     public TelecomServiceImpl(

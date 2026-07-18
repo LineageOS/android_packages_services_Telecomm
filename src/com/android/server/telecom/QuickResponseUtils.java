@@ -21,6 +21,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.util.Log;
 
+import com.android.internal.telecom.flags.Flags;
+
 /**
  * Utils class that exposes some helper routines to used to manage the QuickResponses
  */
@@ -42,12 +44,29 @@ public class QuickResponseUtils {
     public static final String KEY_CANNED_RESPONSE_PREF_3 = "canned_response_pref_3";
     public static final String KEY_CANNED_RESPONSE_PREF_4 = "canned_response_pref_4";
 
+    public static final String AUTHORITY_LEGACY_RESPONSES =
+            "com.android.server.telecom.legacy.responses";
+    public static final String METHOD_GET_LEGACY_RESPONSES = "getLegacyResponses";
+
     public static final String ACTION_UPDATE_CANNED_TEXT_MESSAGES =
             "com.android.server.telecom.ACTION_UPDATE_CANNED_TEXT_MESSAGES";
     public static final String EXTRA_CANNED_RESPONSE_1 = "canned_response_1";
     public static final String EXTRA_CANNED_RESPONSE_2 = "canned_response_2";
     public static final String EXTRA_CANNED_RESPONSE_3 = "canned_response_3";
     public static final String EXTRA_CANNED_RESPONSE_4 = "canned_response_4";
+
+    /**
+     * Helper routine to save 4 quick response strings into SharedPreferences.
+     */
+    private static void saveQuickResponses(SharedPreferences prefs, String resp1, String resp2,
+            String resp3, String resp4) {
+        final SharedPreferences.Editor editor = prefs.edit();
+        editor.putString(KEY_CANNED_RESPONSE_PREF_1, resp1);
+        editor.putString(KEY_CANNED_RESPONSE_PREF_2, resp2);
+        editor.putString(KEY_CANNED_RESPONSE_PREF_3, resp3);
+        editor.putString(KEY_CANNED_RESPONSE_PREF_4, resp4);
+        editor.apply();
+    }
 
     /**
      * As of L, QuickResponses were moved from Telephony to Telecom. Because of
@@ -80,40 +99,78 @@ public class QuickResponseUtils {
         }
         Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - No local QuickResponses");
 
-        // Due to splitting Telecom and TelecomUi into separate processes, the Telecom
-        // process cannot directly access private SharedPreferences belonging to TelecomUi.
-        // This is intended to be run from the TelecomUi context to migrate any existing
-        // user-defined QuickResponses from Telecom to TelecomUi, attempting to preserve
-        // the user's saved responses.
-        Context telecomContext = null;
-        try {
-            telecomContext = context.createPackageContext(PACKAGE_NAME_TELECOM, 0);
-        } catch (PackageManager.NameNotFoundException e) {
-            Log.e(LOG_TAG, "maybeMigrateLegacyQuickResponses() - Can't find Telecom package.", e);
-        }
+        if (Flags.migrateQuickResponsesToTelecomUi()) {
+            // ContentProvider migration: allows unprivileged TelecomUi to pull legacy
+            // user-defined QuickResponses cross-process from system-privileged Telecom.
+            try {
+                android.net.Uri uri = android.net.Uri.parse(
+                        "content://" + AUTHORITY_LEGACY_RESPONSES);
+                android.os.Bundle result = context.getContentResolver().call(
+                        uri, METHOD_GET_LEGACY_RESPONSES, null, null);
+                if (result != null && result.containsKey(KEY_CANNED_RESPONSE_PREF_1)) {
+                    Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
+                            + "Using Telecom QuickResponses via Provider.");
+                    String resp1 = result.getString(KEY_CANNED_RESPONSE_PREF_1,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_1"));
+                    String resp2 = result.getString(KEY_CANNED_RESPONSE_PREF_2,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_2"));
+                    String resp3 = result.getString(KEY_CANNED_RESPONSE_PREF_3,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_3"));
+                    String resp4 = result.getString(KEY_CANNED_RESPONSE_PREF_4,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_4"));
 
-        if (telecomContext != null) {
-            Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - Using Telecom QuickResponses.");
-            final SharedPreferences oldPrefs = telecomContext.getSharedPreferences(
-                    SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
-            if (oldPrefs.contains(KEY_CANNED_RESPONSE_PREF_1)) {
-                String cannedResponse1 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_1,
-                        TelecomResourceId.getString(context, "respond_via_sms_canned_response_1"));
-                String cannedResponse2 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_2,
-                        TelecomResourceId.getString(context, "respond_via_sms_canned_response_2"));
-                String cannedResponse3 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_3,
-                        TelecomResourceId.getString(context, "respond_via_sms_canned_response_3"));
-                String cannedResponse4 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_4,
-                        TelecomResourceId.getString(context, "respond_via_sms_canned_response_4"));
+                    saveQuickResponses(prefs, resp1, resp2, resp3, resp4);
+                    return;
+                }
+            } catch (IllegalArgumentException | SecurityException e) {
+                Log.e(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
+                        + "Provider error during migration.", e);
+            } catch (Exception e) {
+                // Catch-all to guarantee security or IPC failures never crash caller during boot.
+                Log.e(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
+                        + "Failed to pull via ContentProvider.", e);
+            }
+        } else {
+            // Due to splitting Telecom and TelecomUi into separate processes, the Telecom
+            // process cannot directly access private SharedPreferences belonging to TelecomUi.
+            // This is intended to be run from the TelecomUi context to migrate any existing
+            // user-defined QuickResponses from Telecom to TelecomUi, attempting to preserve
+            // the user's saved responses.
+            Context telecomContext = null;
+            try {
+                telecomContext = context.createPackageContext(PACKAGE_NAME_TELECOM, 0);
+            } catch (PackageManager.NameNotFoundException e) {
+                Log.e(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
+                        + "Can't find Telecom package.", e);
+            }
 
-                // Write them into Telecom SharedPreferences.
-                final SharedPreferences.Editor editor = prefs.edit();
-                editor.putString(KEY_CANNED_RESPONSE_PREF_1, cannedResponse1);
-                editor.putString(KEY_CANNED_RESPONSE_PREF_2, cannedResponse2);
-                editor.putString(KEY_CANNED_RESPONSE_PREF_3, cannedResponse3);
-                editor.putString(KEY_CANNED_RESPONSE_PREF_4, cannedResponse4);
-                editor.commit();
-                return;
+            if (telecomContext != null) {
+                Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
+                        + "Using Telecom QuickResponses.");
+                final SharedPreferences oldPrefs = telecomContext.getSharedPreferences(
+                        SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
+                if (oldPrefs.contains(KEY_CANNED_RESPONSE_PREF_1)) {
+                    String cannedResponse1 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_1,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_1"));
+                    String cannedResponse2 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_2,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_2"));
+                    String cannedResponse3 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_3,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_3"));
+                    String cannedResponse4 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_4,
+                            TelecomResourceId.getString(
+                                    context, "respond_via_sms_canned_response_4"));
+
+                    saveQuickResponses(prefs, cannedResponse1, cannedResponse2,
+                            cannedResponse3, cannedResponse4);
+                    return;
+                }
             }
         }
 

@@ -5121,8 +5121,19 @@ public class CallsManager extends Call.ListenerBase
         for (int currentState : states) {
             // check the foreground first
             Call foregroundCall = getForegroundCall();
-            if (foregroundCall != null && foregroundCall.getState() == currentState) {
-                return foregroundCall;
+            if (mFeatureFlags.skipSelfManagedInGetFirstCallWithState()) {
+                if (foregroundCall != null
+                        && foregroundCall.getState() == currentState
+                        && !Objects.equals(callToSkip, foregroundCall)
+                        && foregroundCall.getParentCall() == null
+                        && !foregroundCall.isExternalCall()
+                        && !(skipSelfManaged && foregroundCall.isSelfManaged())) {
+                    return foregroundCall;
+                }
+            } else {
+                if (foregroundCall != null && foregroundCall.getState() == currentState) {
+                    return foregroundCall;
+                }
             }
 
             for (Call call : mCalls) {

@@ -23,6 +23,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.media.AudioManager;
 import android.os.Binder;
@@ -191,6 +192,7 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
     // because of call concurrency.
     private final Set<Call> mCalls = new ArraySet();
     private final Set<LocalVoicemailListener> mLocalVoicemailListeners = new ArraySet<>();
+    private final Map<Call, String> mCachedServicePackages = new ArrayMap<>();
 
     /**
      * This call is pending local voicemail processing; this is set as soon as we set the timeout
@@ -223,16 +225,19 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
      */
     @Override
     public void onAudioModeChanged(int audioMode) {
-        if (getActiveLocalVoicemailService() == null) {
+        if (mCall == null) {
             return;
         }
-        if (audioMode == AudioManager.MODE_CALL_REDIRECT && mCall != null) {
+        if (getActiveLocalVoicemailService(mCall) == null) {
+            return;
+        }
+        if (audioMode == AudioManager.MODE_CALL_REDIRECT) {
             // We have a pending local voicemail call and the mode just changed to call redirect, so
             // start the local voicemail service.
             Log.i(this, "handleAudioModeChange: %s - starting local voicemail",
                     AudioModeTracker.audioModeToString(audioMode));
             maybeBindLocalVoicemailService();
-        } else if (mCall != null && mConnection != null) {
+        } else if (mConnection != null) {
             // If the audio mode changes to something other than `MODE_CALL_REDIRECT` while we are
             // in local voicemail mode, we need to stop local voicemail immediately.
             Log.i(this, "handleAudioModeChange: %s - stopping voicemail for call %s",
@@ -246,9 +251,13 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
      */
     @Override
     public void onCallAdded(Call call) {
-        if (getActiveLocalVoicemailService() == null) {
+        // Query the active local VM service and cache it for this call if found.
+        String service = queryActiveLocalVoicemailService(call);
+        if (service == null) {
             return;
         }
+        mCachedServicePackages.put(call, service);
+
         if (call.isExternalCall()) {
             // External calls don't impact local vm
             return;
@@ -268,7 +277,7 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
 
     @Override
     public void onExternalCallChanged(Call call, boolean isExternalCall) {
-        if (getActiveLocalVoicemailService() == null) {
+        if (getActiveLocalVoicemailService(call) == null) {
             return;
         }
         performLocalVoicemailCorrectnessCheck();
@@ -277,10 +286,11 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
     @Override
     public void onCallRemoved(Call call){
         mCalls.remove(call);
-        if (getActiveLocalVoicemailService() == null) {
+        if (getActiveLocalVoicemailService(call) == null) {
             return;
         }
         maybeCleanupCall(call);
+        mCachedServicePackages.remove(call);
     }
 
     /**
@@ -296,7 +306,7 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
      */
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
-        if (getActiveLocalVoicemailService() == null || oldState == newState) {
+        if (getActiveLocalVoicemailService(call) == null || oldState == newState) {
             return;
         }
         if (mCall == null && newState == CallState.RINGING) {
@@ -326,17 +336,108 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
         }
     }
 
+    private boolean isServiceEnabled(String packageName, UserHandle userHandle) {
+        if (userHandle == null) {
+            return false;
+        }
+        Intent intent = new Intent(LocalVoicemailService.SERVICE_INTERFACE);
+        intent.setPackage(packageName);
+
+        Context userContext = mContext.createContextAsUser(userHandle, 0);
+        PackageManager packageManager = userContext.getPackageManager();
+        List<ResolveInfo> entries = packageManager.queryIntentServices(intent, 0);
+        if (entries.isEmpty()) {
+            return false;
+        }
+
+        ResolveInfo entry = entries.get(0);
+        if (entry.serviceInfo == null) {
+            return false;
+        }
+
+        ComponentName componentName =
+                new ComponentName(entry.serviceInfo.packageName, entry.serviceInfo.name);
+
+        try {
+            int componentEnabledState = packageManager.getComponentEnabledSetting(componentName);
+
+            if (componentEnabledState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return true;
+            }
+
+            if (componentEnabledState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                return entry.serviceInfo.isEnabled();
+            }
+        } catch (IllegalArgumentException e) {
+            // Component not found
+            return false;
+        }
+
+        return false;
+    }
+
     /**
      * Determines the active local voicemail service, taking into account the test override.
      *
      * @return The package name of the active local voicemail service.
      */
     public @Nullable String getActiveLocalVoicemailService() {
+        return getActiveLocalVoicemailService(mCallsManagerAdapter.getCurrentUserHandle());
+    }
+
+    /**
+     * Determines the active local voicemail service for the specified user,
+     * taking into account the test override.
+     *
+     * @param userHandle The user handle.
+     * @return The package name of the active local voicemail service.
+     */
+    public @Nullable String getActiveLocalVoicemailService(UserHandle userHandle) {
+        String packageName;
         if (mTestLocalVoicemailService != null) {
-            return mTestLocalVoicemailService;
+            packageName = mTestLocalVoicemailService;
+        } else {
+            packageName = TextUtils.isEmpty(mPackageName) ? null : mPackageName;
         }
 
-        return TextUtils.isEmpty(mPackageName) ? null : mPackageName;
+        if (packageName == null) {
+            return null;
+        }
+
+        if (!isServiceEnabled(packageName, userHandle)) {
+            Log.i(this, "getActiveLocalVoicemailService: service %s is disabled for user %s",
+                    packageName, userHandle);
+            return null;
+        }
+
+        return packageName;
+    }
+
+    /**
+     * Determines the active local voicemail service for the specified call,
+     * taking into account the test override.
+     *
+     * @param call The call.
+     * @return The package name of the active local voicemail service.
+     */
+    public @Nullable String getActiveLocalVoicemailService(Call call) {
+        if (call == null) {
+            return getActiveLocalVoicemailService();
+        }
+        return mCachedServicePackages.get(call);
+    }
+
+    /**
+     * Given a call, finds the local voicemail service associated with the call's user and returns
+     * it.
+     * @param call The call to check.
+     * @return The package name of the local VM service to use for this call.
+     */
+    private @Nullable String queryActiveLocalVoicemailService(Call call) {
+        if (call == null) {
+            return getActiveLocalVoicemailService();
+        }
+        return getActiveLocalVoicemailService(call.getAssociatedUser());
     }
 
     public void addListener(LocalVoicemailListener localVoicemailListener) {
@@ -510,14 +611,24 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
      * @return {@code true} if the binding was successful, {@code false} otherwise.
      */
     private boolean maybeBindLocalVoicemailService() {
+        if (mCall == null) {
+            return false;
+        }
         if (mConnection != null) {
             Log.i(this, "maybeBindLocalVoicemailService: already bound");
             return false;
         }
 
+        String activeService = getActiveLocalVoicemailService(mCall);
+        if (activeService == null) {
+            Log.w(this, "maybeBindLocalVoicemailService: no active service; terminating");
+            stopLocalVoicemail();
+            return false;
+        }
+
         mConnection = new LocalVoicemailServiceConnection();
-        boolean bound = bindLocalVoicemailService(getActiveLocalVoicemailService(),
-                mCallsManagerAdapter.getCurrentUserHandle());
+        boolean bound = bindLocalVoicemailService(activeService,
+                mCall.getAssociatedUser());
         Log.i(this, "maybeBindLocalVoicemailService: bound=%s", bound ? "true" : "false");
         if (!bound) {
             Log.w(this, "maybeBindLocalVoicemailService: binding failed; terminating local vm");
@@ -577,13 +688,13 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
      * a call.
      */
     private void handleServiceConnected(ILocalVoicemailService service) {
-        mAdapter = new LocalVoicemailServiceAdapter(getActiveLocalVoicemailService());
-
         if (mCall == null) {
             Log.i(this, "handleServiceConnected: no longer in local VM; stop!");
             stopLocalVoicemail();
             return;
         }
+        mAdapter = new LocalVoicemailServiceAdapter(getActiveLocalVoicemailService(mCall));
+
         try {
             Log.i(this, "handleServiceConnected: handleServiceConnected");
             // Add adapter for communication back from the local voicemail service to Telecom.
@@ -627,8 +738,9 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
         if (mConnection != null) {
             notifyLocalVoicemailStopped(call);
 
+            String activeService = getActiveLocalVoicemailService(call);
             Log.i(this, "maybeUnbindLocalVoicemailService - unbinding from %s",
-                    getActiveLocalVoicemailService());
+                    activeService);
             try {
                 mLocalLog.log("unbound");
                 mContext.unbindService(mConnection);
@@ -636,7 +748,7 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
                 mConnection = null;
             } catch (IllegalArgumentException e) {
                 Log.e(this, e, "maybeUnbindLocalVoicemailService: Exception when unbind %s",
-                        getActiveLocalVoicemailService());
+                        activeService);
             }
         } else {
             Log.w(this, "maybeUnbindLocalVoicemailService - already unbound");

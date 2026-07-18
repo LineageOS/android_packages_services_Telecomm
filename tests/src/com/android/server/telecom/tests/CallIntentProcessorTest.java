@@ -53,6 +53,8 @@ import com.android.server.telecom.DefaultDialerCache;
 import com.android.server.telecom.PhoneNumberUtilsAdapter;
 import com.android.server.telecom.TelephonyUtil;
 import com.android.server.telecom.ui.UiConstants;
+import com.android.server.telecom.metrics.TelecomMetricsController;
+import com.android.server.telecom.metrics.EventStats;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -92,11 +94,17 @@ public class CallIntentProcessorTest extends TelecomTestCase {
     private ComponentInfo mComponentInfo;
     @Mock
     private CompletableFuture<Call> mCallFuture;
+    @Mock
+    private TelecomMetricsController mTelecomMetricsController;
+    @Mock
+    private EventStats mEventStats;
+
     private CallIntentProcessor mCallIntentProcessor;
     private static final UserHandle PRIVATE_SPACE_USERHANDLE = new UserHandle(12);
     private static final String TEST_PACKAGE_NAME = "testPackageName";
     private static final Uri TEST_PHONE_NUMBER = Uri.parse("tel:1234567890");
     private static final Uri TEST_EMERGENCY_PHONE_NUMBER = Uri.parse("tel:911");
+    private static final int TEST_UID = 12345;
 
     @Override
     @Before
@@ -116,6 +124,9 @@ public class CallIntentProcessorTest extends TelecomTestCase {
         when(mCallsManager.startOutgoingCall(any(Uri.class), any(), any(Bundle.class),
                 any(UserHandle.class), any(Intent.class), anyString())).thenReturn(mCallFuture);
         when(mCallFuture.thenAccept(any())).thenReturn(CompletableFuture.completedFuture(null));
+        when(mCallsManager.getMetricsController()).thenReturn(mTelecomMetricsController);
+        when(mTelecomMetricsController.getEventStats()).thenReturn(mEventStats);
+        when(mPackageManager.getPackageUid(eq(TEST_PACKAGE_NAME), anyInt())).thenReturn(TEST_UID);
     }
 
     @Test
@@ -162,15 +173,27 @@ public class CallIntentProcessorTest extends TelecomTestCase {
                 UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
                 ResultReceiver.class);
 
+        // Verify dialog shown metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_SHOWN)));
+
         // Verify that startOutgoingCall is not called yet
         verify(mCallsManager, never()).startOutgoingCall(any(), any(), any(), any(), any(),
                 anyString());
 
         // Simulate user tapping the Forward Calls
-        receiver.send(Activity.RESULT_OK, null);
+        receiver.send(UiConstants.DIALOG_RESULT_OK, null);
 
         // Flush the handler associated with the ResultReceiver
         waitForHandlerAction(new Handler(Looper.getMainLooper()), 5000);
+
+        // Verify dialog OK metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_OK)));
 
         // Verify startOutgoingCall IS called
         verify(mCallsManager).startOutgoingCall(any(Uri.class), any(), any(Bundle.class),
@@ -200,11 +223,69 @@ public class CallIntentProcessorTest extends TelecomTestCase {
                 UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
                 ResultReceiver.class);
 
+        // Verify dialog shown metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_SHOWN)));
+
         // Simulate user tapping the Cancel button
-        receiver.send(Activity.RESULT_CANCELED, null);
+        receiver.send(UiConstants.DIALOG_RESULT_CANCEL, null);
 
         // Flush the handler associated with the ResultReceiver
         waitForHandlerAction(new Handler(Looper.getMainLooper()), 5000);
+
+        // Verify dialog Cancel metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_CANCEL)));
+
+        /// Verify that the call does not proceed as normal
+        verify(mCallsManager, never()).startOutgoingCall(any(), any(), any(), any(), any(),
+                anyString());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testDangerousCall_dialerPrivileged_callForwarding_DialogDismissed() {
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.setData(Uri.fromParts("tel", "*21*1234567#", null));
+        intent.putExtra(CallIntentProcessor.KEY_INITIATING_USER, UserHandle.CURRENT);
+
+        // Default dialer
+        when(mDefaultDialerCache.isDefaultOrSystemDialer(eq(TEST_PACKAGE_NAME),
+                anyInt())).thenReturn(true);
+
+        mCallIntentProcessor.processIntent(intent, TEST_PACKAGE_NAME);
+
+        // Verify that the dialog is launched via startActivityAsUser
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), eq(UserHandle.CURRENT));
+
+        // Extract the ResultReceiver
+        Intent dialogIntent = intentCaptor.getValue();
+        ResultReceiver receiver = dialogIntent.getParcelableExtra(
+                UiConstants.EXTRA_CALL_FORWARDING_CONFIRMATION_DIALOG_RESULT_RECEIVER,
+                ResultReceiver.class);
+
+        // Verify dialog shown metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_SHOWN)));
+
+        // Simulate user pressing the back button (dismissing the dialog)
+        receiver.send(UiConstants.DIALOG_RESULT_DISMISSED, null);
+
+        // Flush the handler associated with the ResultReceiver
+        waitForHandlerAction(new Handler(Looper.getMainLooper()), 5000);
+
+        // Verify dialog Dismissed metric is logged
+        verify(mEventStats).log(eq(new EventStats.CriticalEvent(
+                EventStats.ID_CALL_FORWARDING_CONFIRMATION_DIALOG,
+                TEST_UID,
+                EventStats.CAUSE_CALL_FORWARDING_DIALOG_DISMISSED)));
 
         /// Verify that the call does not proceed as normal
         verify(mCallsManager, never()).startOutgoingCall(any(), any(), any(), any(), any(),

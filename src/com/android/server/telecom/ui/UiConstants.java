@@ -71,4 +71,11 @@ public class UiConstants {
      */
     public static final String TELECOM_UI_ACCESS_PERMISSION =
         "com.android.telephonycore.permission.TELECOM_UI_ACCESS";
+
+    /**
+     * Call Forwarding Confirmation Dialog custom result codes for the ResultReceiver.
+     */
+    public static final int DIALOG_RESULT_OK = 1; // The "Forward calls" button is pressed.
+    public static final int DIALOG_RESULT_CANCEL = 2; // The dialog cancel button is pressed.
+    public static final int DIALOG_RESULT_DISMISSED = 3; // The device back button is pressed.
 }

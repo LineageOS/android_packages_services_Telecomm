@@ -295,6 +295,12 @@ android_app {
         "shim/src/com/android/server/telecom/components/UserCallActivity.java",
         "src/com/android/server/telecom/components/TelecomService.java",
         ":telecom-service-init-sources",
+        "src/com/android/server/telecom/LegacyQuickResponseProvider.java",
+        "src/com/android/server/telecom/QuickResponseUtils.java",
+    ],
+    static_libs: [
+        "telecom_module_bugfix_flags-java",
+        "telecom-resource-id-lib",
     ],
     libs: [
         "framework-annotations-lib",
@@ -349,6 +355,7 @@ android_app {
         "telecom-strings", // All strings and translations
         "telecom_flags_core_java_lib",
         "telecom_module_bugfix_flags-java",
+        "SettingsLibSettingsTheme",
     ],
     libs: [
         "framework-telecom.stubs.module_lib",
@@ -406,6 +413,7 @@ android_library {
     static_libs: [
         "telecom-resource-id-lib",
         "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
     ],
     libs: [
         "framework-annotations-lib",

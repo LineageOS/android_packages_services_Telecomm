@@ -360,6 +360,39 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         assertFalse(result);
     }
 
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testDeactivateMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "#21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testInterrogateMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "*#21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testErasureMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "##21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
     @SmallTest
     @Test
     public void testActionCallEmergencyCall() {
