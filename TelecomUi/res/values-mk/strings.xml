@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> не може да воспостави повик. Обидете се со друга апликација за пренасочување повици или контактирајте со програмерот за помош."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Воспоставен е итен повик"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Да се проследуваат вашите повици на друг телефонски број?"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ако ги проследувате вашите повици, дојдовните повици автоматски ќе се пренасочуваат на друг телефонски број"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Проследувајте повици"</string>
 </resources>

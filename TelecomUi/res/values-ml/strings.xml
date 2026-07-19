@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>-ന് കോൾ ചെയ്യാനാകുന്നില്ല. മറ്റൊരു \'കോൾ റീഡയറക്റ്റിംഗ് ആപ്പ്\' ഉപയോഗിച്ച് ട്രൈ ചെയ്യുകയോ സഹായത്തിനായി ഡെവലപ്പറെ ബന്ധപ്പെടുകയോ ചെയ്യുക."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"എമർജൻസി കോൾ ചെയ്തു"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"മറ്റൊരു ഫോൺ നമ്പറിലേക്ക് നിങ്ങളുടെ കോളുകൾ ഫോർവേഡ് ചെയ്യണോ?"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"നിങ്ങൾ കോളുകൾ ഫോർവേഡ് ചെയ്യുകയാണെങ്കിൽ, ഇൻകമിംഗ് കോളുകൾ മറ്റൊരു ഫോൺ നമ്പറിലേക്ക് സ്വയമേവ റീഡയറക്റ്റ് ചെയ്യും"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"കോളുകൾ ഫോർവേഡ് ചെയ്യുക"</string>
 </resources>
