@@ -265,9 +265,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .thenReturn(true);
         when(mContext.getAttributionTag()).thenReturn("");
 
-        when(mCallsManager.getCurrentUserHandle()).thenReturn(mCurrentUser);
-        when(mCallsManager.getLock()).thenReturn(mLock);
-        when(mCallsManager.getForegroundCall()).thenReturn(mCall);
+        doReturn(mCurrentUser).when(mCallsManager).getCurrentUserHandle();
+        doReturn(mLock).when(mCallsManager).getLock();
+        doReturn(mCall).when(mCallsManager).getForegroundCall();
         when(mContext.createContextAsUser(mCurrentUser, 0)).thenReturn(mUserContext);
         when(mUserContext.getSystemService(AudioManager.class)).thenReturn(mUserAudioManager);
         when(mBluetoothRouteManager.getDeviceManager()).thenReturn(mBluetoothDeviceManager);
@@ -305,10 +305,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mSpeakerRoute = new AudioRoute(AudioRoute.TYPE_SPEAKER, null, null,
                 mIsScoManagedByAudio);
         mOverrideSpeakerToBus = false;
+        doReturn(mCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(mCall).getSupportedAudioRoutes();
         mController.setCallAudioManager(mCallAudioManager);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(mCall);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
-        when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
         BLUETOOTH_DEVICES.add(BLUETOOTH_DEVICE_1);
     }
 
@@ -515,8 +515,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallRouteToSpeaker() {
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         mController.initialize();
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -1111,7 +1111,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Mock that there is an external call active.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
+        doReturn(true).when(mCallsManager).hasExternalCalls();
 
         // Switch to NO_FOCUS. Mute should NOT be reset.
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, NO_FOCUS, 0);
@@ -1163,7 +1163,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Local call ends, multiple external calls remain.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
+        doReturn(true).when(mCallsManager).hasExternalCalls();
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, NO_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
@@ -1414,7 +1414,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         // Ensure that supported routes is updated along with the current route to reflect the
         // foreground call's supported audio routes.
-        when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_SPEAKER);
+        doReturn(CallAudioState.ROUTE_SPEAKER).when(mCall).getSupportedAudioRoutes();
         mController.sendMessageWithSessionInfo(
                 CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -1639,7 +1639,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.initialize();
         mController.setActive(true);
         // Set capabilities for video call.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // Turn on speaker
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -2066,9 +2066,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.initialize();
         // Set up video call
         Call mockCall = mock(Call.class);
-        when(mockCall.isActiveFocus()).thenReturn(true);
-        when(mockCall.getVideoState()).thenReturn(1);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+        doReturn(true).when(mockCall).isActiveFocus();
+        doReturn(1).when(mockCall).getVideoState();
+        doReturn(mockCall).when(mCallAudioManager).getForegroundCall();
 
         // Verify audio routing defaulted to speaker
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
@@ -2198,8 +2198,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     public void testSkipClearAndSetCommunicationDevice() {
         // Setup call as video call to allow baseline routing to speaker
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_TX_ENABLED);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_TX_ENABLED).when(mCall).getVideoState();
         // Start routing on BT
         verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
         // Verify that we never cleared or set the communication device
@@ -2279,8 +2279,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     public void testRouteToEarpieceOnNewCallDuringVideoCall() {
         // Setup: Initialize controller and simulate an active video call.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         mController.initialize();
         mController.sendMessageWithSessionInfo(
                 CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
@@ -2297,9 +2297,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         // Simulate new call: A new audio-only call becomes the foreground call.
         Call newAudioCall = mock(Call.class);
-        when(newAudioCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
-        when(newAudioCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(newAudioCall);
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(newAudioCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(newAudioCall).getSupportedAudioRoutes();
+        doReturn(newAudioCall).when(mCallAudioManager).getForegroundCall();
 
         // Trigger route recalculation for the new foreground call.
         mController.sendMessageWithSessionInfo(
@@ -2526,8 +2526,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         // since the route is already correct.
 
         // Make the call a video call so it defaults to speaker.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
         when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
 
@@ -2988,7 +2988,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresWiredHeadsetConnection() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         mController.sendMessageWithSessionInfo(CONNECT_WIRED_HEADSET);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
@@ -2998,7 +2997,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresBluetoothConnection() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
                 BLUETOOTH_DEVICE_1);
@@ -3009,7 +3007,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresUserSwitchToBluetooth() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         // Add the device so that the switch would otherwise work
         mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
@@ -3028,8 +3025,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testVideoCallRoutesToSpeakerOnActiveFocus() {
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -3048,8 +3045,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testAudioCallDoesNotRouteToSpeakerOnActiveFocus() {
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
@@ -3064,8 +3061,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .vtActiveFocusAudioRoute()).thenReturn(false);
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // First active focus switch - should route to speaker
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -3091,8 +3088,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .vtActiveFocusAudioRoute()).thenReturn(true);
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // First active focus switch - should route to speaker
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -3118,8 +3115,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testVideoCallDoesNotRouteToSpeakerIfUserRequested() {
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // User requests earpiece BEFORE active focus
         mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
@@ -3137,8 +3134,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testVideoCallPreservesUserEarpieceRouteOnSystemUpdate() {
         mController.initialize();
         mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // User requests earpiece
         mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
@@ -3439,8 +3436,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     private void turnOffShouldControlCrsWithParameters() {
         CrsAudioController mockCrsAudioController = mock(CrsAudioController.class);
-        when(mCallAudioManager.getCrsAudioController()).thenReturn(mockCrsAudioController);
-        when(mockCrsAudioController.shouldControlCrsWithParameters()).thenReturn(false);
+        doReturn(mockCrsAudioController).when(mCallAudioManager).getCrsAudioController();
+        doReturn(false).when(mockCrsAudioController).shouldControlCrsWithParameters();
+        doReturn(true).when(mCallAudioManager).isCrsInCallMode();
     }
 
     @Test
