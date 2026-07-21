@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ဖြင့် ဖုန်းခေါ်၍မရပါ။ ဖုန်းခေါ်ဆိုမှု တစ်ဆင့်ပြန်ညွှန်သည့် အခြားအက်ပ်တစ်ခုကို သုံးပါ (သို့) အကူအညီအတွက် ဆော့ဖ်ဝဲရေးသူကို ဆက်သွယ်ပါ။"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"အရေးပေါ်ခေါ်ဆိုမှု ပြုလုပ်ထားသည်"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"သင်၏ခေါ်ဆိုမှုများကို အခြားဖုန်းနံပါတ်သို့ ထပ်ဆင့်ပို့မလား"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"သင်၏ခေါ်ဆိုမှုများကို ထပ်ဆင့်ပို့ပါက အဝင်ခေါ်ဆိုမှုများကို အခြားဖုန်းနံပါတ်သို့ အလိုအလျောက် ပြန်ညွှန်ပေးပါမည်"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ခေါ်ဆိုမှုများကို ထပ်ဆင့်ပို့ရန်"</string>
 </resources>

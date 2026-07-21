@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> କଲ କରିପାରିବ ନାହିଁ। ଏକ ଭିନ୍ନ କଲ ପୁନଃନିର୍ଦ୍ଦେଶିତ ଆପ ବ୍ୟବହାର କରି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ସାହାଯ୍ୟ ପାଇଁ ଡେଭେଲପରଙ୍କ ସହ କଣ୍ଟାକ୍ଟ କରନ୍ତୁ।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ଜରୁରିକାଳୀନ କଲ କରାଯାଇଛି"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ଆପଣଙ୍କ କଲଗୁଡ଼ିକୁ ଅନ୍ୟ ଏକ ଫୋନ ନମ୍ବରକୁ ଫରୱାର୍ଡ କରିବେ?"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ଯଦି ଆପଣ ଆପଣଙ୍କ କଲଗୁଡ଼ିକୁ ଫରୱାର୍ଡ କରନ୍ତି, ତେବେ ଇନକମିଂ କଲଗୁଡ଼ିକ ସ୍ୱତଃ ଅନ୍ୟ ଏକ ଫୋନ ନମ୍ବରକୁ ରିଡାଇରେକ୍ଟ ହେବ"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"କଲ ଫରୱାର୍ଡ କରନ୍ତୁ"</string>
 </resources>
