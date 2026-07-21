@@ -2440,6 +2440,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
         when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);
 
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
         // Initialize controller and add a BT device
         mController.initialize();
         mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
@@ -2461,9 +2464,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
                 BLUETOOTH_DEVICE_1);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
-
-        // Mock hasOngoingCalls to return true
-        doReturn(true).when(mCallsManager).hasOngoingCalls();
 
         // Call handleCommunicationDeviceChanged: SCO -> earpiece
         mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
