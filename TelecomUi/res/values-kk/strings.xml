@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> арқылы қоңырау шалу мүмкін емес. Қоңырау бағыттайтын басқа қолданбаны пайдаланып көріңіз немесе әзірлеушіден көмек сұраңыз."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Құтқару қызметіне қоңырау шалынды"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Қоңырауларды басқа телефон нөміріне бағыттау керек пе?"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Қоңырауларды бағыттасаңыз, кіріс қоңыраулар басқа телефон нөміріне автоматты түрде бағытталады"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Қоңырауларды басқа нөмірге бағыттау"</string>
 </resources>

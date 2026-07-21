@@ -33,6 +33,12 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ຈະບໍ່ຮອງຮັບການໂທອອກ. ລອງໃຊ້ແອັບການປ່ຽນເສັ້ນທາງການໂທອື່ນ ຫຼື ຕິດຕໍ່ນັກພັດທະນາເພື່ອຂໍຄວາມຊ່ວຍເຫຼືອ."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ໂທສຸກເສີນແລ້ວ"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ໂອນສາຍຂອງທ່ານໄປຫາເບີໂທລະສັບອື່ນບໍ?"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ຫາກທ່ານໂອນສາຍຂອງທ່ານ, ລະບົບຈະປ່ຽນເສັ້ນທາງສາຍໂທເຂົ້າໄປຫາເບີໂທລະສັບອື່ນໂດຍອັດຕະໂນມັດ"</string>
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
+    <skip />
+    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
+    <skip />
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ໂອນສາຍ"</string>
 </resources>
