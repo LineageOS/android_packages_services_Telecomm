@@ -3437,6 +3437,49 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         assertEquals(HEARING_AID_PAIR_ADDRESS, route1.getBluetoothHaPairDevice().getAddress());
     }
 
+    @Test
+    @SmallTest
+    public void testOverridePendingBtRoute_clearsDisconnectMessageForNonConnectedDevice() {
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertTrue(mController.isActive());
+
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+
+        // Start routing to BLUETOOTH_DEVICE_1
+        mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify we are pending for BLUETOOTH_DEVICE_1
+        assertTrue(mController.isPending());
+        assertEquals(BLUETOOTH_DEVICE_1.getAddress(),
+                mController.getPendingAudioRoute().getDestRoute().getBluetoothAddress());
+
+        // Override pending route to scoDevice2
+        mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, scoDevice2.getAddress());
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify we are now pending for scoDevice2
+        assertTrue(mController.isPending());
+        assertEquals(scoDevice2.getAddress(),
+                mController.getPendingAudioRoute().getDestRoute().getBluetoothAddress());
+
+        // Verify that BT_AUDIO_DISCONNECTED for BLUETOOTH_DEVICE_1 is NOT in pending messages
+        // (because it was never connected, so we shouldn't wait for it)
+        Set<Pair<Integer, String>> pendingMessages = mController.getPendingAudioRoute()
+                .getPendingMessages();
+        assertFalse(pendingMessages.contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+
+        // Clean up
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
     private void turnOffShouldControlCrsWithParameters() {
         CrsAudioController mockCrsAudioController = mock(CrsAudioController.class);
         when(mCallAudioManager.getCrsAudioController()).thenReturn(mockCrsAudioController);
