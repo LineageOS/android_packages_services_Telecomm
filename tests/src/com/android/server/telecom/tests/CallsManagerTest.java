@@ -105,6 +105,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import com.android.internal.telecom.IConnectionService;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.AsyncRingtonePlayer;
 import com.android.server.telecom.Call;
@@ -4723,9 +4724,8 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    @EnableFlags(Flags.FLAG_SKIP_SELF_MANAGED_IN_GET_FIRST_CALL_WITH_STATE)
     public void testHasManagedRingingOrSimulatedRingingCall_SkipsSelfManaged() {
-        when(mFeatureFlags.skipSelfManagedInGetFirstCallWithState()).thenReturn(true);
-
         // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
         Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
 
@@ -4751,9 +4751,8 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    @DisableFlags(Flags.FLAG_SKIP_SELF_MANAGED_IN_GET_FIRST_CALL_WITH_STATE)
     public void testHasManagedRingingOrSimulatedRingingCall_FlagDisabled() {
-        when(mFeatureFlags.skipSelfManagedInGetFirstCallWithState()).thenReturn(false);
-
         // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
         Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
 

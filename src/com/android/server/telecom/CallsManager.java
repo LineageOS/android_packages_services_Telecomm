@@ -5121,7 +5121,7 @@ public class CallsManager extends Call.ListenerBase
         for (int currentState : states) {
             // check the foreground first
             Call foregroundCall = getForegroundCall();
-            if (mFeatureFlags.skipSelfManagedInGetFirstCallWithState()) {
+            if (com.android.internal.telecom.flags.Flags.skipSelfManagedInGetFirstCallWithState()) {
                 if (foregroundCall != null
                         && foregroundCall.getState() == currentState
                         && !Objects.equals(callToSkip, foregroundCall)
