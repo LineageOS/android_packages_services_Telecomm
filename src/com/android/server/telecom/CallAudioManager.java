@@ -797,6 +797,15 @@ public class CallAudioManager extends CallsManagerListenerBase {
             mCallsManager.onDisconnectedTonePlaying(call, false);
             mIsDisconnectedTonePlaying = false;
         }
+
+        if (!isTonePlaying && mCallAudioRouteAdapter != null) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
+        }
+    }
+
+    public boolean isTonePlaying() {
+        return mIsTonePlaying;
     }
 
     public BluetoothStateReceiver getBluetoothStateReceiver() {

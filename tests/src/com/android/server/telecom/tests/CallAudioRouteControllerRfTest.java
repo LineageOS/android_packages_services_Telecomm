@@ -541,6 +541,36 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(session2).setClientPaused(false);
     }
 
+    @SmallTest
+    @Test
+    public void testDeferCloseAudioModeSessionWhenToneIsPlaying() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        when(mCallAudioManager.isTonePlaying()).thenReturn(true);
+        when(mCallsManager.hasAnyCalls()).thenReturn(false);
+
+        // Call removed while disconnect tone is playing
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_REMOVED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify session is NOT closed while tone is playing
+        verify(mAudioModeSession, never()).close();
+
+        // Disconnect tone finishes playing
+        when(mCallAudioManager.isTonePlaying()).thenReturn(false);
+        mController.sendMessageWithSessionInfo(
+                CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify session is closed after tone finishes playing
+        verify(mAudioModeSession).close();
+    }
 
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
