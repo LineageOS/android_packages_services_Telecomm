@@ -24,7 +24,6 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.ResultReceiver;
 import android.util.Log;
-import android.view.LayoutInflater;
 
 import com.android.internal.annotations.VisibleForTesting;
 

@@ -16,6 +16,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -118,25 +119,23 @@ public class CallIntentProcessor {
             clientExtras.putString(TelecomManager.EXTRA_CALL_SUBJECT, callsubject);
         }
 
-        if (intent.hasExtra(android.telecom.TelecomManager.EXTRA_PRIORITY)) {
-            clientExtras.putInt(android.telecom.TelecomManager.EXTRA_PRIORITY, intent.getIntExtra(
-                    android.telecom.TelecomManager.EXTRA_PRIORITY,
-                            android.telecom.TelecomManager.PRIORITY_NORMAL));
+        if (intent.hasExtra(TelecomManager.EXTRA_PRIORITY)) {
+            clientExtras.putInt(TelecomManager.EXTRA_PRIORITY,
+                    intent.getIntExtra(TelecomManager.EXTRA_PRIORITY,
+                            TelecomManager.PRIORITY_NORMAL));
         }
 
-        if (intent.hasExtra(android.telecom.TelecomManager.EXTRA_LOCATION)) {
-            clientExtras.putParcelable(android.telecom.TelecomManager.EXTRA_LOCATION,
-                    intent.getParcelableExtra(android.telecom.TelecomManager.EXTRA_LOCATION,
-                            android.location.Location.class));
+        if (intent.hasExtra(TelecomManager.EXTRA_LOCATION)) {
+            clientExtras.putParcelable(TelecomManager.EXTRA_LOCATION,
+                    intent.getParcelableExtra(TelecomManager.EXTRA_LOCATION, Location.class));
         }
 
-        if (intent.hasExtra(android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE)) {
-            clientExtras.putParcelable(android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE,
-                    intent.getParcelableExtra(
-                            android.telecom.TelecomManager.EXTRA_OUTGOING_PICTURE, Uri.class));
+        if (intent.hasExtra(TelecomManager.EXTRA_OUTGOING_PICTURE)) {
+            clientExtras.putParcelable(TelecomManager.EXTRA_OUTGOING_PICTURE,
+                    intent.getParcelableExtra(TelecomManager.EXTRA_OUTGOING_PICTURE, Uri.class));
         }
 
-        final int videoState = intent.getIntExtra( TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE,
+        final int videoState = intent.getIntExtra(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE,
                 VideoProfile.STATE_AUDIO_ONLY);
         clientExtras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
 
