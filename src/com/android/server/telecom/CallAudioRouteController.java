@@ -1146,6 +1146,22 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                 }
                 mPendingAudioRoute.clearPendingMessage(new Pair<>(SPEAKER_OFF, null));
             }
+
+            // If the originating route was BT SCO but it was never actually connected (e.g. we
+            // overridden a pending connection attempt), clear the pending disconnect message since
+            // we won't receive a disconnect broadcast for it.
+            AudioRoute pendingOrigRoute = mPendingAudioRoute.getOrigRoute();
+            if (pendingOrigRoute != null && pendingOrigRoute.getType()
+                    == AudioRoute.TYPE_BLUETOOTH_SCO) {
+                String origDeviceAddress = pendingOrigRoute.getBluetoothAddress();
+                if (origDeviceAddress != null && (mScoAudioConnectedDevice == null
+                        || !origDeviceAddress.equals(mScoAudioConnectedDevice.getAddress()))) {
+                    Log.i(this, "maybeClearPendingMessage: Clearing pending BT_AUDIO_DISCONNECTED"
+                            + " for non-connected device %s", origDeviceAddress);
+                    mPendingAudioRoute.clearPendingMessage(
+                            new Pair<>(BT_AUDIO_DISCONNECTED, origDeviceAddress));
+                }
+            }
         }
     }
 
