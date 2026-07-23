@@ -2457,13 +2457,13 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         assertTrue(mController.getPendingAudioRoute().getPendingMessages()
                 .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
 
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
         // Remove the device from tracking.
         mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
                 BLUETOOTH_DEVICE_1);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
-
-        // Mock hasOngoingCalls to return true
-        doReturn(true).when(mCallsManager).hasOngoingCalls();
 
         // Call handleCommunicationDeviceChanged: SCO -> earpiece
         mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
@@ -2471,6 +2471,48 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify the message is cleared because we didn't skip (due to ongoing call)
+        assertFalse(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+    }
+
+    @Test
+    @SmallTest
+    public void testCommunicationDeviceChangedWhileInactiveWithNoOngoingCallButPendingRoute() {
+        AudioDeviceInfo mockBtDevice = mock(AudioDeviceInfo.class);
+        when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
+        when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);
+
+        // Initialize controller and add a BT device
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Route to BLUETOOTH_DEVICE_1, but keep it inactive
+        mController.setCurrentCommunicationDevice(mockBtDevice);
+        mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Add a pending message to clear
+        mController.getPendingAudioRoute().addMessage(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1);
+        assertTrue(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+
+        // Mock hasOngoingCalls to return false
+        doReturn(false).when(mCallsManager).hasOngoingCalls();
+
+        // Remove the device from tracking.
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Call handleCommunicationDeviceChanged: SCO -> earpiece
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
+                mEarpieceDeviceInfo, mockBtDevice);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify the message is cleared because we didn't skip (due to pending route transition)
         assertFalse(mController.getPendingAudioRoute().getPendingMessages()
                 .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
     }
