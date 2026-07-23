@@ -222,7 +222,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 .thenReturn(true);
 
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), any());
@@ -236,7 +236,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 .thenReturn(false);
 
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager, never()).createAudioModeSession(any(), any(), any());
@@ -249,7 +249,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
@@ -275,7 +275,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         mController.sendMessageWithSessionInfo(
@@ -298,7 +298,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
@@ -335,7 +335,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioManager).createAudioModeSession(any(), any(), callbackCaptor.capture());
@@ -363,7 +363,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         mController.setAudioMode(null, AudioManager.MODE_IN_COMMUNICATION);
@@ -412,7 +412,7 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         ArgumentCaptor<AudioModeSession.Callback> callbackCaptor =
                 ArgumentCaptor.forClass(AudioModeSession.Callback.class);
         mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 

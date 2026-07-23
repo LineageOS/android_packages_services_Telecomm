@@ -35,6 +35,8 @@ import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_EXTERNALLY_C
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_OFF;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_ON;
 import static com.android.server.telecom.CallAudioRouteAdapter.NO_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
+import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_REMOVED;
 import static com.android.server.telecom.CallAudioRouteAdapter.RINGING_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.SPEAKER_OFF;
 import static com.android.server.telecom.CallAudioRouteAdapter.SPEAKER_ON;
@@ -1141,7 +1143,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.setActive(false);
         // Also stub isMicrophoneMute to return true so handleMuteChanged sees a change.
         when(mAudioManager.isMicrophoneMute()).thenReturn(true);
-        mController.onCallRemoved(mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify mute is finally reset.
@@ -1168,7 +1170,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // One external call ends, but another one still remains.
-        mController.onCallRemoved(mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify mute is still NOT reset.
@@ -3023,10 +3025,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallRoutesToSpeakerOnActiveFocus() {
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -3043,10 +3045,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testAudioCallDoesNotRouteToSpeakerOnActiveFocus() {
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
@@ -3059,10 +3061,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testVideoCallDoesNotRouteToSpeakerIfAlreadyProcessedActiveFocus() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags
                 .vtActiveFocusAudioRoute()).thenReturn(false);
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // First active focus switch - should route to speaker
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -3086,10 +3088,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     public void testVideoCallDoesRouteToSpeakerIfAlreadyProcessedActiveFocus() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags
                 .vtActiveFocusAudioRoute()).thenReturn(true);
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // First active focus switch - should route to speaker
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -3113,10 +3115,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallDoesNotRouteToSpeakerIfUserRequested() {
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // User requests earpiece BEFORE active focus
         mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
@@ -3132,10 +3134,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallPreservesUserEarpieceRouteOnSystemUpdate() {
-        mController.initialize();
-        mController.onCallAdded(mCall);
         doReturn(true).when(mCall).isActiveFocus();
         doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // User requests earpiece
         mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
