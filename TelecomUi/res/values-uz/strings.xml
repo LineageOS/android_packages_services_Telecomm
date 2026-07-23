@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Chaqiruvlar uchun <xliff:g id="OTHER_APP">%1$s</xliff:g> ilovasidan foydalanish imkonsiz. Chaqiruvlarni uzatish uchun boshqa ilovadan foydalaning yoki yordam uchun ishlab chiquvchiga murojaat qiling."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Favqulodda chaqiruv qilindi"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Chaqiruvlar boshqa telefon raqamiga uzatilsinmi?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Xavfsizlik va maxfiylik"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Chaqiruvlarni uzatsangiz, kiruvchi chaqiruvlar boshqa telefon raqamiga avtomatik uzatiladi"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Kimdir sizdan bu raqamni terishni soʻrasa, bu tovlamachilik boʻlishi mumkin"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Firibgarlar xavfsizlik kodlarini oʻgʻirlash va hisoblarni egallab olish uchun chaqiruvni uzatishdan foydalanadi"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Chaqiruvlarni uzatish"</string>
 </resources>

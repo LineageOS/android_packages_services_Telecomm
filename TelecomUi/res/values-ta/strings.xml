@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> மூலம் அழைக்க முடியாது. அழைப்பைத் திருப்பிவிடுவதற்கான வேறொரு ஆப்ஸைப் பயன்படுத்திப் பார்க்கவும் அல்லது உதவிக்கு டெவெலப்பரைத் தொடர்பு கொள்ளவும்."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"அவசர அழைப்பு செய்யப்பட்டது"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"உங்கள் அழைப்புகளை வேறு மொபைல் எண்ணிற்கு ஃபார்வர்டு செய்ய வேண்டுமா?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"பாதுகாப்பும் தனியுரிமையும்"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"உங்கள் அழைப்புகளை ஃபார்வர்டு செய்தால், உங்களுக்கு வரும் அழைப்புகள் தானாகவே வேறொரு மொபைல் எண்ணிற்குத் திருப்பிவிடப்படும்"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"யாரேனும் இந்த எண்ணை அழைக்கும்படி உங்களிடம் கேட்டால் அது மோசடியாக இருக்கக்கூடும்"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"பாதுகாப்புக் குறியீடுகளைத் திருடி கணக்குகளைக் கையகப்படுத்த மோசடி செய்பவர்கள் அழைப்புப் பகிர்வைப் பயன்படுத்துகின்றனர்"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"அழைப்புகளை ஃபார்வர்டு செய்"</string>
 </resources>

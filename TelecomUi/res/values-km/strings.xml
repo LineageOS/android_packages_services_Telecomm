@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"មិន​អាច​ធ្វើ​ការហៅ​ទូរសព្ទ​តាម <xliff:g id="OTHER_APP">%1$s</xliff:g> បាន​ទេ។ សាកល្បង​ប្រើប្រាស់​កម្មវិធី​បញ្ជូន​ការហៅ​ទូរសព្ទបន្តផ្សេងទៀត ឬ​ទាក់ទង​ទៅអ្នក​អភិវឌ្ឍន៍​ដើម្បីទទួលបានជំនួយ។"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"បាន​ធ្វើការហៅទៅលេខសង្គ្រោះបន្ទាន់"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"បញ្ជូនការហៅទូរសព្ទរបស់អ្នកបន្តទៅលេខទូរសព្ទផ្សេងទៀតឬ?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"សន្តិសុខ និងឯកជនភាព"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ប្រសិនបើអ្នកបញ្ជូនការហៅទូរសព្ទរបស់អ្នកបន្ត ការហៅចូលនឹងត្រូវបានបញ្ជូនបន្តដោយស្វ័យប្រវត្តិទៅលេខទូរសព្ទផ្សេងទៀត"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"ប្រសិនបើនរណាម្នាក់បានស្នើឱ្យអ្នកហៅទៅលេខនេះ នោះទំនងជាការឆបោក"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"ជនឆបោកប្រើការបញ្ជូនបន្តការហៅទូរសព្ទ ដើម្បីលួចលេខកូដសុវត្ថិភាព និងគ្រប់គ្រងគណនី"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"បញ្ជូន​ការហៅ​ទូរសព្ទ​បន្ត"</string>
 </resources>

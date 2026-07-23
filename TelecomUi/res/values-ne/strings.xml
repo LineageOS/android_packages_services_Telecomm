@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> प्रयोग गरेर कल गर्न सकिएन। कल रिडिरेक्ट गर्ने अर्कै एप प्रयोग गरी हेर्नुहोस् वा मद्दतका लागि एपका विकासकर्तालाई सम्पर्क गरी हेर्नुहोस्।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आपत्‌कालीन कल गरियो"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"आफ्ना कलहरू अर्को फोन नम्बरमा फर्वार्ड गर्ने हो?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"सुरक्षा तथा गोपनीयता"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"तपाईंले आफ्ना कलहरू फर्वार्ड गर्नुभयो भने आगमन कलहरू स्वतः अर्को फोन नम्बरमा रिडिरेक्ट गरिने छन्"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"कसैले तपाईंलाई यो नम्बर डायल गर्न लगाएका छन् भने यो स्क्याम हुन सक्छ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"स्क्यामरहरू सुरक्षा कोडहरू चोर्न र खाताहरू नियन्त्रण गर्न कल फर्वार्ड गर्ने सुविधा प्रयोग गर्छन्"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कलहरूलाई फर्वार्ड गर्नुहोस्"</string>
 </resources>

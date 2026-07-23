@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"אי אפשר להתקשר דרך <xliff:g id="OTHER_APP">%1$s</xliff:g>. אפשר לנסות אפליקציה אחרת לניתוב שיחות או לפנות למפתח האפליקציה לקבלת עזרה."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"בוצעה שיחת חירום"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"להעביר את השיחות שלך למספר טלפון אחר?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"אבטחה ופרטיות"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"השיחות הנכנסות יועברו אוטומטית למספר הזה"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"אם מישהו ביקש ממך להתקשר למספר הזה, סביר להניח שזו תרמית"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"רמאים משתמשים בהעברת שיחות כדי לגנוב קודי אבטחה ולהשתלט על חשבונות"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"העברת השיחות"</string>
 </resources>

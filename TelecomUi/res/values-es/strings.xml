@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> no puede realizar la llamada. Prueba con otra aplicación de redirección de llamadas o ponte en contacto con el desarrollador para obtener ayuda."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Se ha hecho una llamada de emergencia"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"¿Desviar tus llamadas a otro número de teléfono?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Seguridad y privacidad"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Si desvías tus llamadas, las llamadas entrantes se redirigirán automáticamente a otro número de teléfono"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Si alguien te ha pedido que marques este número, es probable que se trate de una estafa"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Los estafadores usan el desvío de llamadas para robar códigos de seguridad y apropiarse de cuentas"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Desviar llamadas"</string>
 </resources>
