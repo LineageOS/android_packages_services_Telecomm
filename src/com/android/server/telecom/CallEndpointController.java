@@ -27,7 +27,8 @@ import android.telecom.CallEndpointException;
 import android.telecom.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.server.telecom.flags.FeatureFlags;
+import com.android.internal.telecom.flags.Flags;
+
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,7 +53,6 @@ public class CallEndpointController extends CallsManagerListenerBase {
 
     private final Context mContext;
     private final CallsManager mCallsManager;
-    private final FeatureFlags mFeatureFlags;
     private final HashMap<Integer, Integer> mRouteToTypeMap;
     private final HashMap<Integer, Integer> mTypeToRouteMap;
     private final Map<ParcelUuid, String> mBluetoothAddressMap = new HashMap<>();
@@ -62,10 +62,9 @@ public class CallEndpointController extends CallsManagerListenerBase {
     private CompletableFuture<Integer> mPendingChangeRequest;
     private volatile boolean mIsInitialized = false;
 
-    public CallEndpointController(Context context, CallsManager callsManager, FeatureFlags flags) {
+    public CallEndpointController(Context context, CallsManager callsManager) {
         mContext = context;
         mCallsManager = callsManager;
-        mFeatureFlags = flags;
         mRouteToTypeMap = new HashMap<>(5);
         mRouteToTypeMap.put(CallAudioState.ROUTE_EARPIECE, CallEndpoint.TYPE_EARPIECE);
         mRouteToTypeMap.put(CallAudioState.ROUTE_BLUETOOTH, CallEndpoint.TYPE_BLUETOOTH);
@@ -82,7 +81,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     }
 
     private void lazyInitialize() {
-        if (mFeatureFlags != null && !mFeatureFlags.lazyInitializeCallEndpointController()) {
+        if (!Flags.lazyInitializeCallEndpointController()) {
             return;
         }
         if (!mIsInitialized) {
