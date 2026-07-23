@@ -27,7 +27,6 @@ import android.provider.Settings;
 import android.telecom.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telecom.flags.Flags;
 
 /**
  * Accesses the Global System settings for more control during testing.
@@ -90,9 +89,6 @@ public class SystemSettingsUtil {
      * @return {@code true} if the primary haptic toggle is on, {@code false} otherwise.
      */
     private boolean isVibrationEnabled(Context context) {
-        if (!Flags.vibrationAccountsForMainSetting()) {
-            return true;
-        }
         // Note, there is no constant for the on/off.  0 is used elsewhere in the platform when this
         // key is referenced.
         return mSystemSettingsReader.getInt(context.getContentResolver(),
