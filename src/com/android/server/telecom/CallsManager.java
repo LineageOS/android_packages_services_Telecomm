@@ -902,7 +902,6 @@ public class CallsManager extends Call.ListenerBase
         mListeners.add(mCallStreamingNotification);
         mListeners.add(mCallAudioWatchDog);
         mListeners.add(mVoipCallMonitor);
-        mListeners.add((CallAudioRouteController) mCallAudioRouteAdapter);
 
         // Note this needs to be after mCallAudioManager so that the audio mode changes as needed
         // before we try to bind.
@@ -5121,7 +5120,7 @@ public class CallsManager extends Call.ListenerBase
         for (int currentState : states) {
             // check the foreground first
             Call foregroundCall = getForegroundCall();
-            if (mFeatureFlags.skipSelfManagedInGetFirstCallWithState()) {
+            if (com.android.internal.telecom.flags.Flags.skipSelfManagedInGetFirstCallWithState()) {
                 if (foregroundCall != null
                         && foregroundCall.getState() == currentState
                         && !Objects.equals(callToSkip, foregroundCall)

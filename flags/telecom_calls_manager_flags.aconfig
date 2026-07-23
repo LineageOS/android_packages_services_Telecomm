@@ -11,12 +11,3 @@ flag {
   }
 }
 
-flag {
-  name: "skip_self_managed_in_get_first_call_with_state"
-  namespace: "telecom"
-  description: "Skip self-managed calls when getFirstCallWithState is called with skipSelfManaged=true, even if it is the foreground call."
-  bug: "475457567"
-  metadata {
-    purpose: PURPOSE_BUGFIX
-  }
-}

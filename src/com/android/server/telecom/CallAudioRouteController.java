@@ -82,8 +82,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @SuppressLint("NewApi")
-public class CallAudioRouteController extends CallsManagerListenerBase
-        implements CallAudioRouteAdapter  {
+public class CallAudioRouteController implements CallAudioRouteAdapter  {
     public static class Factory {
         public CallAudioRouteController create(
                 Context context,
@@ -652,17 +651,11 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                             }
                             case ON_CALL_ADDED -> {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
-                                createAudioModeSession(call);
+                                handleCallAdded(call);
                             }
                             case ON_CALL_REMOVED -> {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
-                                if (isSessionPerCall()) {
-                                    closeAudioModeSession(call);
-                                } else {
-                                    if (!mCallsManager.hasAnyCalls()) {
-                                        closeAudioModeSession();
-                                    }
-                                }
+                                handleCallRemoved(call);
                             }
                             case VIDEO_STATE_CHANGED -> {
                                 int videoState = msg.arg1;
@@ -856,18 +849,26 @@ public class CallAudioRouteController extends CallsManagerListenerBase
     @Override
     public void dump(IndentingPrintWriter pw) {}
 
-    @Override
-    public void onCallAdded(Call call) {
-        Log.i(this, "onCallAdded(%s)", call);
+
+
+    private void handleCallAdded(Call call) {
+        Log.i(this, "handleCallAdded(%s)", call);
         // Tracks the added call internally and the latest audio route request type (whether it's
         // a user request or not)
         mCallsActiveFocusSwitch.put(call, false);
+        createAudioModeSession(call);
     }
 
-    @Override
-    public void onCallRemoved(Call call) {
-        Log.i(this, "onCallRemoved(%s)", call);
+    private void handleCallRemoved(Call call) {
+        Log.i(this, "handleCallRemoved(%s)", call);
         mCallsActiveFocusSwitch.remove(call);
+        if (isSessionPerCall()) {
+            closeAudioModeSession(call);
+        } else {
+            if (!mCallsManager.hasAnyCalls()) {
+                closeAudioModeSession();
+            }
+        }
         // Reset the mute state if all external and non-external calls have been removed. This
         // should only be performed for the watch case.
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)
@@ -1145,6 +1146,22 @@ public class CallAudioRouteController extends CallsManagerListenerBase
                     }
                 }
                 mPendingAudioRoute.clearPendingMessage(new Pair<>(SPEAKER_OFF, null));
+            }
+
+            // If the originating route was BT SCO but it was never actually connected (e.g. we
+            // overridden a pending connection attempt), clear the pending disconnect message since
+            // we won't receive a disconnect broadcast for it.
+            AudioRoute pendingOrigRoute = mPendingAudioRoute.getOrigRoute();
+            if (pendingOrigRoute != null && pendingOrigRoute.getType()
+                    == AudioRoute.TYPE_BLUETOOTH_SCO) {
+                String origDeviceAddress = pendingOrigRoute.getBluetoothAddress();
+                if (origDeviceAddress != null && (mScoAudioConnectedDevice == null
+                        || !origDeviceAddress.equals(mScoAudioConnectedDevice.getAddress()))) {
+                    Log.i(this, "maybeClearPendingMessage: Clearing pending BT_AUDIO_DISCONNECTED"
+                            + " for non-connected device %s", origDeviceAddress);
+                    mPendingAudioRoute.clearPendingMessage(
+                            new Pair<>(BT_AUDIO_DISCONNECTED, origDeviceAddress));
+                }
             }
         }
     }
@@ -3280,7 +3297,6 @@ public class CallAudioRouteController extends CallsManagerListenerBase
 
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
-        super.onCallStateChanged(call, oldState, newState);
         if (!isCallAudioRouteRf() || !isSessionPerCall()) {
             return;
         }
