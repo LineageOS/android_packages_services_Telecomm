@@ -40,7 +40,7 @@ import java.util.Locale;
 public final class BlockedNumbersUtil {
     private BlockedNumbersUtil() {}
 
-  private static final String CHANNEL_ID_CALL_BLOCKING = "telecom_call_blocking";
+  private static final String CHANNEL_ID_CALL_BLOCKING = "TelecomCallBlocking";
   private static final int EMERGENCY_CALL_NOTIFICATION = 150;
 
     /**
