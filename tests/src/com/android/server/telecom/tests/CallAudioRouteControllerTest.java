@@ -308,6 +308,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 mIsScoManagedByAudio);
         mOverrideSpeakerToBus = false;
         doReturn(mCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(mCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
         doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
         doReturn(CallAudioState.ROUTE_ALL).when(mCall).getSupportedAudioRoutes();
         doReturn(new HashSet<>()).when(mCallsManager).getTrackedCalls();
@@ -2071,7 +2072,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         Call mockCall = mock(Call.class);
         doReturn(true).when(mockCall).isActiveFocus();
         doReturn(1).when(mockCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(mockCall).getSupportedAudioRoutes();
         doReturn(mockCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(mockCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
 
         // Verify audio routing defaulted to speaker
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
@@ -2303,6 +2306,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         doReturn(VideoProfile.STATE_AUDIO_ONLY).when(newAudioCall).getVideoState();
         doReturn(CallAudioState.ROUTE_ALL).when(newAudioCall).getSupportedAudioRoutes();
         doReturn(newAudioCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(newAudioCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
 
         // Trigger route recalculation for the new foreground call.
         mController.sendMessageWithSessionInfo(
@@ -3592,5 +3596,29 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
             verify(mBluetoothDeviceManager).disconnectSco();
         }
         BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
+    @SmallTest
+    @Test
+    public void testRestoreCallAudioRouteOnForegroundCallChanged() {
+        if (!mIsScoManagedByAudio) {
+            return;
+        }
+        Call call2 = mock(Call.class);
+        when(mCallsManager.getForegroundCall()).thenReturn(mCall);
+        when(mCallAudioManager.getPossiblyHeldForegroundCall()).thenReturn(mCall);
+
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, call2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Switch foreground call to call2
+        when(mCallsManager.getForegroundCall()).thenReturn(call2);
+        when(mCallAudioManager.getPossiblyHeldForegroundCall()).thenReturn(call2);
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), any());
     }
 }
