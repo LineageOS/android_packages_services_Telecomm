@@ -3181,6 +3181,21 @@ public class CallsManager extends Call.ListenerBase
                         phoneAccountSuggestion.getPhoneAccountHandle());
                 return Collections.singletonList(phoneAccountSuggestion);
             }
+            if (com.android.internal.telecom.flags.Flags.honorAutoSelectMultiSimSuggestions()) {
+                List<PhoneAccountSuggestion> autoSelectSuggestions = new ArrayList<>();
+                for (PhoneAccountSuggestion suggestion : suggestedAccountsMap.values()) {
+                    if (suggestion.shouldAutoSelect()) {
+                        autoSelectSuggestions.add(suggestion);
+                    }
+                }
+                if (autoSelectSuggestions.size() == 1) {
+                    PhoneAccountSuggestion suggestion = autoSelectSuggestions.get(0);
+                    Log.i(CallsManager.this,
+                            "findOutgoingCallPhoneAccount; autoSelectAcct=%s",
+                            suggestion.getPhoneAccountHandle());
+                    return Collections.singletonList(suggestion);
+                }
+            }
             // No preset account, check if default exists that supports the URI scheme for the
             // handle and verify it can be used.
             PhoneAccountHandle defaultPhoneAccountHandle =

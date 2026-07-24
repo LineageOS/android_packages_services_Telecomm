@@ -43,7 +43,10 @@ import com.android.server.telecom.CallEndpointController;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.ConnectionServiceWrapper;
 import com.android.server.telecom.TelecomResourceId;
-import com.android.server.telecom.flags.FeatureFlags;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.metrics.ApiStats;
 import com.android.server.telecom.metrics.AudioRouteStats;
 import com.android.server.telecom.metrics.CallEndpointStats;
@@ -55,6 +58,7 @@ import com.android.server.telecom.metrics.TelecomMetricsController;
 
 import org.junit.Before;
 import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -68,6 +72,9 @@ import java.util.Set;
 
 @RunWith(JUnit4.class)
 public class CallEndpointControllerTest extends TelecomTestCase {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final BluetoothDevice bluetoothDevice1 =
             CallAudioRouteControllerTest.makeBluetoothDevice("00:00:00:00:00:01");
     private static final BluetoothDevice bluetoothDevice2 =
@@ -135,8 +142,7 @@ public class CallEndpointControllerTest extends TelecomTestCase {
         when(mCallsManager.getMetricsController()).thenReturn(mMockTelecomMetricsController);
         mCallEndpointController = new CallEndpointController(
                 mMockContext,
-                mCallsManager,
-                mFeatureFlags);
+                mCallsManager);
         doReturn(new HashSet<>(Arrays.asList(mCall))).when(mCallsManager).getTrackedCalls();
         doReturn(mConnectionService).when(mCall).getConnectionService();
         doReturn(mConnectionService).when(mCall).getService();
@@ -450,9 +456,8 @@ public class CallEndpointControllerTest extends TelecomTestCase {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
     public void testLazyInitialization_FlagEnabled() {
-        // Setup: Mock FeatureFlags to return true.
-        when(mFeatureFlags.lazyInitializeCallEndpointController()).thenReturn(true);
         // Setup: Mock CallsManager to return a valid CallAudioState.
         when(mCallsManager.getAudioState()).thenReturn(audioState1);
 
@@ -477,9 +482,8 @@ public class CallEndpointControllerTest extends TelecomTestCase {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
     public void testLazyInitialization_FlagDisabled() {
-        // Setup: Mock FeatureFlags to return false.
-        when(mFeatureFlags.lazyInitializeCallEndpointController()).thenReturn(false);
         // Setup: Mock CallsManager to return a valid CallAudioState.
         when(mCallsManager.getAudioState()).thenReturn(audioState1);
 
@@ -501,8 +505,8 @@ public class CallEndpointControllerTest extends TelecomTestCase {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
     public void testIsCurrentEndpointRequestedEndpoint_TriggersLazyInitialization() {
-        when(mFeatureFlags.lazyInitializeCallEndpointController()).thenReturn(true);
         when(mCallsManager.getAudioState()).thenReturn(audioState1);
         when(mCallAudioManager.getCallAudioState()).thenReturn(audioState1);
 

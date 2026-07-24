@@ -3235,6 +3235,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             } else if (mConnectionService == null) {
                 Log.e(this, new Exception(), "disconnect() request on a call without a"
                         + " connection service.");
+                setDisconnectCause(new DisconnectCause(DisconnectCause.ERROR,
+                        "disconnect() request on a call without a connection service."));
+                mCallsManager.markCallAsDisconnected(this, getDisconnectCause());
+                mCallsManager.markCallAsRemoved(this);
             } else {
                 Log.i(this, "Send disconnect to connection service for call: %s", this);
                 // The call isn't officially disconnected until the connection service

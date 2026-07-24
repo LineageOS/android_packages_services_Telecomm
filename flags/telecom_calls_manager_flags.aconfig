@@ -1,13 +1,2 @@
 package: "com.android.server.telecom.flags"
 container: "system"
-
-flag {
-  name: "lazy_initialize_call_endpoint_controller"
-  namespace: "telecom"
-  description: "Lazily initialize CallEndpointController to prevent null endpoints during boot or silenced calls."
-  bug: "452398938"
-  metadata {
-    purpose: PURPOSE_BUGFIX
-  }
-}
-

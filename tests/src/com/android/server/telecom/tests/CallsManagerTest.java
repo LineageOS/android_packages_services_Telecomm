@@ -955,6 +955,69 @@ public class CallsManagerTest extends TelecomTestCase {
         assertEquals(SIM_2_HANDLE, accounts.get(0));
     }
 
+    @MediumTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags
+            .FLAG_HONOR_AUTO_SELECT_MULTI_SIM_SUGGESTIONS)
+    public void testUseSuggestionServiceProvidedAccount_multiSim_honorAutoSelect()
+            throws Exception {
+        setupCallerInfoLookupHelper();
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        List<PhoneAccountSuggestion> suggestions = new ArrayList<>();
+        suggestions.add(new PhoneAccountSuggestion(SIM_2_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        suggestions.add(new PhoneAccountSuggestion(SIM_1_HANDLE,
+                PhoneAccountSuggestion.REASON_NONE, false));
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture =
+                CompletableFuture.completedFuture(suggestions);
+        CallsManager spyCallsManager = Mockito.spy(mCallsManager);
+        doReturn(suggestionFuture).when(spyCallsManager).getAccountSuggestions(any(), any());
+
+        List<PhoneAccountHandle> accounts = spyCallsManager.findOutgoingCallPhoneAccount(
+                        null /* phoneAcct */, TEST_ADDRESS, false /* isVideo */,
+                        false /* isEmergency */, null /* userHandle */).get();
+
+        assertEquals(1, accounts.size());
+        assertEquals(SIM_2_HANDLE, accounts.get(0));
+    }
+
+    @MediumTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags
+            .FLAG_HONOR_AUTO_SELECT_MULTI_SIM_SUGGESTIONS)
+    public void testUseSuggestionServiceProvidedAccount_multiSim_honorAutoSelect_multipleMatches()
+            throws Exception {
+        setupCallerInfoLookupHelper();
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        List<PhoneAccountSuggestion> suggestions = new ArrayList<>();
+        suggestions.add(new PhoneAccountSuggestion(SIM_2_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        suggestions.add(new PhoneAccountSuggestion(SIM_1_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture =
+                CompletableFuture.completedFuture(suggestions);
+        CallsManager spyCallsManager = Mockito.spy(mCallsManager);
+        doReturn(suggestionFuture).when(spyCallsManager).getAccountSuggestions(any(), any());
+
+        List<PhoneAccountHandle> accounts = spyCallsManager.findOutgoingCallPhoneAccount(
+                        null /* phoneAcct */, TEST_ADDRESS, false /* isVideo */,
+                        false /* isEmergency */, null /* userHandle */).get();
+
+        assertEquals(1, accounts.size());
+        assertEquals(SIM_1_HANDLE, accounts.get(0));
+    }
+
+
     /**
      * Verifies that an active call will result in playing a DTMF tone when requested.
      * @throws Exception
