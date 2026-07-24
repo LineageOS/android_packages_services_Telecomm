@@ -30,6 +30,7 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.telecom.DisconnectCause;
 import android.telecom.LocalVoicemailService;
 import android.telecom.Log;
@@ -522,7 +523,20 @@ public class LocalVoicemailController extends CallsManagerListenerBase implement
         if (call.isSelfManaged() || call.isExternalCall() || mCall != null) {
             return;
         }
+
         if (state == CallState.RINGING) {
+            UserHandle associatedUser = call.getAssociatedUser();
+            if (associatedUser == null) {
+                Log.w(this, "maybeStartLocalVoicemailTimeout: skip local VM due to "
+                        + "no associated user");
+                return;
+            }
+            UserManager userManager = mContext.getSystemService(UserManager.class);
+            if (userManager != null && !userManager.isUserUnlocked(associatedUser)) {
+                Log.i(this, "maybeStartLocalVoicemailTimeout: skip local VM in direct boot mode");
+                return;
+            }
+
             Duration timeoutDuration = getLocalVoicemailTimeout(call);
 
             if (timeoutDuration == null) {

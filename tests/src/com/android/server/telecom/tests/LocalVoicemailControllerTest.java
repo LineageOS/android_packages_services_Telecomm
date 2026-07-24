@@ -46,6 +46,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioManager;
 import android.os.IBinder;
 import android.os.UserHandle;
+import android.os.UserManager;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
@@ -154,6 +155,24 @@ public class LocalVoicemailControllerTest extends TelecomTestCase {
 
         verify(mMockScheduledExecutorService).schedule(any(Runnable.class), eq(10L),
                 eq(TimeUnit.SECONDS));
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallAdded_UserLocked() {
+        UserManager mockUserManager = mContext.getSystemService(UserManager.class);
+        when(mockUserManager.isUserUnlocked(any(UserHandle.class))).thenReturn(false);
+
+        Call mockCall = createMockCall();
+        when(mockCall.isExternalCall()).thenReturn(false);
+        when(mockCall.getState()).thenReturn(CallState.RINGING);
+        when(mMockCallsManagerAdapter.getLocalVoicemailTimeout(any()))
+                .thenReturn(Duration.ofSeconds(10));
+
+        mController.onCallAdded(mockCall);
+
+        verify(mMockScheduledExecutorService, never()).schedule(any(Runnable.class), anyLong(),
+                any());
     }
 
     @SmallTest
