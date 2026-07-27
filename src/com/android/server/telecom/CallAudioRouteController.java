@@ -3301,13 +3301,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             return;
         }
         mHandler.post(() -> {
-            if (newState == CallState.ON_HOLD) {
-                AudioModeSession session = mCallAudioModeSessionMap.get(call);
-                if (session != null) {
-                    Log.i(this, "onCallStateChanged: Pausing session for hold call: %s", call);
-                    session.setClientPaused(true);
-                }
-            } else if (newState == CallState.ACTIVE) {
+            if (newState == CallState.ACTIVE) {
                 AudioModeSession session = mCallAudioModeSessionMap.get(call);
                 if (session != null) {
                     Log.i(this, "onCallStateChanged: Resuming session for active call: %s", call);
