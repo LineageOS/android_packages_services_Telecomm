@@ -1540,7 +1540,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                     mCurrentRoute.getBluetoothAddress().equals(excludeDevice);
         }
         if ((mIsPending && pendingRouteNeedsUpdate) || (!mIsPending && currentRouteNeedsUpdate)) {
-            maybeDisableWasOnSpeaker(true);
             // Fallback to an available route excluding the previously active device.
             Log.i(this, "handleBtActiveDeviceGone: Excluding address - %s",
                     excludeDevice);
