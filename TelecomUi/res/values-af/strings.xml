@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Oproep kan nie deur <xliff:g id="OTHER_APP">%1$s</xliff:g> gemaak word nie. Probeer om ’n ander oproepherleidingapp te gebruik of die ontwikkelaar vir hulp te kontak."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Noodoproep is gemaak"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Stuur jou oproepe aan na ’n ander foonnommer?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sekuriteit en privaatheid"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"As jy jou oproepe aanstuur, sal inkomende oproepe outomaties na ’n ander foonnommer herlei word"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"As iemand jou gevra het om hierdie nommer te skakel, is dit waarskynlik ’n swendelary"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Swendelaars gebruik oproepaanstuur om sekuriteitskodes te steel en rekeninge oor te neem"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Stuur oproepe aan"</string>
 </resources>

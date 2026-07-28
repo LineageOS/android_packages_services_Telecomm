@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>無法撥打電話。建議您使用其他通話轉駁應用程式，或向開發人員求助。"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"已撥緊急電話"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"要將來電轉駁至其他電話號碼嗎？"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"安全性和私隱權"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"如果你轉駁來電，來電將自動轉駁至其他電話號碼"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"如果有人要求你撥打此號碼，很可能是詐騙"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"騙徒會使用來電轉駁功能盜取安全碼並接管帳戶"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"轉駁來電"</string>
 </resources>

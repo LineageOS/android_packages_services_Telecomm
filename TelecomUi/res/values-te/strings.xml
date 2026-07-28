@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ద్వారా కాల్ చేయలేము. వేరే కాల్ మళ్లింపు యాప్ ఉపయోగించండి లేదా సహాయం కోసం డెవలపర్‌ను సంప్రదించడానికి ట్రై చేయండి."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ఎమర్జెన్సీ కాల్ చేశారు"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"మీ కాల్స్‌ను మరొక ఫోన్ నంబర్‌కు ఫార్వర్డ్ చేయాలా?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"సెక్యూరిటీ &amp; గోప్యత"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"మీ కాల్స్‌ను ఫార్వర్డ్ చేస్తే, ఇన్‌కమింగ్ కాల్స్ ఆటోమేటిక్‌గా మరొక ఫోన్ నంబర్‌కు రీ-డైరెక్ట్ అవుతాయి"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"ఎవరైనా మిమ్మల్ని ఈ నంబర్‌కు డయల్ చేయమని అడిగితే, అది స్కామ్ కావచ్చు"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"సెక్యూరిటీ కోడ్‌లను దొంగిలించడానికి, ఖాతాలను హైజాక్ చేయడానికి స్కామర్‌లు కాల్ ఫార్వర్డింగ్‌ను ఉపయోగిస్తారు"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"కాల్స్‌ను ఫార్వర్డ్ చేయండి"</string>
 </resources>

@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"نمی‌توان با <xliff:g id="OTHER_APP">%1$s</xliff:g> تماس برقرار کرد. لطفاً از برنامه هدایت تماس دیگری استفاده کنید یا برای دریافت راهنمایی با توسعه‌دهنده تماس بگیرید."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"تماس اضطراری برقرار شد"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"تماس‌هایتان به شماره تلفن دیگری بازارسال شوند؟"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"امنیت و حریم خصوصی"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"اگر تماس‌هایتان را بازارسال کنید، تماس‌های ورودی به‌طور خودکار به شماره تلفن دیگری هدایت می‌شوند"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"اگر کسی از شما بخواهد این شماره را شماره‌گیری کنید، احتمالاً فریبکاری است"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"فریبکاران از هدایت تماس برای سرقت کدهای امنیتی و تصاحب حساب‌ها استفاده می‌کنند"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"بازارسال تماس‌ها"</string>
 </resources>

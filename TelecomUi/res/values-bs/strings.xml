@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Nije moguće uputiti poziv putem aplikacije <xliff:g id="OTHER_APP">%1$s</xliff:g>. Pokušajte s drugom aplikacijom za preusmjeravanje poziva ili kontaktirajte programera za pomoć."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Upućen je hitni poziv"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Prosljeđivati pozive na drugi broj telefona?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sigurnost i privatnost"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ako prosljeđujete pozive, dolazni pozivi će se automatski preusmjeravati na drugi broj telefona"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Ako je neko zatražio da pozovete ovaj broj, vjerovatno se radi o prevari"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Prevaranti koriste prosljeđivanje poziva da ukradu sigurnosne kodove i preuzmu kontrolu na računima"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Prosljeđuj pozive"</string>
 </resources>

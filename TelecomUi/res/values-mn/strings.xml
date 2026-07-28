@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>-н дуудлага хийх боломжгүй. Дуудлага дахин чиглүүлэх өөр апп ашиглаад үзнэ үү эсвэл тусламж авахын тулд хөгжүүлэгчтэй холбогдоно уу."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Яаралтай тусламжийн дуудлага хийсэн"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Дуудлагуудаа өөр утасны дугаар луу шилжүүлэх үү?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Аюулгүй байдал, нууцлал"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Хэрэв та дуудлагаа шилжүүлбэл ирсэн дуудлагууд өөр утасны дугаар луу автоматаар шилжинэ"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Хэрэв хэн нэгэн танаас энэ дугаар луу залгахыг хүссэн бол энэ нь заль мэх байх магадлалтай"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Залилагчид хамгаалалтын кодыг хулгайлж, бүртгэлийг булаан авахад дуудлага шилжүүлэх онцлогийг ашигладаг"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Дуудлага шилжүүлэх"</string>
 </resources>

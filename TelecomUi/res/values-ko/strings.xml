@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> 앱으로는 전화를 걸 수 없습니다. 다른 통화 리디렉션 앱을 사용하거나 개발자에게 도움을 요청해 보세요."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"긴급 전화가 사용됨"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"통화를 다른 전화번호로 전달하시겠습니까?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"보안 및 개인 정보 보호"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"통화를 전달하면 수신 전화가 다른 전화번호로 자동 리디렉션됩니다."</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"누군가 이 번호로 전화를 걸라고 요청했다면 사기일 가능성이 높습니다."</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"사기꾼은 착신전환을 사용하여 보안 코드를 훔치고 계정을 탈취합니다."</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"착신전환"</string>
 </resources>

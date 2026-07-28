@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> से कॉल नहीं किया जा सकता. कॉल को रीडायरेक्ट करने वाले किसी दूसरे ऐप्लिकेशन का इस्तेमाल करके देखें या मदद के लिए डेवलपर से संपर्क करें."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आपातकालीन कॉल किया गया"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"क्या आपको अपने कॉल किसी दूसरे फ़ोन नंबर पर फ़ॉरवर्ड करने हैं?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"सुरक्षा और निजता"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"कॉल फ़ॉरवर्ड करने पर, इनकमिंग कॉल अपने-आप दूसरे फ़ोन नंबर पर रीडायरेक्ट हो जाएंगे"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"अगर किसी ने आपसे यह नंबर डायल करने के लिए कहा है, तो हो सकता है कि वह आपके साथ धोखाधड़ी कर रहा हो"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"धोखाधड़ी करने वाले लोग, सुरक्षा कोड चुराने और खातों का गलत इस्तेमाल करने के लिए, कॉल फ़ॉरवर्ड करने की सुविधा का इस्तेमाल करते हैं"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कॉल फ़ॉरवर्ड करें"</string>
 </resources>

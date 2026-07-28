@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ਤੋਂ ਕਾਲ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕਦੀ। ਕਾਲ ਨੂੰ ਰੀਡਾਇਰੈਕਟ ਕਰਨ ਲਈ ਕੋਈ ਵੱਖਰੀ ਐਪ ਵਰਤ ਕੇ ਦੇਖੋ ਜਾਂ ਮਦਦ ਲਈ ਵਿਕਾਸਕਾਰ ਨਾਲ ਸੰਪਰਕ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ਐਮਰਜੈਂਸੀ ਕਾਲ ਕੀਤੀ ਗਈ"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ਕੀ ਆਪਣੀਆਂ ਕਾਲਾਂ ਨੂੰ ਕਿਸੇ ਹੋਰ ਫ਼ੋਨ ਨੰਬਰ \'ਤੇ ਅੱਗੇ ਭੇਜਣਾ ਹੈ?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ਸੁਰੱਖਿਆ ਅਤੇ ਪਰਦੇਦਾਰੀ"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ਜੇ ਤੁਸੀਂ ਆਪਣੀਆਂ ਕਾਲਾਂ ਨੂੰ ਅੱਗੇ ਭੇਜਦੇ ਹੋ, ਤਾਂ ਇਨਕਮਿੰਗ ਕਾਲਾਂ ਨੂੰ ਆਪਣੇ ਆਪ ਕਿਸੇ ਹੋਰ ਫ਼ੋਨ ਨੰਬਰ \'ਤੇ ਰੀਡਾਇਰੈਕਟ ਕੀਤਾ ਜਾਵੇਗਾ"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"ਜੇ ਕਿਸੇ ਨੇ ਤੁਹਾਨੂੰ ਇਹ ਨੰਬਰ ਡਾਇਲ ਕਰਨ ਲਈ ਕਿਹਾ ਹੈ, ਤਾਂ ਸੰਭਾਵੀ ਤੌਰ \'ਤੇ ਇਹ ਇੱਕ ਘਪਲਾ ਹੈ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"ਘਪਲੇਬਾਜ਼ ਸੁਰੱਖਿਆ ਕੋਡ ਚੋਰੀ ਕਰਨ ਅਤੇ ਖਾਤਿਆਂ ਨੂੰ ਕੰਟਰੋਲ ਕਰਨ ਲਈ ਕਾਲ ਫਾਰਵਰਡਿੰਗ ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹਨ"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ਕਾਲਾਂ ਅੱਗੇ ਭੇਜੋ"</string>
 </resources>

@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Impossible de passer l\'appel au moyen de l\'appli <xliff:g id="OTHER_APP">%1$s</xliff:g>. Essayez d\'utiliser une autre appli de redirection d\'appels ou de communiquer avec le développeur de l\'appli pour obtenir de l\'aide."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Appel d\'urgence effectué"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Transférer vos appels vers un autre numéro de téléphone?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sécurité et confidentialité"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Si vous transférez vos appels, les appels entrants seront automatiquement redirigés vers un autre numéro de téléphone"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Si quelqu\'un vous a demandé de composer ce numéro, il s\'agit probablement d\'une escroquerie"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Les escrocs utilisent le transfert d\'appel pour voler des codes de sécurité et prendre le contrôle des comptes"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Transférer les appels"</string>
 </resources>
