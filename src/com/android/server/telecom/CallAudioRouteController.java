@@ -657,6 +657,19 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
                                 handleCallRemoved(call);
                             }
+                            case DISCONNECT_TONE_STOPPED -> {
+                                Call call = (Call) ((SomeArgs) msg.obj).arg2;
+                                if (isSessionPerCall()) {
+                                    if (call != null && !mCallAudioManager.isTonePlaying()) {
+                                        closeAudioModeSession(call);
+                                    }
+                                } else {
+                                    if (!mCallsManager.hasAnyCalls()
+                                            && !mCallAudioManager.isTonePlaying()) {
+                                        closeAudioModeSession();
+                                    }
+                                }
+                            }
                             case VIDEO_STATE_CHANGED -> {
                                 int videoState = msg.arg1;
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
@@ -862,13 +875,17 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     private void handleCallRemoved(Call call) {
         Log.i(this, "handleCallRemoved(%s)", call);
         mCallsActiveFocusSwitch.remove(call);
+
         if (isSessionPerCall()) {
-            closeAudioModeSession(call);
+            if (!mCallAudioManager.isTonePlaying()) {
+                closeAudioModeSession(call);
+            }
         } else {
-            if (!mCallsManager.hasAnyCalls()) {
+            if (!mCallsManager.hasAnyCalls() && !mCallAudioManager.isTonePlaying()) {
                 closeAudioModeSession();
             }
         }
+
         // Reset the mute state if all external and non-external calls have been removed. This
         // should only be performed for the watch case.
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)

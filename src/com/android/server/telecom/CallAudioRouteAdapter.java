@@ -63,6 +63,7 @@ public interface CallAudioRouteAdapter {
 
     int VIDEO_STATE_CHANGED = 5003;
     int SET_AUDIO_MODE = 5004;
+    int DISCONNECT_TONE_STOPPED = 5005;
 
     // Used in testing to execute verifications. Not compatible with subsessions.
     int RUN_RUNNABLE = 9001;
@@ -128,6 +129,7 @@ public interface CallAudioRouteAdapter {
         put(ON_CALL_REMOVED, "ON_CALL_REMOVED");
         put(VIDEO_STATE_CHANGED, "VIDEO_STATE_CHANGED");
         put(SET_AUDIO_MODE, "SET_AUDIO_MODE");
+        put(DISCONNECT_TONE_STOPPED, "DISCONNECT_TONE_STOPPED");
 
         put(RUN_RUNNABLE, "RUN_RUNNABLE");
 
