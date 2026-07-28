@@ -2860,9 +2860,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             AudioDeviceInfo newCommunicationDevice,
             AudioDeviceInfo previousCommunicationDevice) {
         boolean hasOngoingCalls = mCallsManager.hasOngoingCalls();
-        if (!mIsActive && !hasOngoingCalls) {
-            Log.i(this, "handleCommunicationDeviceChanged: Not active, skipping. New audio type: "
-                            + "%d, new communication device: %s, previous communication device: %s",
+        if (!mIsActive && !hasOngoingCalls && !mIsPending) {
+            Log.i(this, "handleCommunicationDeviceChanged: Not active and no pending route, "
+                    + "skipping. New audio type: %d, new communication device: %s, "
+                    + "previous communication device: %s",
                     newAudioType, newCommunicationDevice, previousCommunicationDevice);
             return;
         }
