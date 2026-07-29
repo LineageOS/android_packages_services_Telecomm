@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>-এর মাধ্যমে কল করা যাবেনা। অন্য একটি কল রিডাইরেক্ট করার অ্যাপ ব্যবহার করে দেখুন অথবা সহায়তার জন্য ডেভেলপারের সাথে যোগাযোগ করুন।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"জরুরি কল করা হয়েছে"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"আপনার কল অন্য ফোন নম্বরে ফরওয়ার্ড করবেন?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"নিরাপত্তা এবং গোপনীয়তা"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"আপনি কল ফরওয়ার্ড করলে, ইনকামিং কল অটোমেটিক অন্য ফোন নম্বরে রিডাইরেক্ট হয়ে যাবে"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"কেউ যদি আপনাকে এই নম্বরে ডায়াল করতে বলেন, সম্ভবত এটি একটি স্ক্যাম"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"স্ক্যামাররা কল ফরওয়ার্ড করার সুবিধা ব্যবহার করে নিরাপত্তা কোড চুরি করে এবং অ্যাকাউন্ট দখল করে নেয়"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"কল ফরওয়ার্ড করুন"</string>
 </resources>

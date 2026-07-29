@@ -609,7 +609,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      * Switch call audio routing to the baseline route, including bluetooth headsets if there are
      * any connected.
      */
-    void switchBaseline() {
+    public void switchBaseline() {
         Log.i(this, "switchBaseline");
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.USER_SWITCH_BASELINE_ROUTE,
@@ -797,6 +797,15 @@ public class CallAudioManager extends CallsManagerListenerBase {
             mCallsManager.onDisconnectedTonePlaying(call, false);
             mIsDisconnectedTonePlaying = false;
         }
+
+        if (!isTonePlaying && mCallAudioRouteAdapter != null) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
+        }
+    }
+
+    public boolean isTonePlaying() {
+        return mIsTonePlaying;
     }
 
     public BluetoothStateReceiver getBluetoothStateReceiver() {

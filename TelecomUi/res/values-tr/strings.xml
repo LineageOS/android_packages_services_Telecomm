@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Arama <xliff:g id="OTHER_APP">%1$s</xliff:g> ile yapılamaz. Farklı bir arama yönlendirme uygulaması kullanmayı veya yardım almak için geliştirici ile iletişime geçmeyi deneyin."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Acil durum çağrısı yapıldı"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Aramalarınız başka bir telefon numarasına yönlendirilsin mi?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Güvenlik ve gizlilik"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Aramalarınızı yönlendirirseniz gelen aramalar otomatik olarak başka bir telefon numarasına yönlendirilir."</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Biri sizden bu numarayı aramanızı istediyse bu muhtemelen bir dolandırıcılık girişimidir."</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Dolandırıcılar, arama yönlendirme yoluyla güvenlik kodlarını çalabilir ve hesapları ele geçirebilir."</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Aramaları yönlendir"</string>
 </resources>

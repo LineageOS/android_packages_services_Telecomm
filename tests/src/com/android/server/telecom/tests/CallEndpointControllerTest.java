@@ -33,6 +33,8 @@ import static org.mockito.Mockito.when;
 import android.bluetooth.BluetoothDevice;
 import android.content.res.Resources;
 import android.os.ResultReceiver;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
 import android.test.mock.MockContext;
@@ -390,6 +392,16 @@ public class CallEndpointControllerTest extends TelecomTestCase {
         mCallEndpointController.requestCallEndpointChange(endpoint2, mResultReceiver);
         verify(mCallAudioManager).setAudioRoute(eq(CallAudioState.ROUTE_BLUETOOTH),
                 eq(bluetoothDevice1.getAddress()));
+    }
+
+    @Test
+    @EnableFlags(android.telecom.flags.Flags.FLAG_RESET_CALL_ENDPOINT)
+    public void testEndpointChangeRequest_BaselineEndpoint() throws Exception {
+        mCallEndpointController.onCallAudioStateChanged(null, audioState1);
+
+        mCallEndpointController.requestCallEndpointChange(
+                CallEndpoint.BASELINE_ENDPOINT, mResultReceiver);
+        verify(mCallAudioManager).switchBaseline();
     }
 
     @Test

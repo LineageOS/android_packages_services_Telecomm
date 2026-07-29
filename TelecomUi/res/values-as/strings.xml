@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>এ কলটো কৰিব পৰা নাই। বেলেগ এটা কল ৰিডাইৰেক্ট কৰা এপ্ ব্যৱহাৰ কৰি চাওক বা বিকাশকৰ্তাৰ সৈতে যোগাযোগ কৰক।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"জৰুৰীকালীন কল ম\'ড"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"আপোনাৰ কলসমূহ অন্য এটা ফ’ন নম্বৰলৈ ফৰৱাৰ্ড কৰিবনে?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"সুৰক্ষা আৰু গোপনীয়তা"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"যদি আপুনি আপোনাৰ কলসমূহ ফৰৱাৰ্ড কৰে, অন্তৰ্গামী কলসমূহ স্বয়ংক্ৰিয়ভাৱে অন্য এটা ফ’ন নম্বৰলৈ ৰিডাইৰেক্ট কৰা হ’ব"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"যদি কোনোবাই আপোনাক এই নম্বৰটো ডায়েল কৰিবলৈ কৈছে, তেন্তে সম্ভৱতঃ সেয়া এটা স্কেম"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"স্কেমাৰসকলে সুৰক্ষা ক’ড চুৰি কৰিবলৈ আৰু একাউণ্টৰ নিয়ন্ত্ৰণ নিজৰ অধীনলৈ আনিবলৈ কল ফৰৱাৰ্ড কৰাৰ সুবিধাটো ব্যৱহাৰ কৰে"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"কল ফৰৱাৰ্ড কৰক"</string>
 </resources>

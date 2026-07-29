@@ -59,6 +59,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
     private final Set<CallEndpoint> mAvailableCallEndpoints = new HashSet<>();
     private CallEndpoint mActiveCallEndpoint;
     private ParcelUuid mRequestedEndpointId;
+    private boolean mIsBaselineRequested = false;
     private CompletableFuture<Integer> mPendingChangeRequest;
     private volatile boolean mIsInitialized = false;
 
@@ -118,11 +119,15 @@ public class CallEndpointController extends CallsManagerListenerBase {
     public void requestCallEndpointChange(CallEndpoint endpoint, ResultReceiver callback) {
         lazyInitialize();
         Log.i(this, "requestCallEndpointChange %s", endpoint);
+        boolean isBaseline = android.telecom.flags.Flags.resetCallEndpoint()
+                && (endpoint.getEndpointType() == 0
+                        || CallEndpoint.BASELINE_ENDPOINT.equals(endpoint));
+
         int route = getRoute(endpoint);
         String bluetoothAddress = getBluetoothAddress(endpoint);
 
-        if (findMatchingTypeEndpoint(endpoint.getEndpointType()) == null ||
-                (route == CallAudioState.ROUTE_BLUETOOTH && bluetoothAddress == null)) {
+        if (!isBaseline && (findMatchingTypeEndpoint(endpoint.getEndpointType()) == null ||
+                (route == CallAudioState.ROUTE_BLUETOOTH && bluetoothAddress == null))) {
             mCallsManager.getMetricsController().getCallEndpointStats().onException(false);
             callback.send(CallEndpoint.ENDPOINT_OPERATION_FAILED,
                     getErrorResult(RESULT_ENDPOINT_DOES_NOT_EXIST));
@@ -139,6 +144,7 @@ public class CallEndpointController extends CallsManagerListenerBase {
             mPendingChangeRequest.complete(RESULT_ANOTHER_REQUEST);
             mPendingChangeRequest = null;
             mRequestedEndpointId = null;
+            mIsBaselineRequested = false;
         }
 
         mPendingChangeRequest = new CompletableFuture<Integer>()
@@ -152,7 +158,13 @@ public class CallEndpointController extends CallsManagerListenerBase {
             }
         });
         mRequestedEndpointId = endpoint.getIdentifier();
-        mCallsManager.getCallAudioManager().setAudioRoute(route, bluetoothAddress);
+        mIsBaselineRequested = isBaseline;
+
+        if (isBaseline) {
+            mCallsManager.getCallAudioManager().switchBaseline();
+        } else {
+            mCallsManager.getCallAudioManager().setAudioRoute(route, bluetoothAddress);
+        }
     }
 
     public boolean isCurrentEndpointRequestedEndpoint(int requestedRoute, String requestedAddress) {
@@ -222,10 +234,12 @@ public class CallEndpointController extends CallsManagerListenerBase {
         }
 
         if (mRequestedEndpointId != null && mPendingChangeRequest != null &&
-                mRequestedEndpointId.equals(mActiveCallEndpoint.getIdentifier())) {
+                (mRequestedEndpointId.equals(mActiveCallEndpoint.getIdentifier())
+                        || mIsBaselineRequested)) {
             mPendingChangeRequest.complete(RESULT_REQUEST_SUCCESS);
             mPendingChangeRequest = null;
             mRequestedEndpointId = null;
+            mIsBaselineRequested = false;
         }
         mCallsManager.updateCallEndpoint(mActiveCallEndpoint);
 

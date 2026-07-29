@@ -22,9 +22,11 @@ import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
 import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_REMOVED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.UPDATE_SYSTEM_AUDIO_ROUTE;
+import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BASELINE_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BLUETOOTH;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_SPEAKER;
 import static com.android.server.telecom.CallAudioRouteAdapter.VIDEO_STATE_CHANGED;
+import static com.android.server.telecom.CallAudioRouteController.INCLUDE_BLUETOOTH_IN_BASELINE;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -267,6 +269,23 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         assertNotNull(capturedRoute);
         assertEquals(
                 AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, capturedRoute.getPrimaryDevice().getType());
+    }
+
+    @SmallTest
+    @Test
+    public void testUserSwitchBaselineRouteResetsRequestedRouteToNull() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(
+                USER_SWITCH_BASELINE_ROUTE, INCLUDE_BLUETOOTH_IN_BASELINE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioModeSession).setRequestedRoute(null);
     }
 
     @SmallTest
@@ -541,6 +560,36 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(session2).setClientPaused(false);
     }
 
+    @SmallTest
+    @Test
+    public void testDeferCloseAudioModeSessionWhenToneIsPlaying() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        when(mCallAudioManager.isTonePlaying()).thenReturn(true);
+        when(mCallsManager.hasAnyCalls()).thenReturn(false);
+
+        // Call removed while disconnect tone is playing
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_REMOVED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify session is NOT closed while tone is playing
+        verify(mAudioModeSession, never()).close();
+
+        // Disconnect tone finishes playing
+        when(mCallAudioManager.isTonePlaying()).thenReturn(false);
+        mController.sendMessageWithSessionInfo(
+                CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify session is closed after tone finishes playing
+        verify(mAudioModeSession).close();
+    }
 
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
