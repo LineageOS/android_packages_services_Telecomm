@@ -159,6 +159,34 @@ public class QuickResponseUtilsTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_MIGRATE_QUICK_RESPONSES_TO_TELECOM_UI)
+    public void testMaybeMigrateLegacyQuickResponses_TelecomMigration_PartialData()
+            throws Exception {
+        // Setup: Telecom prefs empty, Telecom ContentProvider has only pref_2
+        when(mPrefs.contains(anyString())).thenReturn(false);
+
+        android.os.Bundle bundle = new android.os.Bundle();
+        bundle.putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2, "Telecom 2");
+
+        when(mMockTransport.call(
+                any(),
+                eq(QuickResponseUtils.AUTHORITY_LEGACY_RESPONSES),
+                eq(QuickResponseUtils.METHOD_GET_LEGACY_RESPONSES),
+                eq(null),
+                eq(null)))
+                .thenReturn(bundle);
+
+        QuickResponseUtils.maybeMigrateLegacyQuickResponses(mContext);
+
+        // Verify migration from ContentProvider Bundle with default fallback for missing keys
+        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1, "Default");
+        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2, "Telecom 2");
+        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3, "Default");
+        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4, "Default");
+        verify(mEditor, atLeastOnce()).apply();
+    }
+
+    @Test
     @DisableFlags(Flags.FLAG_MIGRATE_QUICK_RESPONSES_TO_TELECOM_UI)
     public void testMaybeMigrateLegacyQuickResponses_FallbackWhenFlagDisabled() throws Exception {
         // Setup: Telecom prefs empty, old Telecom prefs contain data

@@ -56,7 +56,7 @@ public class LegacyQuickResponseProvider extends ContentProvider {
             SharedPreferences prefs = getContext().getSharedPreferences(
                     QuickResponseUtils.SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
 
-            if (!prefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1)) {
+            if (!QuickResponseUtils.hasAnyQuickResponses(prefs)) {
                 return null;
             }
 
