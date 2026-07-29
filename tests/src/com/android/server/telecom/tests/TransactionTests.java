@@ -56,6 +56,7 @@ import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import com.android.internal.telecom.flags.Flags;
 
@@ -136,6 +137,7 @@ public class TransactionTests extends TelecomTestCase {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
     public void testEndCallTransactionWithDisconnect() throws Exception {
         // GIVEN
         EndCallTransaction transaction =
@@ -145,6 +147,27 @@ public class TransactionTests extends TelecomTestCase {
         transaction.processTransaction(null);
 
         // THEN
+        verify(mMockCall1, times(1)).setDisconnectedByApp(true);
+        verify(mCallsManager, times(1))
+                .markCallAsDisconnected(mMockCall1, new DisconnectCause(0));
+        verify(mCallsManager, never())
+                .rejectCall(mMockCall1, 0);
+        verify(mCallsManager, times(1))
+                .markCallAsRemoved(mMockCall1);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testEndCallTransactionWithDisconnect_flagDisabled() throws Exception {
+        // GIVEN
+        EndCallTransaction transaction =
+                new EndCallTransaction(mCallsManager,  new DisconnectCause(0), mMockCall1);
+
+        // WHEN
+        transaction.processTransaction(null);
+
+        // THEN
+        verify(mMockCall1, never()).setDisconnectedByApp(true);
         verify(mCallsManager, times(1))
                 .markCallAsDisconnected(mMockCall1, new DisconnectCause(0));
         verify(mCallsManager, never())

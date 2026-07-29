@@ -2019,6 +2019,16 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         mDisconnectCause = cause;
     }
 
+    private volatile boolean mIsDisconnectedByApp = false;
+
+    public boolean isDisconnectedByApp() {
+        return mIsDisconnectedByApp;
+    }
+
+    public void setDisconnectedByApp(boolean isDisconnectedByApp) {
+        mIsDisconnectedByApp = isDisconnectedByApp;
+    }
+
     public void setOverrideDisconnectCauseCode(DisconnectCause overrideDisconnectCause) {
         mOverrideDisconnectCause = overrideDisconnectCause;
     }

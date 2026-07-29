@@ -27,8 +27,11 @@ import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__ACCOUNT_TYP
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__CALL_DIRECTION__DIR_INCOMING;
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__CALL_DIRECTION__DIR_OUTGOING;
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__CALL_DIRECTION__DIR_UNKNOWN;
+import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__DISCONNECT_CAUSE__ERROR_VOIP_APP;
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
+
+import com.android.internal.telecom.flags.Flags;
 
 import android.annotation.NonNull;
 import android.app.StatsManager;
@@ -238,9 +241,16 @@ public class CallStats extends TelecomPulledAtom {
                     Log.i(TAG, "failed to get the uid for " + e);
                 }
 
+                int disconnectCauseCode = call.getDisconnectCause().getCode();
+                if (Flags.allowVoipDisconnectCauseError()
+                        && disconnectCauseCode == android.telecom.DisconnectCause.ERROR
+                        && call.isDisconnectedByApp()) {
+                    disconnectCauseCode = CALL_STATS__DISCONNECT_CAUSE__ERROR_VOIP_APP;
+                }
+
                 logInternal(direction, call.isExternalCall(), call.isEmergencyCall(),
                         hasMultipleAudioDevices, accountType, uid,
-                        call.getDisconnectCause().getCode(),
+                        disconnectCauseCode,
                         call.getSimultaneousType(), call.hasVideoCall(), rat, duration);
             }
         });
