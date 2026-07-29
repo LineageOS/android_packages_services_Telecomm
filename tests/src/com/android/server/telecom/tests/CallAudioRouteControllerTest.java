@@ -2438,6 +2438,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     @SmallTest
     public void testCommunicationDeviceChangedWhileInactiveWithOngoingCall() {
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
         AudioDeviceInfo mockBtDevice = mock(AudioDeviceInfo.class);
         when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
         when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);

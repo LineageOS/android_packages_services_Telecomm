@@ -609,7 +609,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      * Switch call audio routing to the baseline route, including bluetooth headsets if there are
      * any connected.
      */
-    void switchBaseline() {
+    public void switchBaseline() {
         Log.i(this, "switchBaseline");
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.USER_SWITCH_BASELINE_ROUTE,
