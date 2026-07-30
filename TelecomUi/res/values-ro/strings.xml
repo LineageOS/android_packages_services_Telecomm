@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Apelul nu poate fi inițiat de <xliff:g id="OTHER_APP">%1$s</xliff:g>. Încearcă să folosești o aplicație diferită de redirecționare a apelurilor sau să contactezi dezvoltatorul pentru a solicita ajutorul."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"S-a efectuat un apel de urgență"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Redirecționezi apelurile către alt număr de telefon?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Securitate și confidențialitate"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Dacă redirecționezi apelurile, apelurile primite vor fi redirecționate automat către alt număr de telefon"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Dacă cineva ți-a cerut să apelezi acest număr, este probabil o escrocherie"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Escrocii folosesc redirecționarea apelurilor pentru a fura coduri de securitate și a prelua controlul asupra conturilor"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Redirecționează apelurile"</string>
 </resources>

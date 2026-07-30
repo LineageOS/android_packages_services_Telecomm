@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"ඇමතුම <xliff:g id="OTHER_APP">%1$s</xliff:g> මගින් ගැනීමට නොහැක. වෙනස් ඇමතුම ප්‍රතියොමු කිරීමේ යෙදුමක් භාවිත කිරීමට හෝ සහාය සඳහා සංවර්ධකයා ඇමතීමට උත්සාහ කරන්න."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"හදිසි ඇමතුම් ගැනීම"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ඔබේ ඇමතුම් වෙනත් දුරකථන අංකයකට යොමු කරන්න ද?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ආරක්ෂාව සහ පෞද්ගලිකත්වය"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ඔබ ඔබේ ඇමතුම් යොමු කරන්නේ නම්, පැමිණෙන ඇමතුම් ස්වයංක්‍රීයව වෙනත් දුරකථන අංකයකට හරවා යවනු ලැබේ"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"යමෙක් ඔබෙන් මෙම අංකය ඇමතීමට ඉල්ලා සිටියේ නම්, එය වංචාවක් වීමට ඉඩ ඇත"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"වංචාකරුවන් ආරක්ෂක කේත සොරකම් කිරීමට සහ ගිණුම් අත්පත් කර ගැනීමට ඇමතුම ඉදිරියට යැවීම භාවිතා කරයි"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ඇමතුම් යොමු කරන්න"</string>
 </resources>

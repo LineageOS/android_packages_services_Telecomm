@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> kan geen gesprek plaatsen. Probeer een andere app om gesprekken om te leiden of neem voor hulp contact op met de ontwikkelaar."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Noodoproep geplaatst"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Je gesprekken doorschakelen naar een ander telefoonnummer?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Beveiliging en privacy"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Als je je gesprekken doorschakelt, worden inkomende gesprekken automatisch omgeleid naar een ander telefoonnummer"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Als iemand je heeft gevraagd dit nummer te bellen, is dit waarschijnlijk een scam"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Oplichters gebruiken gesprek doorschakelen om beveiligingscodes te stelen en accounts over te nemen"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Gesprekken doorschakelen"</string>
 </resources>
