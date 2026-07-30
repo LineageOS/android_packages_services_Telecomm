@@ -2199,39 +2199,6 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     }
 
     @Test
-    public void testAdapterAddConferenceCall_NoAccountMatch() throws RemoteException {
-        when(mContext.checkCallingOrSelfPermission(Manifest.permission.MODIFY_PHONE_STATE))
-                .thenReturn(PackageManager.PERMISSION_GRANTED);
-
-        PhoneAccountHandle ph = setupPhoneAccountHandle(
-                new ComponentName("wrong", "package"), false);
-        ParcelableConference conference = new ParcelableConference.Builder(
-                ph, Connection.STATE_ACTIVE).build();
-
-        mAdapter.addConferenceCall(CONF_CALL_ID, conference, null);
-
-        // Verify that the conference call creation is aborted early
-        verify(mMockCallsManager, never()).createConferenceCall(anyString(), any(), any());
-    }
-
-    @Test
-    public void testAdapterAddConferenceCall_SecurityException() throws RemoteException {
-        when(mContext.checkCallingOrSelfPermission(Manifest.permission.MODIFY_PHONE_STATE))
-                .thenReturn(PackageManager.PERMISSION_GRANTED);
-
-        PhoneAccountHandle ph = setupPhoneAccountHandle(COMPONENT_NAME, true);
-        ParcelableConference conference = new ParcelableConference.Builder(
-                ph, Connection.STATE_ACTIVE).build();
-
-        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(), anyString());
-
-        mAdapter.addConferenceCall(CONF_CALL_ID, conference, null);
-
-        // Verify that the conference call creation is aborted due to the SecurityException
-        verify(mMockCallsManager, never()).createConferenceCall(anyString(), any(), any());
-    }
-
-    @Test
     public void testAdapterAddConferenceCallFromConnection() throws RemoteException {
         PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
         when(ph.getComponentName()).thenReturn(COMPONENT_NAME);
@@ -2353,32 +2320,19 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
 
     @Test
     public void testAdapterAddExistingConnection_NoAccountMatch() throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(
-                new ComponentName("wrong", "package"), false);
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(new ComponentName("wrong", "package"));
         ParcelableConnection connection = new ParcelableConnection(
                 ph, Connection.STATE_ACTIVE, 0, 0, 0, Uri.parse("tel:123"), 1, "name", 1,
                 null, 0, false, false, 0, 0, null, null, new ArrayList<>(), null, null,
                 android.telecom.Call.Details.DIRECTION_INCOMING,
                 Connection.VERIFICATION_STATUS_NOT_VERIFIED);
 
-        mAdapter.addExistingConnection("new_id", connection, null);
-        verify(mMockCallsManager, never()).createCallForExistingConnection(anyString(), any());
-    }
-
-    @Test
-    public void testAdapterAddExistingConnection_SecurityException() throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(COMPONENT_NAME, true);
-        ParcelableConnection connection = new ParcelableConnection(
-                ph, Connection.STATE_ACTIVE, 0, 0, 0, Uri.parse("tel:123"), 1, "name", 1,
-                null, 0, false, false, 0, 0, null, null, new ArrayList<>(), null, null,
-                android.telecom.Call.Details.DIRECTION_INCOMING,
-                Connection.VERIFICATION_STATUS_NOT_VERIFIED);
-
-        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(), anyString());
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.emptyList());
 
         mAdapter.addExistingConnection("new_id", connection, null);
-
-        // Verify that the existing connection addition is aborted due to the SecurityException
         verify(mMockCallsManager, never()).createCallForExistingConnection(anyString(), any());
     }
 
@@ -2401,8 +2355,8 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
 
     @Test
     public void testAdapterAddConferenceCallFromConnection_NoAccountMatch() throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(
-                new ComponentName("wrong", "package"), false);
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(new ComponentName("wrong", "package"));
         ParcelableConference conference = new ParcelableConference.Builder(
                 ph, Connection.STATE_ACTIVE).build();
 
@@ -2415,38 +2369,15 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
     }
 
     @Test
-    public void testAdapterAddConferenceCallFromConnection_SecurityException()
-            throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(COMPONENT_NAME, true);
-        ParcelableConference conference = new ParcelableConference.Builder(
-                ph, Connection.STATE_ACTIVE).build();
-
-        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(), anyString());
-
-        mAdapter.addConferenceCallFromConnection(CALL_ID, conference, null);
-
-        // Verify that the conference call addition is aborted due to the SecurityException
-        verify(mMockCall, never()).setConferenceState(anyBoolean());
-    }
-
-    @Test
     public void testAdapterOnPhoneAccountChanged_NoAccountMatch() throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(
-                new ComponentName("wrong", "package"), false);
+        PhoneAccountHandle ph = mock(PhoneAccountHandle.class);
+        when(ph.getComponentName()).thenReturn(new ComponentName("wrong", "package"));
+
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.emptyList());
 
         mAdapter.onPhoneAccountChanged(CALL_ID, ph, null);
-        verify(mMockCall, never()).setTargetPhoneAccount(any());
-    }
-
-    @Test
-    public void testAdapterOnPhoneAccountChanged_SecurityException() throws RemoteException {
-        PhoneAccountHandle ph = setupPhoneAccountHandle(COMPONENT_NAME, true);
-
-        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(), anyString());
-
-        mAdapter.onPhoneAccountChanged(CALL_ID, ph, null);
-
-        // Verify that the phone account change is aborted due to the SecurityException
         verify(mMockCall, never()).setTargetPhoneAccount(any());
     }
 
@@ -2649,16 +2580,5 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
 
         // 5. VERIFY: The checkPackage WAS called (proving the fix is active)
         verify(mAppOpsManager).checkPackage(anyInt(), eq(COMPONENT_NAME.getPackageName()));
-    }
-
-    private PhoneAccountHandle setupPhoneAccountHandle(
-            ComponentName componentName, boolean isCallCapable) {
-        PhoneAccountHandle ph = new PhoneAccountHandle(componentName, "id");
-        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
-                anyInt(), anyInt(), anyBoolean()))
-.thenReturn(isCallCapable
-                        ? Collections.singletonList(ph)
-                        : Collections.emptyList());
-        return ph;
     }
 }

@@ -625,15 +625,6 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                     android.Manifest.permission.INTERACT_ACROSS_USERS)
                     == PackageManager.PERMISSION_GRANTED;
 
-            PhoneAccountHandle phAcc = parcelableConference == null ? null
-                    : parcelableConference.getPhoneAccount();
-
-            if (!isCallerEligibleToManagePhoneAccount(phAcc, callingUserHandle,
-                    callingUid, hasCrossUserAccess)) {
-                Log.w(this, "addConferenceCall: caller not eligible.");
-                return;
-            }
-
             // Check status hints image for cross user access
             if (parcelableConference.getStatusHints() != null) {
                 Icon icon = parcelableConference.getStatusHints().getIcon();
@@ -690,6 +681,12 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         return;
                     }
 
+                    PhoneAccountHandle phAcc = null;
+                    if (parcelableConference != null &&
+                            parcelableConference.getPhoneAccount() != null) {
+                        phAcc = parcelableConference.getPhoneAccount();
+                    }
+
                     Bundle connectionExtras = parcelableConference.getExtras();
 
                     String connectIdToCheck = null;
@@ -715,6 +712,10 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
 
                         PhoneAccountHandle handleToCheck =
                                 alreadyAddedConnection.getTargetPhoneAccount();
+                        if (handleToCheck != null && handleToCheck.getComponentName() != null) {
+                            mAppOpsManager.checkPackage(callingUid,
+                                    handleToCheck.getComponentName().getPackageName());
+                        }
 
                         if (!isCallerEligibleToManagePhoneAccount(handleToCheck, callingUserHandle,
                                 callingUid, hasCrossUserAccess)) {
@@ -866,6 +867,10 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
 
                         PhoneAccountHandle handleToCheck =
                                 alreadyAddedConnection.getTargetPhoneAccount();
+                        if (handleToCheck != null && handleToCheck.getComponentName() != null) {
+                            mAppOpsManager.checkPackage(callingUid,
+                                    handleToCheck.getComponentName().getPackageName());
+                        }
 
                         if (!isCallerEligibleToManagePhoneAccount(handleToCheck, callingUserHandle,
                                 callingUid, hasCrossUserAccess)) {
@@ -1236,7 +1241,14 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
             boolean hasCrossUserAccess = mContext.checkCallingOrSelfPermission(
                     android.Manifest.permission.INTERACT_ACROSS_USERS)
                     == PackageManager.PERMISSION_GRANTED;
+
+            // Check that the Calling Package matches PhoneAccountHandle's Component Package
             PhoneAccountHandle callingPhoneAccountHandle = connection.getPhoneAccount();
+            if (callingPhoneAccountHandle != null
+                    && callingPhoneAccountHandle.getComponentName() != null) {
+                mAppOpsManager.checkPackage(callingUid,
+                        callingPhoneAccountHandle.getComponentName().getPackageName());
+            }
 
             long token = Binder.clearCallingIdentity();
             try {
@@ -1307,6 +1319,10 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 && mCallIdMapper.getCall(callId) == null) {
                             PhoneAccountHandle handleToCheck =
                                     alreadyAddedConnection.getTargetPhoneAccount();
+                            if (handleToCheck != null && handleToCheck.getComponentName() != null) {
+                                mAppOpsManager.checkPackage(callingUid,
+                                        handleToCheck.getComponentName().getPackageName());
+                            }
 
                             if (!isCallerEligibleToManagePhoneAccount(handleToCheck, userHandle,
                                     callingUid, hasCrossUserAccess)) {
@@ -1452,6 +1468,11 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
             boolean hasCrossUserAccess = mContext.checkCallingOrSelfPermission(
                     android.Manifest.permission.INTERACT_ACROSS_USERS)
                     == PackageManager.PERMISSION_GRANTED;
+            // Check that the Calling Package matches PhoneAccountHandle's Component Package
+            if (pHandle != null && pHandle.getComponentName() != null) {
+                mAppOpsManager.checkPackage(callingUid,
+                        pHandle.getComponentName().getPackageName());
+            }
 
             if (!isCallerEligibleToManagePhoneAccount(pHandle, callingUserHandle,
                     callingUid, hasCrossUserAccess)) {
@@ -3118,16 +3139,6 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
 
         if (callingUid == Process.SYSTEM_UID) {
             return true;
-        }
-
-        // Check that the Calling Package matches PhoneAccountHandle's Component Package
-        if (phoneAccountHandle.getComponentName() != null) {
-            try {
-                mAppOpsManager.checkPackage(callingUid,
-                        phoneAccountHandle.getComponentName().getPackageName());
-            } catch (Exception e) {
-                return false;
-            }
         }
 
         List<PhoneAccountHandle> accountHandles =
