@@ -19,6 +19,7 @@ package com.android.server.telecom;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Bundle;
 import android.util.Log;
 
 import com.android.internal.telecom.flags.Flags;
@@ -69,6 +70,32 @@ public class QuickResponseUtils {
     }
 
     /**
+     * Checks if any of the 4 canned response keys exist in SharedPreferences.
+     */
+    public static boolean hasAnyQuickResponses(SharedPreferences prefs) {
+        if (prefs == null) {
+            return false;
+        }
+        return prefs.contains(KEY_CANNED_RESPONSE_PREF_1)
+                || prefs.contains(KEY_CANNED_RESPONSE_PREF_2)
+                || prefs.contains(KEY_CANNED_RESPONSE_PREF_3)
+                || prefs.contains(KEY_CANNED_RESPONSE_PREF_4);
+    }
+
+    /**
+     * Checks if any of the 4 canned response keys exist in a Bundle.
+     */
+    public static boolean hasAnyQuickResponses(Bundle bundle) {
+        if (bundle == null) {
+            return false;
+        }
+        return bundle.containsKey(KEY_CANNED_RESPONSE_PREF_1)
+                || bundle.containsKey(KEY_CANNED_RESPONSE_PREF_2)
+                || bundle.containsKey(KEY_CANNED_RESPONSE_PREF_3)
+                || bundle.containsKey(KEY_CANNED_RESPONSE_PREF_4);
+    }
+
+    /**
      * As of L, QuickResponses were moved from Telephony to Telecom. Because of
      * this, we need to make sure that we migrate any old QuickResponses to our
      * current SharedPreferences.  This is a lazy migration as it happens only when
@@ -88,10 +115,7 @@ public class QuickResponseUtils {
         final SharedPreferences prefs = context.getSharedPreferences(
                 SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
 
-        final boolean responsesExist = prefs.contains(KEY_CANNED_RESPONSE_PREF_1)
-                || prefs.contains(KEY_CANNED_RESPONSE_PREF_2)
-                || prefs.contains(KEY_CANNED_RESPONSE_PREF_3)
-                || prefs.contains(KEY_CANNED_RESPONSE_PREF_4);
+        final boolean responsesExist = hasAnyQuickResponses(prefs);
         if (responsesExist) {
             // Skip if the user has set any canned responses.
             Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - Telecom QuickResponses exist");
@@ -107,7 +131,7 @@ public class QuickResponseUtils {
                         "content://" + AUTHORITY_LEGACY_RESPONSES);
                 android.os.Bundle result = context.getContentResolver().call(
                         uri, METHOD_GET_LEGACY_RESPONSES, null, null);
-                if (result != null && result.containsKey(KEY_CANNED_RESPONSE_PREF_1)) {
+                if (hasAnyQuickResponses(result)) {
                     Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - "
                             + "Using Telecom QuickResponses via Provider.");
                     String resp1 = result.getString(KEY_CANNED_RESPONSE_PREF_1,
@@ -153,7 +177,7 @@ public class QuickResponseUtils {
                         + "Using Telecom QuickResponses.");
                 final SharedPreferences oldPrefs = telecomContext.getSharedPreferences(
                         SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
-                if (oldPrefs.contains(KEY_CANNED_RESPONSE_PREF_1)) {
+                if (hasAnyQuickResponses(oldPrefs)) {
                     String cannedResponse1 = oldPrefs.getString(KEY_CANNED_RESPONSE_PREF_1,
                             TelecomResourceId.getString(
                                     context, "respond_via_sms_canned_response_1"));
@@ -188,7 +212,7 @@ public class QuickResponseUtils {
             Log.d(LOG_TAG, "maybeMigrateLegacyQuickResponses() - Using Telephony QuickResponses.");
             final SharedPreferences oldPrefs = telephonyContext.getSharedPreferences(
                     SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE);
-            if (!oldPrefs.contains(KEY_CANNED_RESPONSE_PREF_1)) {
+            if (!hasAnyQuickResponses(oldPrefs)) {
                 // Skip migration if old responses don't exist.
                 // If they exist, the first canned response should be present.
                 return;

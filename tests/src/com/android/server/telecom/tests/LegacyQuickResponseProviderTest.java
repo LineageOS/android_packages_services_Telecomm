@@ -98,11 +98,30 @@ public class LegacyQuickResponseProviderTest extends TelecomTestCase {
 
     @Test
     public void testCall_NoData() {
-        when(mPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1)).thenReturn(false);
+        when(mPrefs.contains(anyString())).thenReturn(false);
 
-        Bundle result = mProvider.call("getLegacyResponses", null, null);
+        Bundle result = mProvider.call(QuickResponseUtils.METHOD_GET_LEGACY_RESPONSES, null, null);
 
         assertNull(result);
+    }
+
+    @Test
+    public void testCall_WithPartialData() {
+        when(mPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1)).thenReturn(false);
+        when(mPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2)).thenReturn(true);
+        when(mPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3)).thenReturn(false);
+        when(mPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4)).thenReturn(false);
+        when(mPrefs.getString(eq(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2), any()))
+                .thenReturn("Resp2");
+
+        Bundle result = mProvider.call(
+                QuickResponseUtils.METHOD_GET_LEGACY_RESPONSES, null, null);
+
+        assertNotNull(result);
+        assertNull(result.getString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1));
+        assertEquals("Resp2", result.getString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2));
+        assertNull(result.getString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3));
+        assertNull(result.getString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4));
     }
 
     @Test
