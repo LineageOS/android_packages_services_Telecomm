@@ -310,6 +310,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         doReturn(mCall).when(mCallAudioManager).getForegroundCall();
         doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
         doReturn(CallAudioState.ROUTE_ALL).when(mCall).getSupportedAudioRoutes();
+        doReturn(new HashSet<>()).when(mCallsManager).getTrackedCalls();
         mController.setCallAudioManager(mCallAudioManager);
         BLUETOOTH_DEVICES.add(BLUETOOTH_DEVICE_1);
     }
@@ -2486,6 +2487,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     @SmallTest
     public void testCommunicationDeviceChangedWhileInactiveWithNoOngoingCallButPendingRoute() {
+        // Mock hasOngoingCalls to return false
+        doReturn(false).when(mCallsManager).hasOngoingCalls();
         AudioDeviceInfo mockBtDevice = mock(AudioDeviceInfo.class);
         when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
         when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);
@@ -2506,9 +2509,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.getPendingAudioRoute().addMessage(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1);
         assertTrue(mController.getPendingAudioRoute().getPendingMessages()
                 .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
-
-        // Mock hasOngoingCalls to return false
-        doReturn(false).when(mCallsManager).hasOngoingCalls();
 
         // Remove the device from tracking.
         mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
