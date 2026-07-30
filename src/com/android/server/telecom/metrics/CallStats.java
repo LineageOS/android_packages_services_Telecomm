@@ -211,15 +211,29 @@ public class CallStats extends TelecomPulledAtom {
                 }
                 ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
                 if (cm != null) {
-                    Network network = cm.getActiveNetwork();
-                    NetworkCapabilities nc = cm.getNetworkCapabilities(network);
-                    if (nc != null) {
-                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                            rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
+                    boolean hasWifi = false;
+                    boolean hasSatellite = false;
+                    Network[] networks = cm.getAllNetworks();
+                    if (networks != null) {
+                        for (Network network : networks) {
+                            NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+                            if (nc != null && nc.hasCapability(
+                                                NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                                    hasWifi = true;
+                                }
+                                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
+                                    hasSatellite = true;
+                                }
+                            }
                         }
-                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
-                            rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
-                        }
+                    }
+                    if (hasWifi) {
+                        rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
+                        Log.i(TAG, "Call end RAT updated with WIFI");
+                    } else if (hasSatellite) {
+                        rat |= CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
+                        Log.i(TAG, "Call end RAT updated with SATELLITE INTERNET");
                     }
                 }
                 final boolean hasMultipleAudioDevices =

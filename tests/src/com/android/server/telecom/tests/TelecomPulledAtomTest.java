@@ -1114,7 +1114,9 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         Network network = mock(Network.class);
         NetworkCapabilities nc = mock(NetworkCapabilities.class);
         doReturn(network).when(cm).getActiveNetwork();
+        doReturn(new Network[]{network}).when(cm).getAllNetworks();
         doReturn(nc).when(cm).getNetworkCapabilities(network);
+        doReturn(true).when(nc).hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
         doReturn(true).when(nc).hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
         doReturn(true).when(nc).hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE);
 
@@ -1126,8 +1128,68 @@ public class TelecomPulledAtomTest extends TelecomTestCase {
         callStats.onCallEnd(call);
         waitForHandlerAction(callStats, TEST_TIMEOUT);
 
-        int expectedRat = voiceNetworkType | CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI
-                | CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
+        int expectedRat = voiceNetworkType | CALL_STATS__RAT_ON_END__NETWORK_TYPE_WIFI;
+
+        assertEquals(callStats.mPulledAtoms.callStats.length, 1);
+        verifyMessageForCallStats(callStats.mPulledAtoms.callStats[0],
+                CALL_STATS__CALL_DIRECTION__DIR_INCOMING, false, false, false,
+                CALL_STATS__ACCOUNT_TYPE__ACCOUNT_SIM, fakeUid, 1, duration,
+                expectedRat);
+    }
+
+    @Test
+    public void testCallStatsOnEndWithSatelliteRat() throws Exception {
+        int duration = 1000;
+        int fakeUid = 10010;
+        int voiceNetworkType = TelephonyManager.NETWORK_TYPE_LTE;
+        PhoneAccount account = mock(PhoneAccount.class);
+        Call.CallingPackageIdentity callingPackage = new Call.CallingPackageIdentity();
+        PackageManager pm = mock(PackageManager.class);
+        ApplicationInfo ai = new ApplicationInfo();
+        ai.uid = fakeUid;
+        doReturn(ai).when(pm).getApplicationInfo(any(), anyInt());
+        doReturn(pm).when(mSpyContext).getPackageManager();
+        doReturn(true).when(pm).hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS);
+        Context fakeContext = spy(mContext);
+        doReturn("").when(fakeContext).getPackageName();
+        ComponentName cn = new ComponentName(fakeContext, this.getClass());
+        PhoneAccountHandle handle = mock(PhoneAccountHandle.class);
+        doReturn(cn).when(handle).getComponentName();
+        Call call = mock(Call.class);
+        doReturn(true).when(call).isIncoming();
+        doReturn(new DisconnectCause(0)).when(call).getDisconnectCause();
+        doReturn(0).when(call).getSimultaneousType();
+        doReturn(false).when(call).hasVideoCall();
+        doReturn(account).when(call).getPhoneAccountFromHandle();
+        doReturn((long) duration).when(call).getAgeMillis();
+        doReturn(false).when(account).hasCapabilities(eq(PhoneAccount.CAPABILITY_SELF_MANAGED));
+        doReturn(true).when(account).hasCapabilities(eq(PhoneAccount.CAPABILITY_CALL_PROVIDER));
+        doReturn(true).when(account).hasCapabilities(eq(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION));
+        doReturn(callingPackage).when(call).getCallingPackageIdentity();
+        doReturn(handle).when(call).getTargetPhoneAccount();
+
+        TelephonyManager tm = mSpyContext.getSystemService(TelephonyManager.class);
+        doReturn(voiceNetworkType).when(tm).getVoiceNetworkType();
+
+        ConnectivityManager cm = mSpyContext.getSystemService(ConnectivityManager.class);
+        Network network = mock(Network.class);
+        NetworkCapabilities nc = mock(NetworkCapabilities.class);
+        doReturn(network).when(cm).getActiveNetwork();
+        doReturn(new Network[]{network}).when(cm).getAllNetworks();
+        doReturn(nc).when(cm).getNetworkCapabilities(network);
+        doReturn(true).when(nc).hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        doReturn(false).when(nc).hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        doReturn(true).when(nc).hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE);
+
+        CallStats callStats = spy(new CallStats(mSpyContext, mLooper, false, false));
+
+        callStats.onCallStart(call);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+
+        callStats.onCallEnd(call);
+        waitForHandlerAction(callStats, TEST_TIMEOUT);
+
+        int expectedRat = voiceNetworkType | CALL_STATS__RAT_ON_END__NETWORK_TYPE_SATELLITE;
 
         assertEquals(callStats.mPulledAtoms.callStats.length, 1);
         verifyMessageForCallStats(callStats.mPulledAtoms.callStats[0],
