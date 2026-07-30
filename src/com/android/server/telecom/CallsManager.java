@@ -973,10 +973,8 @@ public class CallsManager extends Call.ListenerBase
         mPendingAccountSelection = new HashMap<>();
 
         mLowBatteryAlertListener = lowBatteryAlertListener;
-        if (Flags.supportLowBatteryAlert()) {
-            mLowBatteryAlertListener.registerForLowBatteryListener(playerFactory);
-            mListeners.add(mLowBatteryAlertListener);
-        }
+        mLowBatteryAlertListener.registerForLowBatteryListener(playerFactory);
+        mListeners.add(mLowBatteryAlertListener);
 
         mCallLogIntegrationAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags);
     }
