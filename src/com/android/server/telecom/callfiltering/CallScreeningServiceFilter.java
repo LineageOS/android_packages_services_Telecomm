@@ -357,6 +357,11 @@ public class CallScreeningServiceFilter extends CallFilter {
         }
     }
 
+    @Override
+    public void cleanup() {
+        unbindCallScreeningService();
+    }
+
     private boolean isSystemDialer() {
         if (mPackageType != PACKAGE_TYPE_DEFAULT_DIALER) {
             return false;

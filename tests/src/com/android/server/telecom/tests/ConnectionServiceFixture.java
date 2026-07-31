@@ -89,8 +89,7 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
         @Override
         public Connection onCreateUnknownConnection(
                 PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
-            mLatestConnection = new FakeConnection(request.getAccountHandle(),
-                    request.getVideoState(), request.getAddress());
+            mLatestConnection = new FakeConnection(request.getVideoState(), request.getAddress());
             return mLatestConnection;
         }
 
@@ -98,7 +97,6 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
         public Connection onCreateIncomingConnection(
                 PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
             FakeConnection fakeConnection =  new FakeConnection(
-                    request.getAccountHandle(),
                     mVideoState == INVALID_VIDEO_STATE ? request.getVideoState() : mVideoState,
                     request.getAddress());
             mLatestConnection = fakeConnection;
@@ -120,8 +118,8 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
         @Override
         public Connection onCreateOutgoingConnection(
                 PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
-            FakeConnection fakeConnection = new FakeConnection(request.getAccountHandle(),
-                    request.getVideoState(), request.getAddress());
+            FakeConnection fakeConnection = new FakeConnection(request.getVideoState(),
+                    request.getAddress());
             mLatestConnection = fakeConnection;
             if (mCapabilities != NOT_SPECIFIED) {
                 fakeConnection.setConnectionCapabilities(mCapabilities);
@@ -147,8 +145,7 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
                 // Usually, this is implemented by something in Telephony, which does a bunch of
                 // radio work to conference the two connections together. Here we just short-cut
                 // that and declare them conferenced.
-                Conference fakeConference = new FakeConference(
-                        ((FakeConnection) cxn1).getPhoneAccountHandle());
+                Conference fakeConference = new FakeConference();
                 fakeConference.addConnection(cxn1);
                 fakeConference.addConnection(cxn2);
                 if (cxn1.getStatusHints() != null || cxn2.getStatusHints() != null) {
@@ -172,11 +169,9 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
     public class FakeConnection extends Connection {
         // Set to false if you wish the Conference merge to fail.
         boolean mIsConferenceCreated = true;
-        private PhoneAccountHandle mPhoneAccountHandle;
 
-        public FakeConnection(PhoneAccountHandle handle, int videoState, Uri address) {
+        public FakeConnection(int videoState, Uri address) {
             super();
-            mPhoneAccountHandle = handle;
             int capabilities = getConnectionCapabilities();
             capabilities |= CAPABILITY_MUTE;
             capabilities |= CAPABILITY_SUPPORT_HOLD;
@@ -185,10 +180,6 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
             setConnectionCapabilities(capabilities);
             setDialing();
             setAddress(address, TelecomManager.PRESENTATION_ALLOWED);
-        }
-
-        public PhoneAccountHandle getPhoneAccountHandle() {
-            return mPhoneAccountHandle;
         }
 
         @Override
@@ -206,8 +197,8 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
     }
 
     public class FakeConference extends Conference {
-        public FakeConference(PhoneAccountHandle handle) {
-            super(handle);
+        public FakeConference() {
+            super(TEST_PHONE_ACCOUNT_HANDLE);
             setConnectionCapabilities(
                     Connection.CAPABILITY_SUPPORT_HOLD
                             | Connection.CAPABILITY_HOLD

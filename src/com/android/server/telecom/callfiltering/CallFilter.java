@@ -40,6 +40,9 @@ public class CallFilter {
         return CompletableFuture.completedFuture(priorStageResult);
     }
 
+    public void cleanup() {
+    }
+
     List<CallFilter> getDependencies() {
         return mDependencies;
     }

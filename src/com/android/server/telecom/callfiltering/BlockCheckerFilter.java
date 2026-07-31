@@ -163,6 +163,13 @@ public class BlockCheckerFilter extends CallFilter {
         return resultFuture;
     }
 
+    @Override
+    public void cleanup() {
+        if (mHandlerThread != null) {
+            mHandlerThread.quitSafely();
+        }
+    }
+
     private void getBlockStatus(
             CompletableFuture<CallFilteringResult> resultFuture, Context userContext) {
         // Set presentation and if contact exists. Used in determining if the system should block

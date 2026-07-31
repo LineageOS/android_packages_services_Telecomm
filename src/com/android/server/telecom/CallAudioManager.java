@@ -796,10 +796,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
         if (!isTonePlaying && mIsDisconnectedTonePlaying) {
             mCallsManager.onDisconnectedTonePlaying(call, false);
             mIsDisconnectedTonePlaying = false;
-            if (mCallAudioRouteAdapter != null) {
-                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                        CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
-            }
+        }
+
+        if (!isTonePlaying && mCallAudioRouteAdapter != null) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
         }
     }
 

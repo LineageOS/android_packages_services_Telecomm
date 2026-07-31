@@ -33,12 +33,9 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Ekki er hægt að hringja símtal með <xliff:g id="OTHER_APP">%1$s</xliff:g>. Prófaðu að nota annað símtalaforrit eða hafðu samband við þróunaraðila til að fá aðstoð."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Neyðarsímtal var hringt"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Viltu framsenda símtöl í annað símanúmer?"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_subheader (4059272953335072313) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Öryggi og persónuvernd"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ef þú framsendir símtöl eru móttekin símtöl sjálfkrafa send áfram í annað símanúmer"</string>
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_1_text (2292607790350484567) -->
-    <skip />
-    <!-- no translation found for call_forwarding_confirmation_dialog_guideline_2_text (5018605940286626032) -->
-    <skip />
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Ef einhver bað þig um að hringja í þetta númer er líklegt að um svindl sé að ræða"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Svindlarar nota símtalsflutning til að stela öryggiskóðum og taka yfir reikninga"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Framsenda símtöl"</string>
 </resources>
