@@ -134,10 +134,8 @@ public class IncomingCallFilterGraph {
                     mHandlerThread.quit();
                 }
                 for (CallFilter filter : mFiltersList) {
-                    // unbind timed out call screening service
-                    if (filter instanceof CallScreeningServiceFilter) {
-                        ((CallScreeningServiceFilter) filter).unbindCallScreeningService();
-                    }
+                    // Cleanup (unbind) timed out call filters.
+                    filter.cleanup();
                 }
             }
         }.prepare(), mTimeoutsAdapter.getCallScreeningTimeoutMillis(mContext, mFeatureFlags));
