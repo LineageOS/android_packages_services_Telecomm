@@ -1493,7 +1493,7 @@ public class CallTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @EnableFlags({Flags.FLAG_CONNECTION_SERVICE_BAL})
+
     public void testWaitForConnectionServiceBind() throws Exception {
         Call call = spy(createCall("1"));
         ConnectionServiceWrapper csWrapper = mock(ConnectionServiceWrapper.class);
