@@ -3327,8 +3327,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 // not going to allow it to launch an activity to bind up its full screen UX.
                 // Similar to what we do with transactional apps, we bind to the app's CS and grant
                 // it the background activity launch flag so that it can do so in this one case.
-                if (com.android.internal.telecom.flags.Flags.connectionServiceBal()
-                        && isSelfManaged()) {
+                if (isSelfManaged()) {
                     bindFuture = waitForConnectionServiceBind(videoState)
                             // If binding takes > 5s, we stop waiting and pass 'null' down the chain
                             .completeOnTimeout(null, CORE_TELECOM_CS_BIND_TIMEOUT,
