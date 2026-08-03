@@ -2432,7 +2432,11 @@ public class InCallController extends CallsManagerListenerBase implements
             mHandler.postDelayed(new Runnable("ICC.cTNUICS", mLock) {
                 @Override
                 public void loggedRun() {
-                    if (call.getState() != CallState.DISCONNECTED
+                    if (call == null) {
+                        Log.i(this, "bindToServices: Connecting non-UI InCallServices now "
+                                + "(early binding).");
+                        connectToNonUiInCallServices(null);
+                    } else if (call.getState() != CallState.DISCONNECTED
                             && call.getState() != CallState.DISCONNECTING) {
                         Log.i(this, "bindToServices: Connecting non-UI InCallServices now.");
                         connectToNonUiInCallServices(call);
