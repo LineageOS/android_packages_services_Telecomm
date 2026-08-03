@@ -40,7 +40,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.flags.Flags;
+
 import com.android.server.telecom.DefaultDialerCache.DefaultDialerManagerAdapter;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
@@ -383,8 +383,7 @@ public class TelecomSystem {
                             mFeatureFlags);
 
             LowBatteryAlertListener lowBatteryAlertListener =
-                    Flags.supportLowBatteryAlert() ? new LowBatteryAlertListener(mContext,
-                            scheduledExecutorService) : null;
+                    new LowBatteryAlertListener(mContext, scheduledExecutorService);
 
             mCallsManager = new CallsManager(
                     mContext,
