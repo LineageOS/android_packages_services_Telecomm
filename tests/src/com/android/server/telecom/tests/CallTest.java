@@ -2500,4 +2500,17 @@ public class CallTest extends TelecomTestCase {
         assertTrue(call.isExternalCall());
         assertTrue(call.isExternalTetheredCall());
     }
+
+    @Test
+    @SmallTest
+    public void testIsDisconnectedByApp() {
+        Call call = createCall("1");
+        assertFalse(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(true);
+        assertTrue(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(false);
+        assertFalse(call.isDisconnectedByApp());
+    }
 }

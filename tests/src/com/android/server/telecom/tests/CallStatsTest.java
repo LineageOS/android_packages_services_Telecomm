@@ -33,9 +33,14 @@ import androidx.test.filters.SmallTest;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.metrics.CallStats;
 import com.android.server.telecom.nano.PulledAtomsClass;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import com.android.internal.telecom.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -46,6 +51,9 @@ import java.io.FileOutputStream;
 
 @RunWith(JUnit4.class)
 public class CallStatsTest extends TelecomTestCase {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private CallStats mCallStats;
     private Context mSpyContext;
     private Looper mLooper;
@@ -187,5 +195,56 @@ public class CallStatsTest extends TelecomTestCase {
 
         assertEquals(1, mCallStats.mPulledAtoms.callStats.length);
         assertEquals(threads * callsPerThread, mCallStats.mPulledAtoms.callStats[0].getCount());
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testOnCallEnd_voipDisconnectCauseError_flagEnabled() {
+        Call mockCall = mock(Call.class);
+        doReturn("call_id_1").when(mockCall).getId();
+        doReturn(false).when(mockCall).isIncoming();
+        doReturn(true).when(mockCall).isOutgoing();
+        doReturn(false).when(mockCall).isExternalCall();
+        doReturn(false).when(mockCall).isEmergencyCall();
+        doReturn(true).when(mockCall).isDisconnectedByApp();
+        doReturn(new android.telecom.DisconnectCause(android.telecom.DisconnectCause.ERROR))
+                .when(mockCall).getDisconnectCause();
+        com.android.server.telecom.Call.CallingPackageIdentity identity =
+                new com.android.server.telecom.Call.CallingPackageIdentity();
+        identity.mCallingPackageUid = 10001;
+        doReturn(identity).when(mockCall).getCallingPackageIdentity();
+
+        mCallStats.onCallEnd(mockCall);
+        waitForHandlerAction(mCallStats, 1000);
+
+        assertEquals(1, mCallStats.mPulledAtoms.callStats.length);
+        assertEquals(1000, mCallStats.mPulledAtoms.callStats[0].getDisconnectCause());
+    }
+
+    @SmallTest
+    @Test
+    @DisableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testOnCallEnd_voipDisconnectCauseError_flagDisabled() {
+        Call mockCall = mock(Call.class);
+        doReturn("call_id_2").when(mockCall).getId();
+        doReturn(false).when(mockCall).isIncoming();
+        doReturn(true).when(mockCall).isOutgoing();
+        doReturn(false).when(mockCall).isExternalCall();
+        doReturn(false).when(mockCall).isEmergencyCall();
+        doReturn(true).when(mockCall).isDisconnectedByApp();
+        doReturn(new android.telecom.DisconnectCause(android.telecom.DisconnectCause.ERROR))
+                .when(mockCall).getDisconnectCause();
+        com.android.server.telecom.Call.CallingPackageIdentity identity =
+                new com.android.server.telecom.Call.CallingPackageIdentity();
+        identity.mCallingPackageUid = 10001;
+        doReturn(identity).when(mockCall).getCallingPackageIdentity();
+
+        mCallStats.onCallEnd(mockCall);
+        waitForHandlerAction(mCallStats, 1000);
+
+        assertEquals(1, mCallStats.mPulledAtoms.callStats.length);
+        assertEquals(android.telecom.DisconnectCause.ERROR,
+                mCallStats.mPulledAtoms.callStats[0].getDisconnectCause());
     }
 }

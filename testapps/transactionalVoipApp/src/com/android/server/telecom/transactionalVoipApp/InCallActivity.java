@@ -128,8 +128,19 @@ public class InCallActivity extends Activity {
         findViewById(R.id.disconnect_call_button).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                disconnectAndStopAudio();
-                // Send attributes and uuid back to main activity for referencing
+                disconnectAndStopAudio(DisconnectCause.LOCAL, "disconnect");
+                Intent intent = new Intent();
+                intent.putExtra(Utils.CALL_UUID_EXTRA_KEY, mCallId);
+                intent.putExtra(Utils.CALL_ATTRIBUTE_KEY, mCallAttributes);
+                setResult(Activity.RESULT_OK, intent);
+                finish();
+            }
+        });
+
+        findViewById(R.id.disconnect_error_button).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                disconnectAndStopAudio(DisconnectCause.ERROR, "disconnectWithError");
                 Intent intent = new Intent();
                 intent.putExtra(Utils.CALL_UUID_EXTRA_KEY, mCallId);
                 intent.putExtra(Utils.CALL_ATTRIBUTE_KEY, mCallAttributes);
@@ -206,7 +217,7 @@ public class InCallActivity extends Activity {
     @Override
     protected void onDestroy() {
         Log.i(TAG, "onDestroy: InCallActivity has been destroyed");
-        disconnectAndStopAudio();
+        disconnectAndStopAudio(DisconnectCause.LOCAL, "disconnect");
         super.onDestroy();
     }
 
@@ -279,12 +290,12 @@ public class InCallActivity extends Activity {
                 mVoipCall, mVoipCall);
     }
 
-    private void disconnectAndStopAudio() {
+    private void disconnectAndStopAudio(int causeCode, String tag) {
         if (mVoipCall != null) {
             mVoipCall.mCallControl.disconnect(
-                    new DisconnectCause(DisconnectCause.LOCAL),
+                    new DisconnectCause(causeCode),
                     Runnable::run,
-                    Utils.getLoggableOutcomeReceiver("disconnect"));
+                    Utils.getLoggableOutcomeReceiver(tag));
         }
         mMediaPlayer.stop();
         mAudioRecord.stop();
