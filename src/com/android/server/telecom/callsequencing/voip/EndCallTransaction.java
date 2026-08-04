@@ -28,6 +28,8 @@ import com.android.server.telecom.callsequencing.CallTransactionResult;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
+import com.android.internal.telecom.flags.Flags;
+
 /**
  * This transaction should only be created for a CallControl action.
  */
@@ -54,6 +56,9 @@ public class EndCallTransaction extends CallTransaction {
                     "overrode cause in EndCallTransaction");
         }
 
+        if (Flags.allowVoipDisconnectCauseError()) {
+            mCall.setDisconnectedByApp(true);
+        }
         mCallsManager.markCallAsDisconnected(mCall, mCause);
         mCallsManager.markCallAsRemoved(mCall);
 

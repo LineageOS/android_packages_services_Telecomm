@@ -488,6 +488,7 @@ android_test {
     defaults: ["telecom_ut_mainline_jarjar_default"],
     static_libs: [
         "TelecomLib",
+        "telecom_flags_core_java_lib",
         "android-ex-camera2",
         "flag-junit",
         "guava",

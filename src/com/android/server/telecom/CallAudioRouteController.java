@@ -248,8 +248,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
 
                 @Override
                 public void onClosed() {
+                    // Not used for now as the audio service does not close the session actively.
                     Log.i(CallAudioRouteController.this, "onClosed");
-                    mAudioModeSession = null;
                 }
 
                 @Override

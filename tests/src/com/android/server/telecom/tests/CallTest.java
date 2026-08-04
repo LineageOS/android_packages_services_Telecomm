@@ -1493,7 +1493,7 @@ public class CallTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @EnableFlags({Flags.FLAG_CONNECTION_SERVICE_BAL})
+
     public void testWaitForConnectionServiceBind() throws Exception {
         Call call = spy(createCall("1"));
         ConnectionServiceWrapper csWrapper = mock(ConnectionServiceWrapper.class);
@@ -2499,5 +2499,18 @@ public class CallTest extends TelecomTestCase {
 
         assertTrue(call.isExternalCall());
         assertTrue(call.isExternalTetheredCall());
+    }
+
+    @Test
+    @SmallTest
+    public void testIsDisconnectedByApp() {
+        Call call = createCall("1");
+        assertFalse(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(true);
+        assertTrue(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(false);
+        assertFalse(call.isDisconnectedByApp());
     }
 }

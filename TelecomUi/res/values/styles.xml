@@ -94,6 +94,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_extrasmall4</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_extrasmall6</item>
         <item name="android:gravity">center</item>
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.LabelLarge</item>
         <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
@@ -102,7 +103,7 @@
     <style name="CallForwardingConfirmationDialogHeader">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_extrasmall6</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_small1</item>
         <item name="android:gravity">center</item>
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.HeadlineSmall</item>
         <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
@@ -111,7 +112,7 @@
     <style name="CallForwardingConfirmationDialogDescription">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginVertical">@dimen/settingslib_expressive_space_small1</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_extrasmall2</item>
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.BodyMedium</item>
         <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
     </style>
@@ -119,8 +120,8 @@
     <style name="CallForwardingConfirmationDialogGuideline">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_small4</item>
         <item name="android:orientation">horizontal</item>
-        <item name="android:paddingVertical">@dimen/settingslib_expressive_space_extrasmall6</item>
     </style>
 
     <style name="CallForwardingConfirmationDialogGuidelineIcon">

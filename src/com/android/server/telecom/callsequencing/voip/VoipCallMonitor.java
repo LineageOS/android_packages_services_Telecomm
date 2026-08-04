@@ -135,9 +135,7 @@ public class VoipCallMonitor extends CallsManagerListenerBase {
 
         int callingPid = getCallingPackagePid(call);
         int callingUid = getCallingPackageUid(call);
-        if (isTransactional(call)
-                || (com.android.internal.telecom.flags.Flags.connectionServiceBal()
-                && call.isSelfManaged())) {
+        if (isTransactional(call) || call.isSelfManaged()) {
             // Both SM and transactional calls use a voipapp listener because both need the BAL
             // workaround.
             call.addInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);

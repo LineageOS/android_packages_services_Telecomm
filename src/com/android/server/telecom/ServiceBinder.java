@@ -89,10 +89,6 @@ public abstract class ServiceBinder {
 
                 Log.addEvent(call, LogUtils.Events.BIND_CS, mComponentName);
                 int bindingFlags = Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE;
-                if (!com.android.internal.telecom.flags.Flags.connectionServiceBal()) {
-                    // Only permit background activity launches if flag is off.
-                    bindingFlags |= Context.BIND_ALLOW_BACKGROUND_ACTIVITY_STARTS;
-                }
                 final boolean isBound;
                 if (mUserHandle != null) {
                     isBound = mContext.bindServiceAsUser(serviceIntent, connection, bindingFlags,
