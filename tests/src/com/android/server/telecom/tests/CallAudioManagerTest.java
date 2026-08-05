@@ -1566,6 +1566,19 @@ public class CallAudioManagerTest extends TelecomTestCase {
                     eq(CallAudioRouteController.SET_AUDIO_MODE),
                     eq(android.media.AudioManager.MODE_CALL_REDIRECT),
                     eq(call3));
+
+            // 4. Call in DISCONNECTING state -> MODE_IN_CALL
+            Call call4 = mock(Call.class);
+            when(call4.getState()).thenReturn(CallState.DISCONNECTING);
+            when(call4.getId()).thenReturn("6");
+            when(call4.getIsVoipAudioMode()).thenReturn(false);
+
+            mCallAudioManager.onCallStateChanged(call4, CallState.ACTIVE, CallState.DISCONNECTING);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_CALL),
+                    eq(call4));
         } finally {
             mockitoSession.finishMocking();
         }

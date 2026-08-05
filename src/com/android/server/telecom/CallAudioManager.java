@@ -1415,6 +1415,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
             case CallState.CONNECTING:
             case CallState.ON_HOLD:
             case CallState.ANSWERED:
+            case CallState.DISCONNECTING:
                 return isCallVoip(call) ? AudioManager.MODE_IN_COMMUNICATION
                         : AudioManager.MODE_IN_CALL;
             case CallState.SIMULATED_RINGING:
