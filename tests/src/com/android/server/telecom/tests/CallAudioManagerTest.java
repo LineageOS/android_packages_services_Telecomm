@@ -1516,4 +1516,58 @@ public class CallAudioManagerTest extends TelecomTestCase {
             mockitoSession.finishMocking();
         }
     }
+
+    @Test
+    public void testSessionPerCallAudioMode_AnsweredStates() throws Exception {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            when(mCallAudioRouteController.isCallAudioRouteRf()).thenReturn(true);
+
+            // 1. PSTN Call in ANSWERED state -> MODE_IN_CALL
+            Call call1 = mock(Call.class);
+            when(call1.getState()).thenReturn(CallState.ANSWERED);
+            when(call1.getId()).thenReturn("3");
+            when(call1.getIsVoipAudioMode()).thenReturn(false);
+
+            mCallAudioManager.onCallStateChanged(call1, CallState.RINGING, CallState.ANSWERED);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_CALL),
+                    eq(call1));
+
+            // 2. VoIP Call in ANSWERED state -> MODE_IN_COMMUNICATION
+            Call call2 = mock(Call.class);
+            when(call2.getState()).thenReturn(CallState.ANSWERED);
+            when(call2.getId()).thenReturn("4");
+            when(call2.getIsVoipAudioMode()).thenReturn(true);
+
+            mCallAudioManager.onCallStateChanged(call2, CallState.RINGING, CallState.ANSWERED);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_COMMUNICATION),
+                    eq(call2));
+
+            // 3. Call in ANSWERED_FOR_LOCAL_VOICEMAIL state -> MODE_CALL_REDIRECT
+            Call call3 = mock(Call.class);
+            when(call3.getState()).thenReturn(CallState.ANSWERED_FOR_LOCAL_VOICEMAIL);
+            when(call3.getId()).thenReturn("5");
+
+            mCallAudioManager.onCallStateChanged(call3, CallState.RINGING,
+                    CallState.ANSWERED_FOR_LOCAL_VOICEMAIL);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_CALL_REDIRECT),
+                    eq(call3));
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
 }

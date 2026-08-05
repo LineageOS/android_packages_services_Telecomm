@@ -1414,12 +1414,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
             case CallState.PULLING:
             case CallState.CONNECTING:
             case CallState.ON_HOLD:
+            case CallState.ANSWERED:
                 return isCallVoip(call) ? AudioManager.MODE_IN_COMMUNICATION
                         : AudioManager.MODE_IN_CALL;
             case CallState.SIMULATED_RINGING:
             case CallState.AUDIO_PROCESSING:
                 return AudioManager.MODE_CALL_SCREENING;
             case CallState.LOCAL_VOICEMAIL:
+            case CallState.ANSWERED_FOR_LOCAL_VOICEMAIL:
                 return AudioManager.MODE_CALL_REDIRECT;
             default:
                 return AudioManager.MODE_NORMAL;

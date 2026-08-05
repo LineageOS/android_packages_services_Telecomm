@@ -4302,6 +4302,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
 
     @VisibleForTesting
     public void setConferenceableCalls(List<Call> conferenceableCalls) {
+        if (com.android.internal.telecom.flags.Flags.checkForConferenceableCallDelta()
+                && mConferenceableCalls.equals(conferenceableCalls)) {
+            return;
+        }
         mConferenceableCalls.clear();
         mConferenceableCalls.addAll(conferenceableCalls);
         String confCallIds = "";
