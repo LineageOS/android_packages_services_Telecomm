@@ -33,6 +33,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothProfile;
+import android.content.AttributionSource;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -3108,11 +3109,18 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             Log.i(this, "createAudioModeSession: creating new session for call %s, "
                             + "mode = %d, isVideo=%b",
                     call, mMode, isVideo);
-            AudioModeSession.Request request =
+            AudioModeSession.Request.Builder requestBuilder =
                     new AudioModeSession.Request.Builder()
                             .setInitialMode(mMode)
-                            .setDisplayActiveUseCase(isVideo)
-                            .build();
+                            .setDisplayActiveUseCase(isVideo);
+            if (call.getCallingPackageIdentity() != null) {
+                int callingUid = call.getCallingPackageIdentity().mCallingPackageUid;
+                if (callingUid != -1) {
+                    requestBuilder.setClientAttribution(
+                            new AttributionSource.Builder(callingUid).build());
+                }
+            }
+            AudioModeSession.Request request = requestBuilder.build();
             AudioModeSession session =
                     mAudioManager.createAudioModeSession(
                             request, mHandler::post, new AudioModeSessionCallback(call));

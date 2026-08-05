@@ -593,6 +593,34 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(mAudioModeSession).close();
     }
 
+    @SmallTest
+    @Test
+    public void testAudioModeSessionCreatedPerCallSetsClientAttribution() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+
+        Call.CallingPackageIdentity identity = new Call.CallingPackageIdentity();
+        identity.mCallingPackageUid = 12345;
+        when(mCall.getCallingPackageIdentity()).thenReturn(identity);
+
+        mController.initialize();
+
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        ArgumentCaptor<AudioModeSession.Request> requestCaptor =
+                ArgumentCaptor.forClass(AudioModeSession.Request.class);
+        verify(mAudioManager).createAudioModeSession(requestCaptor.capture(), any(), any());
+
+        AudioModeSession.Request request = requestCaptor.getValue();
+        assertNotNull(request.getClientAttribution());
+        assertEquals(12345, request.getClientAttribution().getUid());
+    }
+
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
         p1.writeString(address);
