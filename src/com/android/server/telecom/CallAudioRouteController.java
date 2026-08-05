@@ -202,6 +202,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     private int mMode = AudioManager.MODE_NORMAL;
     private AudioModeSession mAudioModeSession;
     private final Map<Call, AudioModeSession> mCallAudioModeSessionMap = new ConcurrentHashMap<>();
+    private final Map<AudioModeSession, Boolean> mSessionDisplayActiveUseCaseMap =
+            new ConcurrentHashMap<>();
     private final Map<Call, AudioRoute> mCallAudioRouteMap = new ConcurrentHashMap<>();
     private Call mCurrentForegroundCall;
     private final AudioModeSession.Callback mAudioModeSessionCallback =
@@ -679,18 +681,13 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                                         AudioModeSession session =
                                                 mCallAudioModeSessionMap.get(call);
                                         if (session != null) {
-                                            Log.i(this, "AudioModeSession#"
-                                                    + "setDisplayActiveUseCase %b for call %s",
-                                                    VideoProfile.isVideo(videoState), call);
-                                            session.setDisplayActiveUseCase(
-                                                    VideoProfile.isVideo(videoState));
+                                            setDisplayActiveUseCase(
+                                                    session, VideoProfile.isVideo(videoState));
                                         }
                                     } else {
                                         if (mAudioModeSession != null) {
-                                            Log.i(this, "AudioModeSession#"
-                                                    + "setDisplayActiveUseCase %b",
-                                                    VideoProfile.isVideo(videoState));
-                                            mAudioModeSession.setDisplayActiveUseCase(
+                                            setDisplayActiveUseCase(
+                                                    mAudioModeSession,
                                                     VideoProfile.isVideo(videoState));
                                         }
                                     }
@@ -1179,10 +1176,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                         destRoute);
                 Call foregroundCall = getForegroundCall();
                 if (foregroundCall != null) {
-                    Log.i(this, "AudioModeSession#setDisplayActiveUseCase %b",
-                            VideoProfile.isVideo(foregroundCall.getVideoState()));
-                    session.setDisplayActiveUseCase(
-                            VideoProfile.isVideo(foregroundCall.getVideoState()));
+                    setDisplayActiveUseCase(
+                            session, VideoProfile.isVideo(foregroundCall.getVideoState()));
                 }
             }
 
@@ -3117,6 +3112,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                     mAudioManager.createAudioModeSession(
                             request, mHandler::post, new AudioModeSessionCallback(call));
             mCallAudioModeSessionMap.put(call, session);
+            mSessionDisplayActiveUseCaseMap.put(session, isVideo);
             Log.i(this, "new AudioModeSession:" + session + " is created for call " + call);
         } else {
             createAudioModeSession();
@@ -3143,7 +3139,21 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         mAudioModeSession =
                 mAudioManager.createAudioModeSession(
                         request, mHandler::post, mAudioModeSessionCallback);
+        mSessionDisplayActiveUseCaseMap.put(mAudioModeSession, isVideo);
         Log.i(this, "new AudioModeSession:" + mAudioModeSession + " is created");
+    }
+
+    private void setDisplayActiveUseCase(AudioModeSession session, boolean isVideo) {
+        if (session == null) {
+            return;
+        }
+        Boolean lastValue = mSessionDisplayActiveUseCaseMap.get(session);
+        if (lastValue == null || lastValue != isVideo) {
+            Log.i(this, "setDisplayActiveUseCase: updating to %b for session %s",
+                    isVideo, session);
+            session.setDisplayActiveUseCase(isVideo);
+            mSessionDisplayActiveUseCaseMap.put(session, isVideo);
+        }
     }
 
     private void closeAudioModeSession(Call call) {
@@ -3154,6 +3164,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             mCallAudioRouteMap.remove(call);
             AudioModeSession session = mCallAudioModeSessionMap.remove(call);
             if (session != null) {
+                mSessionDisplayActiveUseCaseMap.remove(session);
                 Log.i(this, "closeAudioModeSession: closing session for call %s", call);
                 session.close();
             }
@@ -3170,10 +3181,12 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             }
             mCallAudioModeSessionMap.clear();
             mCallAudioRouteMap.clear();
+            mSessionDisplayActiveUseCaseMap.clear();
         } else {
             if (mAudioModeSession != null) {
                 Log.i(this, "closeAudioModeSession: closing session");
                 mAudioModeSession.close();
+                mSessionDisplayActiveUseCaseMap.remove(mAudioModeSession);
                 mAudioModeSession = null;
             }
         }
@@ -3406,7 +3419,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         @Override
         public void onClosed() {
             Log.i(CallAudioRouteController.this, "onClosed, call=%s", mCall);
-            mCallAudioModeSessionMap.remove(mCall);
+            AudioModeSession session = mCallAudioModeSessionMap.remove(mCall);
+            if (session != null) {
+                mSessionDisplayActiveUseCaseMap.remove(session);
+            }
             mCallAudioRouteMap.remove(mCall);
         }
 
