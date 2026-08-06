@@ -33,6 +33,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothProfile;
+import android.content.AttributionSource;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -202,6 +203,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     private int mMode = AudioManager.MODE_NORMAL;
     private AudioModeSession mAudioModeSession;
     private final Map<Call, AudioModeSession> mCallAudioModeSessionMap = new ConcurrentHashMap<>();
+    private final Map<Call, AudioRoute> mCallAudioRouteMap = new ConcurrentHashMap<>();
     private Call mCurrentForegroundCall;
     private final AudioModeSession.Callback mAudioModeSessionCallback =
             new AudioModeSession.Callback() {
@@ -623,7 +625,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                             case UPDATE_SYSTEM_AUDIO_ROUTE -> {
                                 if (isCallAudioRouteRf()
                                         && isSessionPerCall()) {
-                                    Call newForegroundCall = mCallsManager.getForegroundCall();
+                                    Call newForegroundCall = getForegroundCall();
                                     if (newForegroundCall != mCurrentForegroundCall) {
                                         Call oldForegroundCall = mCurrentForegroundCall;
                                         mCurrentForegroundCall = newForegroundCall;
@@ -904,7 +906,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         //    (1) The call is a video call
         //    (2) We're processing the first active focus switch for the foreground call.
         //    (3) The last processed request isn't a user request.
-        Call foregroundCall = mCallsManager.getForegroundCall();
+        Call foregroundCall = getForegroundCall();
         boolean isVideo = false;
         boolean isActiveFocusAlreadySet = true;
         if (foregroundCall != null) {
@@ -1132,9 +1134,15 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         }
     }
 
+    private Call getForegroundCall() {
+        return mCallAudioManager != null
+                ? mCallAudioManager.getPossiblyHeldForegroundCall()
+                : null;
+    }
+
     private AudioModeSession getCurrentAudioModeSession() {
         if (isSessionPerCall()) {
-            Call foregroundCall = mCallsManager.getForegroundCall();
+            Call foregroundCall = getForegroundCall();
             if (foregroundCall != null) {
                 return mCallAudioModeSessionMap.get(foregroundCall);
             }
@@ -1170,7 +1178,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             } else {
                 Log.i(this, "routeTo: skip requesting route for non-user request to %s",
                         destRoute);
-                Call foregroundCall = mCallsManager.getForegroundCall();
+                Call foregroundCall = getForegroundCall();
                 if (foregroundCall != null) {
                     Log.i(this, "AudioModeSession#setDisplayActiveUseCase %b",
                             VideoProfile.isVideo(foregroundCall.getVideoState()));
@@ -1906,7 +1914,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 return;
             }
             mCurrentRoute = mPendingAudioRoute.getDestRoute();
-            Log.addEvent(mCallsManager.getForegroundCall(), LogUtils.Events.AUDIO_ROUTE,
+            Log.addEvent(getForegroundCall(), LogUtils.Events.AUDIO_ROUTE,
                     "Entering audio route: " + mCurrentRoute + " (active=" + mIsActive + ")");
             mIsPending = false;
             mPendingAudioRoute.clearPendingMessages();
@@ -2052,7 +2060,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     /** Update supported audio routes for the foreground call if present. */
     private boolean updateCallSupportedAudioRoutes() {
         int availableRouteMask = 0;
-        Call foregroundCall = mCallsManager.getForegroundCall();
+        Call foregroundCall = getForegroundCall();
         mCallSupportedRoutes.clear();
         if (foregroundCall != null) {
             int foregroundCallSupportedRouteMask = foregroundCall.getSupportedAudioRoutes();
@@ -2128,7 +2136,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         boolean skipEarpiece = false;
         if (!isExplicitUserRequest && !mIsLastRequestedRouteUserSwitch) {
             synchronized (mTelecomLock) {
-                Call foregroundCall = mCallAudioManager.getForegroundCall();
+                Call foregroundCall = getForegroundCall();
                 skipEarpiece =
                         foregroundCall != null
                                 && foregroundCall.isActiveFocus()
@@ -3059,17 +3067,18 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         mMode = mode;
         if (isCallAudioRouteRf()) {
             if (isSessionPerCall()) {
-                if (call != null) {
-                    AudioModeSession session = mCallAudioModeSessionMap.get(call);
+                Call targetCall = call != null ? call : mCurrentForegroundCall;
+                if (targetCall != null) {
+                    AudioModeSession session = mCallAudioModeSessionMap.get(targetCall);
                     if (session != null) {
                         Log.i(this, "setAudioMode: requesting mode %d for call %s",
-                                mode, call);
+                                mode, targetCall);
                         session.setMode(mode);
                     } else {
-                        Log.i(this, "no session for call %s, skip setAudioMode", call);
+                        Log.i(this, "no session for call %s, skip setAudioMode", targetCall);
                     }
                 } else {
-                    Log.i(this, "call is null, skip setAudioMode for sessionPerCall");
+                    Log.i(this, "call is null and no foreground call, skip setAudioMode");
                 }
             } else {
                 if (mAudioModeSession != null) {
@@ -3100,11 +3109,18 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             Log.i(this, "createAudioModeSession: creating new session for call %s, "
                             + "mode = %d, isVideo=%b",
                     call, mMode, isVideo);
-            AudioModeSession.Request request =
+            AudioModeSession.Request.Builder requestBuilder =
                     new AudioModeSession.Request.Builder()
                             .setInitialMode(mMode)
-                            .setDisplayActiveUseCase(isVideo)
-                            .build();
+                            .setDisplayActiveUseCase(isVideo);
+            if (call.getCallingPackageIdentity() != null) {
+                int callingUid = call.getCallingPackageIdentity().mCallingPackageUid;
+                if (callingUid != -1) {
+                    requestBuilder.setClientAttribution(
+                            new AttributionSource.Builder(callingUid).build());
+                }
+            }
+            AudioModeSession.Request request = requestBuilder.build();
             AudioModeSession session =
                     mAudioManager.createAudioModeSession(
                             request, mHandler::post, new AudioModeSessionCallback(call));
@@ -3143,6 +3159,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             if (call == null) {
                 return;
             }
+            mCallAudioRouteMap.remove(call);
             AudioModeSession session = mCallAudioModeSessionMap.remove(call);
             if (session != null) {
                 Log.i(this, "closeAudioModeSession: closing session for call %s", call);
@@ -3160,6 +3177,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 session.close();
             }
             mCallAudioModeSessionMap.clear();
+            mCallAudioRouteMap.clear();
         } else {
             if (mAudioModeSession != null) {
                 Log.i(this, "closeAudioModeSession: closing session");
@@ -3322,24 +3340,16 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             if (newSession != null) {
                 Log.i(this, "Resuming session for new foreground call: %s", newCall);
                 newSession.setClientPaused(false);
-            }
-        }
-    }
-
-    @Override
-    public void onCallStateChanged(Call call, int oldState, int newState) {
-        if (!isCallAudioRouteRf() || !isSessionPerCall()) {
-            return;
-        }
-        mHandler.post(() -> {
-            if (newState == CallState.ACTIVE) {
-                AudioModeSession session = mCallAudioModeSessionMap.get(call);
-                if (session != null) {
-                    Log.i(this, "onCallStateChanged: Resuming session for active call: %s", call);
-                    session.setClientPaused(false);
+                AudioRoute cachedRoute = mCallAudioRouteMap.get(newCall);
+                if (cachedRoute != null) {
+                    Log.i(this, "Restoring audio route %s for new foreground call: %s",
+                            cachedRoute, newCall);
+                    setAudioRouteResult(cachedRoute);
+                } else {
+                    Log.i(this, "No cached route for new foreground call: %s", newCall);
                 }
             }
-        });
+        }
     }
 
     private class AudioModeSessionCallback implements AudioModeSession.Callback {
@@ -3357,7 +3367,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             if (isCallAudioRouteRf()) {
                 mHandler.post(
                         () -> {
-                            if (mCall == mCallsManager.getForegroundCall()) {
+                            if (mCall != null && mCall == getForegroundCall()) {
                                 handleAvailableRoutesChanged(routes);
                             }
                         });
@@ -3373,12 +3383,18 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             if (isCallAudioRouteRf()) {
                 mHandler.post(
                         () -> {
-                            if (mCall == mCallsManager.getForegroundCall()) {
-                                AudioRoute telecomRoute =
-                                        mapAudioModeRouteToTelecomRoute(newRoute);
-                                Log.i(CallAudioRouteController.this,
-                                        "External route change to %s", telecomRoute);
-                                setAudioRouteResult(telecomRoute);
+                            AudioRoute telecomRoute =
+                                    mapAudioModeRouteToTelecomRoute(newRoute);
+                            if (telecomRoute != null) {
+                                mCallAudioRouteMap.put(mCall, telecomRoute);
+                            }
+                            if (mCallAudioManager != null
+                                    && mCall == mCallAudioManager.getPossiblyHeldForegroundCall()) {
+                                if (telecomRoute != null) {
+                                    Log.i(CallAudioRouteController.this,
+                                            "External route change to %s", telecomRoute);
+                                    setAudioRouteResult(telecomRoute);
+                                }
                             }
                         });
             }
@@ -3399,6 +3415,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         public void onClosed() {
             Log.i(CallAudioRouteController.this, "onClosed, call=%s", mCall);
             mCallAudioModeSessionMap.remove(mCall);
+            mCallAudioRouteMap.remove(mCall);
         }
 
         @Override
@@ -3410,14 +3427,22 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             if (isCallAudioRouteRf()) {
                 mHandler.post(
                         () -> {
-                            if (mCall == mCallsManager.getForegroundCall()) {
-                                if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
-                                    AudioRoute telecomRoute =
-                                            mapAudioModeRouteToTelecomRoute(route);
-                                    Log.i(CallAudioRouteController.this,
-                                            "Routing success: %s", telecomRoute);
-                                    setAudioRouteResult(telecomRoute);
-                                } else {
+                            if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
+                                AudioRoute telecomRoute =
+                                        mapAudioModeRouteToTelecomRoute(route);
+                                if (telecomRoute != null) {
+                                        mCallAudioRouteMap.put(mCall, telecomRoute);
+                                }
+
+                                if (mCall != null && mCall == getForegroundCall()) {
+                                    if (telecomRoute != null) {
+                                        Log.i(CallAudioRouteController.this,
+                                                "Routing success: %s", telecomRoute);
+                                        setAudioRouteResult(telecomRoute);
+                                    }
+                                }
+                            } else {
+                                if (mCall != null && mCall == getForegroundCall()) {
                                     Log.w(CallAudioRouteController.this,
                                             "Routing failed: %d", status);
                                     if (mIsActive) {
