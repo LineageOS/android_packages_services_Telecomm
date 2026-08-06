@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
@@ -333,13 +334,28 @@ public class VideoCallTests extends TelecomSystemTest {
         if (audioRouteController.isActive()) {
             if (audioRouteController.isCallAudioRouteRf()) {
                 // Check whether setDisplayActiveUseCase is called with correct parameters.
+                ArgumentCaptor<AudioModeSession.Request> requestCaptor = ArgumentCaptor.forClass(
+                        AudioModeSession.Request.class);
+                verify(mComponentContextFixture.getAudioManager(), timeout(TEST_TIMEOUT)
+                        .atLeastOnce()).createAudioModeSession(
+                        requestCaptor.capture(), any(), any());
+                List<AudioModeSession.Request> requests = requestCaptor.getAllValues();
+                boolean isSpeaker = requests.get(requests.size() - 1).isDisplayActiveUseCase();
+
                 ArgumentCaptor<Boolean> setDisplayActiveUseCaseCaptor = ArgumentCaptor.forClass(
                         Boolean.class);
-                verify(mComponentContextFixture.getAudioModeSession(), timeout(TEST_TIMEOUT)
-                        .atLeastOnce()).setDisplayActiveUseCase(
-                        setDisplayActiveUseCaseCaptor.capture());
-                List<Boolean> capturedValues = setDisplayActiveUseCaseCaptor.getAllValues();
-                boolean isSpeaker = capturedValues.get(capturedValues.size() - 1);
+                try {
+                    verify(mComponentContextFixture.getAudioModeSession(), atLeastOnce())
+                            .setDisplayActiveUseCase(setDisplayActiveUseCaseCaptor.capture());
+                    List<Boolean> capturedValues = setDisplayActiveUseCaseCaptor.getAllValues();
+                    if (!capturedValues.isEmpty()) {
+                        isSpeaker = capturedValues.get(capturedValues.size() - 1);
+                    }
+                } catch (AssertionError ignored) {
+                    // setDisplayActiveUseCase was not called if displayActiveUseCase was
+                    // set at session creation.
+                }
+
                 boolean isSpeakerExpected = expectedRoute == CallAudioState.ROUTE_SPEAKER;
                 assertEquals(isSpeakerExpected, isSpeaker);
 
