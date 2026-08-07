@@ -357,6 +357,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                         + "is not streaming.", call.getId());
             }
         }
+        updateAudioModeForCall(call);
     }
 
     /**

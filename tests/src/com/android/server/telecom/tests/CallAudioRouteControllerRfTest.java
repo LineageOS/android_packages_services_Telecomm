@@ -33,6 +33,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -299,15 +300,49 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         mController.sendMessageWithSessionInfo(
-                VIDEO_STATE_CHANGED, VideoProfile.STATE_BIDIRECTIONAL);
+                VIDEO_STATE_CHANGED, VideoProfile.STATE_BIDIRECTIONAL, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioModeSession).setDisplayActiveUseCase(true);
 
-        mController.sendMessageWithSessionInfo(VIDEO_STATE_CHANGED, VideoProfile.STATE_AUDIO_ONLY);
+        mController.sendMessageWithSessionInfo(
+                VIDEO_STATE_CHANGED, VideoProfile.STATE_AUDIO_ONLY, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mAudioModeSession).setDisplayActiveUseCase(false);
+    }
+
+    @SmallTest
+    @Test
+    public void testSetDisplayActiveUseCaseCalledOnlyWhenVideoStateChanged() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Initial session creation seeds displayActiveUseCase to false (since mCall videoState
+        // defaults to 0). Sending VIDEO_STATE_CHANGED with STATE_AUDIO_ONLY should not trigger
+        // another setDisplayActiveUseCase call.
+        mController.sendMessageWithSessionInfo(
+                VIDEO_STATE_CHANGED, VideoProfile.STATE_AUDIO_ONLY, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioModeSession, never()).setDisplayActiveUseCase(anyBoolean());
+
+        // Change video state to BIDIRECTIONAL -> setDisplayActiveUseCase(true) called once.
+        mController.sendMessageWithSessionInfo(
+                VIDEO_STATE_CHANGED, VideoProfile.STATE_BIDIRECTIONAL, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioModeSession, times(1)).setDisplayActiveUseCase(true);
+
+        // Sending BIDIRECTIONAL again should NOT call setDisplayActiveUseCase again.
+        mController.sendMessageWithSessionInfo(
+                VIDEO_STATE_CHANGED, VideoProfile.STATE_BIDIRECTIONAL, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioModeSession, times(1)).setDisplayActiveUseCase(true);
     }
 
     @SmallTest
