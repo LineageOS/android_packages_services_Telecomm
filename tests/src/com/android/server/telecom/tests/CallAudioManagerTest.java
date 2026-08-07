@@ -1583,4 +1583,40 @@ public class CallAudioManagerTest extends TelecomTestCase {
             mockitoSession.finishMocking();
         }
     }
+
+    @Test
+    public void testSessionPerCallAudioMode_StreamingStateChanged() throws Exception {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            when(mCallAudioRouteController.isCallAudioRouteRf()).thenReturn(true);
+
+            Call call = mock(Call.class);
+            when(call.getState()).thenReturn(CallState.ACTIVE);
+            when(call.getId()).thenReturn("7");
+            when(call.getIsVoipAudioMode()).thenReturn(true);
+
+            // Start streaming -> MODE_COMMUNICATION_REDIRECT
+            mCallAudioManager.onCallStreamingStateChanged(call, true);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_COMMUNICATION_REDIRECT),
+                    eq(call));
+
+            // Stop streaming -> restores back to MODE_IN_COMMUNICATION for VoIP call
+            mCallAudioManager.onCallStreamingStateChanged(call, false);
+
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_COMMUNICATION),
+                    eq(call));
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
 }
