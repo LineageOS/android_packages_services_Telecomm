@@ -76,7 +76,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
     private CompletableFuture<Boolean> mCallDialingActiveOrConnectingFuture;
     private Thread mBtIcsBindingThread;
     private boolean mIsTonePlaying = false;
-    private boolean mIsDisconnectedTonePlaying = false;
+    private final Set<Call> mDisconnectedToneCalls = new HashSet<>();
     private InCallTonePlayer mHoldTonePlayer;
     private final HandlerThread mHandlerThread;
     private final Handler mHandler;
@@ -794,9 +794,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
                         : CallAudioModeStateMachine.TONE_STOPPED_PLAYING,
                 makeArgsForModeStateMachine());
 
-        if (!isTonePlaying && mIsDisconnectedTonePlaying) {
+        if (!isTonePlaying && (isDisconnectedTonePlaying(call)
+                || (call == null && isDisconnectedTonePlaying()))) {
             mCallsManager.onDisconnectedTonePlaying(call, false);
-            mIsDisconnectedTonePlaying = false;
+            if (call != null) {
+                mDisconnectedToneCalls.remove(call);
+            } else {
+                mDisconnectedToneCalls.clear();
+            }
             if (mCallAudioRouteAdapter != null) {
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                         CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
@@ -806,6 +811,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
     public boolean isTonePlaying() {
         return mIsTonePlaying;
+    }
+
+    public boolean isDisconnectedTonePlaying() {
+        return !mDisconnectedToneCalls.isEmpty();
+    }
+
+    public boolean isDisconnectedTonePlaying(Call call) {
+        return call != null && mDisconnectedToneCalls.contains(call);
     }
 
     public BluetoothStateReceiver getBluetoothStateReceiver() {
@@ -1240,7 +1253,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 boolean didToneStart = mPlayerFactory.createPlayer(call, toneToPlay).startTone();
                 if (didToneStart) {
                     mCallsManager.onDisconnectedTonePlaying(call, true);
-                    mIsDisconnectedTonePlaying = true;
+                    mDisconnectedToneCalls.add(call);
                 }
             } else {
                 completeDisconnectToneFuture(call);
