@@ -656,6 +656,28 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         assertEquals(12345, request.getClientAttribution().getUid());
     }
 
+    @SmallTest
+    @Test
+    public void testSetAudioRouteResult_UpdatesRingtonePlayerBtActiveState() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+
+        AudioRoute btScoRoute =
+                new AudioRoute(AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1, null, true);
+        AudioRoute earpieceRoute =
+                new AudioRoute(AudioRoute.TYPE_EARPIECE, null, null, true);
+
+        // When routing to Bluetooth SCO, RingtonePlayer should be notified BT active = true
+        mController.setAudioRouteResult(btScoRoute);
+        verify(mRingtonePlayer).updateBtActiveState(true);
+
+        // When routing switches away from Bluetooth SCO, RingtonePlayer should be notified false
+        mController.setAudioRouteResult(earpieceRoute);
+        verify(mRingtonePlayer).updateBtActiveState(false);
+    }
+
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
         p1.writeString(address);
