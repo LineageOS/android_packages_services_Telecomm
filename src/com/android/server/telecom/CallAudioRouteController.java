@@ -265,6 +265,12 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                     if (isCallAudioRouteRf()) {
                         mHandler.post(
                                 () -> {
+                                    if (mIsPending) {
+                                        boolean isSuccess = status
+                                                == AudioModeSession.ROUTING_RESULT_SUCCESSFUL;
+                                        mMetricsController.getAudioRouteStats().onRouteExit(
+                                                mPendingAudioRoute, isSuccess);
+                                    }
                                     if (status == AudioModeSession.ROUTING_RESULT_SUCCESSFUL) {
                                         AudioRoute telecomRoute =
                                                 mapAudioModeRouteToTelecomRoute(route);
@@ -1934,7 +1940,9 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 }
                 mAudioOperationsCompleteLatch.countDown();
             }
-            mMetricsController.getAudioRouteStats().onRouteExit(mPendingAudioRoute, true);
+            if (!isCallAudioRouteRf()) {
+                mMetricsController.getAudioRouteStats().onRouteExit(mPendingAudioRoute, true);
+            }
         }
     }
 
@@ -2697,7 +2705,9 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     }
 
     void fallBack(String btAddressToExclude) {
-        mMetricsController.getAudioRouteStats().onRouteExit(mPendingAudioRoute, false);
+        if (!isCallAudioRouteRf()) {
+            mMetricsController.getAudioRouteStats().onRouteExit(mPendingAudioRoute, false);
+        }
         sendMessageWithSessionInfo(
                 SWITCH_BASELINE_ROUTE, INCLUDE_BLUETOOTH_IN_BASELINE, btAddressToExclude);
     }
@@ -3460,6 +3470,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                                     if (telecomRoute != null) {
                                         Log.i(CallAudioRouteController.this,
                                                 "Routing success: %s", telecomRoute);
+                                        if (mIsPending) {
+                                            mMetricsController.getAudioRouteStats()
+                                                    .onRouteExit(mPendingAudioRoute, true);
+                                        }
                                         setAudioRouteResult(telecomRoute);
                                     }
                                 }
@@ -3467,6 +3481,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                                 if (mCall != null && mCall == getForegroundCall()) {
                                     Log.w(CallAudioRouteController.this,
                                             "Routing failed: %d", status);
+                                    if (mIsPending) {
+                                        mMetricsController.getAudioRouteStats()
+                                                .onRouteExit(mPendingAudioRoute, false);
+                                    }
                                     if (mIsActive) {
                                         fallBack(null);
                                     } else {
