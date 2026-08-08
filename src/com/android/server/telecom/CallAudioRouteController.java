@@ -3254,6 +3254,12 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     public void setAudioRouteResult(AudioRoute telecomRoute) {
         Log.i(this, "setAudioRouteResult to " + telecomRoute);
         if (telecomRoute != null) {
+            if (telecomRoute.getType() == AudioRoute.TYPE_BLUETOOTH_SCO) {
+                mRingtonePlayer.updateBtActiveState(true);
+            } else if (mCurrentRoute != null
+                    && mCurrentRoute.getType() == AudioRoute.TYPE_BLUETOOTH_SCO) {
+                mRingtonePlayer.updateBtActiveState(false);
+            }
             mIsPending = true;
             mPendingAudioRoute.overrideDestRoute(telecomRoute);
             mPendingAudioRoute.setActive(mIsActive);
