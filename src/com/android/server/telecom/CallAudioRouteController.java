@@ -670,12 +670,13 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                             case DISCONNECT_TONE_STOPPED -> {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
                                 if (isSessionPerCall()) {
-                                    if (call != null && !mCallAudioManager.isTonePlaying()) {
+                                    if (call != null
+                                            && !mCallAudioManager.isDisconnectedTonePlaying(call)) {
                                         closeAudioModeSession(call);
                                     }
                                 } else {
                                     if (!mCallsManager.hasAnyCalls()
-                                            && !mCallAudioManager.isTonePlaying()) {
+                                            && !mCallAudioManager.isDisconnectedTonePlaying()) {
                                         closeAudioModeSession();
                                     }
                                 }
@@ -882,11 +883,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         mCallsActiveFocusSwitch.remove(call);
 
         if (isSessionPerCall()) {
-            if (!mCallAudioManager.isTonePlaying()) {
+            if (!mCallAudioManager.isDisconnectedTonePlaying(call)) {
                 closeAudioModeSession(call);
             }
         } else {
-            if (!mCallsManager.hasAnyCalls() && !mCallAudioManager.isTonePlaying()) {
+            if (!mCallsManager.hasAnyCalls() && !mCallAudioManager.isDisconnectedTonePlaying()) {
                 closeAudioModeSession();
             }
         }

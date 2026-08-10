@@ -608,7 +608,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_ADDED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
-        when(mCallAudioManager.isTonePlaying()).thenReturn(true);
+        when(mCallAudioManager.isDisconnectedTonePlaying(eq(mCall))).thenReturn(true);
+        when(mCallAudioManager.isDisconnectedTonePlaying()).thenReturn(true);
         when(mCallsManager.hasAnyCalls()).thenReturn(false);
 
         // Call removed while disconnect tone is playing
@@ -619,13 +620,62 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(mAudioModeSession, never()).close();
 
         // Disconnect tone finishes playing
-        when(mCallAudioManager.isTonePlaying()).thenReturn(false);
+        when(mCallAudioManager.isDisconnectedTonePlaying(eq(mCall))).thenReturn(false);
+        when(mCallAudioManager.isDisconnectedTonePlaying()).thenReturn(false);
         mController.sendMessageWithSessionInfo(
                 CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify session is closed after tone finishes playing
         verify(mAudioModeSession).close();
+    }
+
+    @SmallTest
+    @Test
+    public void
+            testSessionPerCall_callRemovedWhileAnotherCallPlayingDisconnectTone_closesSession() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        Call call1 = mCall;
+        Call call2 = mock(Call.class);
+        AudioModeSession session1 = mAudioModeSession;
+        AudioModeSession session2 = mock(AudioModeSession.class);
+
+        when(mAudioManager.createAudioModeSession(any(), any(), any()))
+                .thenReturn(session1, session2);
+
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_ADDED, 0, call1);
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_ADDED, 0, call2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Disconnect tone is playing for call1, but NOT for call2
+        when(mCallAudioManager.isDisconnectedTonePlaying(eq(call1))).thenReturn(true);
+        when(mCallAudioManager.isDisconnectedTonePlaying(eq(call2))).thenReturn(false);
+
+        // call2 is removed while call1 is playing disconnect tone
+        mController.sendMessageWithSessionInfo(CallAudioRouteController.ON_CALL_REMOVED, 0, call2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify call2's session IS closed immediately, while call1's session is NOT closed
+        verify(session2).close();
+        verify(session1, never()).close();
+
+        // call1's disconnect tone finishes playing
+        when(mCallAudioManager.isDisconnectedTonePlaying(eq(call1))).thenReturn(false);
+        mController.sendMessageWithSessionInfo(
+                CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify call1's session is now closed
+        verify(session1).close();
     }
 
     @SmallTest
