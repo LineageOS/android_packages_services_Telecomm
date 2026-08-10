@@ -678,6 +678,85 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         verify(mRingtonePlayer).updateBtActiveState(false);
     }
 
+    @SmallTest
+    @Test
+    public void testOnRoutingResult_LogsAudioRouteStatsWhenPending() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioModeSession.AudioRoute amRoute =
+                new AudioModeSession.AudioRoute.Builder(
+                        new AudioDeviceAttributes(mEarpieceDeviceInfo)).build();
+
+        // Initiate a route switch so that mIsPending is true and onRouteEnter is logged
+        mController.sendMessageWithSessionInfo(
+                CallAudioRouteController.USER_SWITCH_EARPIECE, 0, (String) null);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        assertTrue(mController.isPending());
+
+        // When onRoutingResult succeeds and mIsPending is true, onRouteExit(..., true) is logged
+        mController.getAudioModeSessionCallback().onRoutingResult(
+                1, amRoute, AudioModeSession.ROUTING_RESULT_SUCCESSFUL);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioRouteStats).onRouteExit(any(), eq(true));
+    }
+
+    @SmallTest
+    @Test
+    public void testOnRoutingResult_LogsAudioRouteStatsFailureWhenPending() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Initiate a route switch so that mIsPending is true
+        mController.sendMessageWithSessionInfo(
+                CallAudioRouteController.USER_SWITCH_EARPIECE, 0, (String) null);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        assertTrue(mController.isPending());
+
+        // When onRoutingResult fails and mIsPending is true, onRouteExit(..., false) is logged
+        mController.getAudioModeSessionCallback().onRoutingResult(
+                1, null, AudioModeSession.ROUTING_RESULT_FAILED);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioRouteStats).onRouteExit(any(), eq(false));
+    }
+
+    @SmallTest
+    @Test
+    public void testOnRoutingResult_DoesNotLogAudioRouteStatsWhenNotPending() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioModeSession.AudioRoute amRoute =
+                new AudioModeSession.AudioRoute.Builder(
+                        new AudioDeviceAttributes(mEarpieceDeviceInfo)).build();
+
+        // When unsolicited onRoutingResult arrives without mIsPending, onRouteExit is not logged
+        mController.getAudioModeSessionCallback().onRoutingResult(
+                1, amRoute, AudioModeSession.ROUTING_RESULT_SUCCESSFUL);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioRouteStats, never()).onRouteExit(any(), anyBoolean());
+    }
+
     public static BluetoothDevice makeBluetoothDevice(String address) {
         Parcel p1 = Parcel.obtain();
         p1.writeString(address);
