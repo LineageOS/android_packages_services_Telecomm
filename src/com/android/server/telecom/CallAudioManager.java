@@ -1448,16 +1448,17 @@ public class CallAudioManager extends CallsManagerListenerBase {
     }
 
     public static boolean isSessionPerCall() {
-        return com.android.internal.telecom.flags.Flags.sessionPerCall();
+        return com.android.internal.telecom.flags.Flags.sessionPerCall()
+                && isAtLeast26Q4Static();
     }
 
     public static boolean isCallAudioRouteRf(boolean isScoManagedByAudio) {
         return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
-                && isAtLeast26Q3Static() && isScoManagedByAudio;
+                && isAtLeast26Q4Static() && isScoManagedByAudio;
     }
 
-    private static boolean isAtLeast26Q3Static() {
-        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
+    private static boolean isAtLeast26Q4Static() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2;
     }
 
     public boolean isFocusStateUnfocused() {
