@@ -217,11 +217,15 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
     private void addCall(Call call) {
         if (mCalls.contains(call)) {
-            Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
             if (!call.isExternalTetheredCall() && mBypassedRoutingCalls.contains(call)) {
+                Log.d(LOG_TAG, "Call TC@%s is being added again.", call.getId());
                 mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                         CallAudioRouteController.ON_CALL_ADDED, 0, call);
+                mCallAudioModeStateMachine.sendMessage(
+                        CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
                 mBypassedRoutingCalls.remove(call);
+            } else {
+                Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
             }
             return; // No guarantees that the same call won't get added twice.
         }
@@ -310,7 +314,16 @@ public class CallAudioManager extends CallsManagerListenerBase {
     @Override
     public void onExternalCallChanged(Call call, boolean isExternalCall) {
         if (call.isExternalTetheredCall()) {
-              return;
+            if (!mBypassedRoutingCalls.contains(call)) {
+                mBypassedRoutingCalls.add(call);
+                if (call.getState() != CallState.NEW) {
+                    mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                            CallAudioRouteController.ON_CALL_REMOVED, 0, call);
+                }
+                mCallAudioModeStateMachine.sendMessage(
+                        CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+            }
+            return;
         }
         if (isExternalCall) {
             Log.d(LOG_TAG, "Removing call which became external ID %s", call.getId());
