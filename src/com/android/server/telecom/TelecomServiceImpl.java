@@ -2370,6 +2370,7 @@ public class TelecomServiceImpl {
                 String actualCallingPackage = callingPackage;
                 String actualCallingFeatureId = callingFeatureId;
 
+                boolean isStartedByCallIntent = false;
                 if (isCallerTelecomUi(callingPackage) && extras != null) {
                     if (extras.containsKey(EXTRA_TRAMPOLINE_CALLING_PACKAGE)) {
                         actualCallingPackage = extras.getString(EXTRA_TRAMPOLINE_CALLING_PACKAGE);
@@ -2384,6 +2385,7 @@ public class TelecomServiceImpl {
                             actualCallingUid = extras.getInt(EXTRA_TRAMPOLINE_CALLING_UID);
                             extras.remove(EXTRA_TRAMPOLINE_CALLING_UID);
                         }
+                        isStartedByCallIntent = true;
                     }
                 }
 
@@ -2484,6 +2486,10 @@ public class TelecomServiceImpl {
                         if (extras != null) {
                             extras = TelecomBundleUtils.defuse(extras);
                             intent.putExtras(extras);
+                        }
+                        if (isStartedByCallIntent) {
+                            intent.putExtra(
+                                    CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
                         }
                         mUserCallIntentProcessorFactory.create(mContext, userHandle)
                                 .processIntent(intent, actualCallingPackage, isSelfManagedRequest,
@@ -3126,6 +3132,8 @@ public class TelecomServiceImpl {
                     long token = Binder.clearCallingIdentity();
                     try {
                         Log.i(this, "handleCallIntent: handling call intent");
+                        intent.putExtra(
+                                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
                         mCallIntentProcessor.processOutgoingCallIntent(intent, callingPackage);
                     } finally {
                         Binder.restoreCallingIdentity(token);

@@ -66,6 +66,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telecom.IInCallService;
 import com.android.server.telecom.SystemStateHelper.SystemStateListener;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.ui.NotificationChannelManager;
 
 import java.util.ArrayList;
@@ -2951,6 +2952,15 @@ public class InCallController extends CallsManagerListenerBase implements
                     || !call.visibleToInCallService())) ||
                     (call.isExternalCall() && !info.isExternalCallsSupported())) {
                 return 0;
+            }
+
+            if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                    && call != null && call.getCallSessionMetrics() != null) {
+                int event = (info.getType() == IN_CALL_SERVICE_TYPE_NON_UI
+                        || info.getType() == IN_CALL_SERVICE_TYPE_COMPANION)
+                        ? CallSessionMetrics.APP_CONNECTION_EVENT_NONUI_INCALL_SERVICE_BOUND
+                        : CallSessionMetrics.APP_CONNECTION_EVENT_UI_INCALL_SERVICE_BOUND;
+                call.getCallSessionMetrics().setLastAppConnectionEvent(event);
             }
 
             UserHandle userFromCall = getUserFromCall(call);

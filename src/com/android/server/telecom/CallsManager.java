@@ -142,6 +142,7 @@ import com.android.server.telecom.callsequencing.TransactionManager;
 import com.android.server.telecom.callsequencing.voip.IncomingCallTransaction;
 import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.metrics.ErrorStats;
 import com.android.server.telecom.metrics.TelecomMetricsController;
 import com.android.server.telecom.stats.CallFailureCause;
@@ -1220,6 +1221,25 @@ public class CallsManager extends Call.ListenerBase
         // which case it makes no sense to set it back to a ringing state.
         Log.i(this, "onCallFilteringComplete: result=%s", result);
         mGraphHandlerThreads.clear();
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && incomingCall != null && incomingCall.getCallSessionMetrics() != null) {
+            int filterResultCode = mapCallFilteringResult(result);
+            if (filterResultCode != CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED) {
+                int currentResult =
+                        incomingCall.getCallSessionMetrics().getCallFilteringResult();
+                if (currentResult != CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER
+                        || filterResultCode != CallSessionMetrics
+                                .CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP) {
+                    incomingCall.getCallSessionMetrics().setCallFilteringResult(filterResultCode);
+                }
+            }
+            if (timeout) {
+                incomingCall.getCallSessionMetrics().setCallSetupFailureCause(
+                        CallSessionMetrics.CALL_SETUP_FAILURE_INCOMING_CALL_FILTERING_TIMEOUT);
+            }
+            incomingCall.getCallSessionMetrics().setMissedCallReason(
+                    incomingCall.getMissedReason());
+        }
 
         if (timeout) {
             Log.i(this, "onCallFilteringCompleted: Call filters timeout!");
@@ -1815,6 +1835,7 @@ public class CallsManager extends Call.ListenerBase
         // from the moment it is created.
         boolean isSelfManaged = phoneAccount != null && phoneAccount.isSelfManaged();
         call.setIsSelfManaged(isSelfManaged);
+        initCallSessionMetrics(call, false);
         // It's important to start tracking self-managed calls as soon as the Call object is
         // initialized so NotificationManagerService is aware Telecom is setting up a call
         if (isSelfManaged) mSelfManagedCallsBeingSetup.add(call);
@@ -2074,6 +2095,7 @@ public class CallsManager extends Call.ListenerBase
         UserHandle associatedUser = UserUtil.getAssociatedUserForCall(
                 getPhoneAccountRegistrar(), getCurrentUserHandle(), phoneAccountHandle);
         call.setAssociatedUser(associatedUser);
+        initCallSessionMetrics(call, false);
         setIntentExtrasAndStartTime(call, extras);
         call.addListener(this);
         notifyStartCreateConnection(call);
@@ -2238,6 +2260,10 @@ public class CallsManager extends Call.ListenerBase
 
             Log.addEvent(call, LogUtils.Events.CREATED, callingPackage + ";"
                     + creationLogs.toString());
+            boolean isStartedByCallIntent = originalIntent != null
+                    && originalIntent.getBooleanExtra(
+                            CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false);
+            initCallSessionMetrics(call, isStartedByCallIntent);
 
             // Log info for emergency call
             if (call.isEmergencyCall()) {
@@ -4444,10 +4470,22 @@ public class CallsManager extends Call.ListenerBase
     public void onCallAudioStateChanged(CallAudioState oldAudioState, CallAudioState
             newAudioState) {
         Log.v(this, "onAudioStateChanged, audioState: %s -> %s", oldAudioState, newAudioState);
+        updateAudioRouteForMetrics(newAudioState);
         for (CallsManagerListener listener : mListeners) {
             listener.onCallAudioStateChanged(oldAudioState, newAudioState);
         }
         checkAudioRouteForVideoCalls();
+    }
+
+    private void updateAudioRouteForMetrics(CallAudioState newAudioState) {
+        if (!com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                || newAudioState == null) {
+            return;
+        }
+        Call activeCall = getForegroundCall();
+        if (activeCall != null && activeCall.getCallSessionMetrics() != null) {
+            activeCall.getCallSessionMetrics().updateAudioRoute(newAudioState.getRoute());
+        }
     }
 
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
@@ -6063,6 +6101,7 @@ public class CallsManager extends Call.ListenerBase
                 getNextTelemetryId());
 
         Log.addEvent(call, LogUtils.Events.CREATED);
+        initCallSessionMetrics(call, false);
         setCallState(call, Call.getStateFromConnectionState(connection.getState()),
                 "existing connection");
         call.setVideoState(connection.getVideoState());
@@ -6974,7 +7013,9 @@ public class CallsManager extends Call.ListenerBase
     }
 
     private int getNextTelemetryId() {
-        boolean isEnabled = android.telecom.flags.Flags.callMetricsApi();
+        boolean isEnabled = android.telecom.flags.Flags.callMetricsApi()
+                || com.android.internal.telecom.flags.Flags
+                        .extractTelecomCallSessionMetrics();
         if (isEnabled) {
             if (mTelemetryIdGenerator == null) {
                 mTelemetryIdGenerator = new UniqueIdGenerator(2048);
@@ -6982,6 +7023,57 @@ public class CallsManager extends Call.ListenerBase
             return mTelemetryIdGenerator.nextId();
         }
         return -1;
+    }
+
+    private void initCallSessionMetrics(Call call, boolean isStartedByCallIntent) {
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && call != null && call.getCallSessionMetrics() != null) {
+            CallSessionMetrics metrics = call.getCallSessionMetrics();
+            metrics.setIsEmergency(call.isEmergencyCall());
+            metrics.setIsVideo(call.hasVideoCall());
+            metrics.setIsRtt(call.isRttCall());
+            metrics.setIsStartedByCallIntent(isStartedByCallIntent);
+            metrics.setDirection(call.getCallDirection());
+            CallAudioState audioState = getAudioState();
+            metrics.setIsMutedInitially(audioState != null && audioState.isMuted());
+            if (audioState != null) {
+                metrics.updateAudioRoute(audioState.getRoute());
+            }
+        }
+    }
+
+    private int mapCallFilteringResult(CallFilteringResult result) {
+        if (result == null) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED;
+        }
+        if (result.shouldScreenViaAudio) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_SCREEN_VIA_AUDIO;
+        }
+        if (result.shouldRejectAsMissed) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_REJECTED_AS_MISSED;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_BLOCKED_NUMBER) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_SYSTEM_NUMBER;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_UNKNOWN_NUMBER
+                || result.mCallBlockReason == Calls.BLOCK_REASON_RESTRICTED_NUMBER
+                || result.mCallBlockReason == Calls.BLOCK_REASON_PAY_PHONE
+                || result.mCallBlockReason == Calls.BLOCK_REASON_NOT_IN_CONTACTS) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_SYSTEM_CRITERIA;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_DIRECT_TO_VOICEMAIL) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_DIRECT_TO_VOICEMAIL;
+        }
+        if (result.shouldSuppressDueToDnd()) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_SUPPRESSED_BY_DND;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_CALL_SCREENING_SERVICE) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP;
+        }
+        if (result.shouldAllowCall) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED;
+        }
+        return CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED;
     }
 
     public ConnectionServiceFocusManager getConnectionServiceFocusManager() {

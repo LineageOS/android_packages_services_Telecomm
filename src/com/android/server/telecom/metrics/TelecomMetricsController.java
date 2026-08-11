@@ -18,11 +18,12 @@ package com.android.server.telecom.metrics;
 
 import static com.android.server.telecom.TelecomStatsLog.CALL_AUDIO_ROUTE_STATS;
 import static com.android.server.telecom.TelecomStatsLog.CALL_END_POINT_STATS;
+import static com.android.server.telecom.TelecomStatsLog.CALL_SEQUENCING_STATS;
+import static com.android.server.telecom.TelecomStatsLog.CALL_SESSION;
 import static com.android.server.telecom.TelecomStatsLog.CALL_STATS;
 import static com.android.server.telecom.TelecomStatsLog.TELECOM_API_STATS;
 import static com.android.server.telecom.TelecomStatsLog.TELECOM_ERROR_STATS;
 import static com.android.server.telecom.TelecomStatsLog.TELECOM_EVENT_STATS;
-import static com.android.server.telecom.TelecomStatsLog.CALL_SEQUENCING_STATS;
 
 import android.annotation.NonNull;
 import android.app.StatsManager;
@@ -157,6 +158,17 @@ public class TelecomMetricsController implements StatsManager.StatsPullAtomCallb
         CallEndpointStats stats = (CallEndpointStats) mStats.get(CALL_END_POINT_STATS);
         if (stats == null) {
             stats = new CallEndpointStats(mContext, mHandlerThread.getLooper(), isTestMode(),
+                    mIsGoogleModule);
+            registerAtom(stats.getTag(), stats);
+        }
+        return stats;
+    }
+
+    @NonNull
+    public CallSessionStats getCallSessionStats() {
+        CallSessionStats stats = (CallSessionStats) mStats.get(CALL_SESSION);
+        if (stats == null) {
+            stats = new CallSessionStats(mContext, mHandlerThread.getLooper(), isTestMode(),
                     mIsGoogleModule);
             registerAtom(stats.getTag(), stats);
         }
