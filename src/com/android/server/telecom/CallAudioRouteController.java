@@ -1047,6 +1047,9 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                     shouldAvoidBtDisconnect,
                     isDestRouteCommunicationDevice);
         } else {
+            if (destRoute.equals(mCurrentRoute) && mIsActive == isDestRouteActive) {
+                return;
+            }
             Log.i(this, "Enter pending route, orig=%s(active=%b), dest=%s(active=%b)",
                     mCurrentRoute, mIsActive, destRoute, isDestRouteActive);
             // Set the original route for the pending state.
