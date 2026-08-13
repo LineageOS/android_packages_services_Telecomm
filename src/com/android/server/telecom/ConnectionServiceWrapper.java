@@ -710,13 +710,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         // making a new Telecom call, we will simply add it to the ID mapper here,
                         // and replace the ConnectionService on the call.
 
-                        PhoneAccountHandle handleToCheck =
-                                alreadyAddedConnection.getTargetPhoneAccount();
-                        if (handleToCheck != null && handleToCheck.getComponentName() != null) {
-                            mAppOpsManager.checkPackage(callingUid,
-                                    handleToCheck.getComponentName().getPackageName());
-                        }
-
+                        PhoneAccountHandle handleToCheck = verifyCallerEligibleToManageConference(
+                                alreadyAddedConnection, callingUid);
                         if (!isCallerEligibleToManagePhoneAccount(handleToCheck, callingUserHandle,
                                 callingUid, hasCrossUserAccess)) {
                             Log.w(this, "addConferenceCall: caller not eligible.");
@@ -865,13 +860,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         // making a new Telecom call, we will simply add it to the ID mapper here,
                         // and replace the ConnectionService on the call.
 
-                        PhoneAccountHandle handleToCheck =
-                                alreadyAddedConnection.getTargetPhoneAccount();
-                        if (handleToCheck != null && handleToCheck.getComponentName() != null) {
-                            mAppOpsManager.checkPackage(callingUid,
-                                    handleToCheck.getComponentName().getPackageName());
-                        }
-
+                        PhoneAccountHandle handleToCheck = verifyCallerEligibleToManageConference(
+                                alreadyAddedConnection, callingUid);
                         if (!isCallerEligibleToManagePhoneAccount(handleToCheck, callingUserHandle,
                                 callingUid, hasCrossUserAccess)) {
                             Log.w(this, "addConferenceCallFromConnection: caller not eligible.");
@@ -1318,12 +1308,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         if (alreadyAddedConnection != null
                                 && mCallIdMapper.getCall(callId) == null) {
                             PhoneAccountHandle handleToCheck =
-                                    alreadyAddedConnection.getTargetPhoneAccount();
-                            if (handleToCheck != null && handleToCheck.getComponentName() != null) {
-                                mAppOpsManager.checkPackage(callingUid,
-                                        handleToCheck.getComponentName().getPackageName());
-                            }
-
+                                    verifyCallerEligibleToManageConference(alreadyAddedConnection,
+                                            callingUid);
                             if (!isCallerEligibleToManagePhoneAccount(handleToCheck, userHandle,
                                     callingUid, hasCrossUserAccess)) {
                                 Log.w(this, "addExistingConnection: caller not eligible.");
@@ -3171,5 +3157,36 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
             }
         }
         return false;
+    }
+
+    public PhoneAccountHandle verifyCallerEligibleToManageConference(Call alreadyAddedConnection,
+            int callingUid) {
+        PhoneAccountHandle handleToCheck =
+                alreadyAddedConnection.getTargetPhoneAccount();
+        if (handleToCheck != null && handleToCheck.getComponentName() != null) {
+            try {
+                mAppOpsManager.checkPackage(callingUid,
+                        handleToCheck.getComponentName().getPackageName());
+            } catch (SecurityException e) {
+                PhoneAccountHandle delegateHandle = alreadyAddedConnection
+                        .getDelegatePhoneAccountHandle();
+                if (delegateHandle != null
+                        && delegateHandle.getComponentName() != null) {
+                    Log.w(this, "isCallerEligibleToManageConference: caller not eligible with"
+                            + " conference tpac (%s). Trying against delegate",
+                            handleToCheck.getComponentName().getPackageName());
+                    mAppOpsManager.checkPackage(callingUid,
+                            delegateHandle.getComponentName().getPackageName());
+                    // Switch handleToCheck to the authorized delegate to be
+                    // correctly evaluated below
+                    handleToCheck = delegateHandle;
+                } else {
+                    // No workable delegate to fall back to, so we MUST re-throw
+                    // the original security exception
+                    throw e;
+                }
+            }
+        }
+        return handleToCheck;
     }
 }

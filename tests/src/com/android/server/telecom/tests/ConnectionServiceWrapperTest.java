@@ -2581,4 +2581,128 @@ public class ConnectionServiceWrapperTest extends TelecomTestCase {
         // 5. VERIFY: The checkPackage WAS called (proving the fix is active)
         verify(mAppOpsManager).checkPackage(anyInt(), eq(COMPONENT_NAME.getPackageName()));
     }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_Success() {
+        Call mockCall = mock(Call.class);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(COMPONENT_NAME, "target");
+        when(mockCall.getTargetPhoneAccount()).thenReturn(targetHandle);
+        int callingUid = Binder.getCallingUid();
+        PhoneAccountHandle result = mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+        assertEquals(targetHandle, result);
+        verify(mAppOpsManager).checkPackage(callingUid, COMPONENT_NAME.getPackageName());
+    }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_FallbackSuccess() {
+        Call mockCall = mock(Call.class);
+        ComponentName targetComponent = new ComponentName("target.pkg", "target.cls");
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(targetComponent, "target");
+        ComponentName delegateComponent = new ComponentName("delegate.pkg", "delegate.cls");
+        PhoneAccountHandle delegateHandle = new PhoneAccountHandle(delegateComponent, "delegate");
+        when(mockCall.getTargetPhoneAccount()).thenReturn(targetHandle);
+        when(mockCall.getDelegatePhoneAccountHandle()).thenReturn(delegateHandle);
+        int callingUid = Binder.getCallingUid();
+        // First check throws SecurityException
+        doThrow(new SecurityException("Not allowed"))
+                .when(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        PhoneAccountHandle result = mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+        assertEquals(delegateHandle, result);
+        verify(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        verify(mAppOpsManager).checkPackage(callingUid, "delegate.pkg");
+    }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_NoDelegateFailure() {
+        Call mockCall = mock(Call.class);
+        ComponentName targetComponent = new ComponentName("target.pkg", "target.cls");
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(targetComponent, "target");
+        when(mockCall.getTargetPhoneAccount()).thenReturn(targetHandle);
+        when(mockCall.getDelegatePhoneAccountHandle()).thenReturn(null);
+        int callingUid = Binder.getCallingUid();
+        doThrow(new SecurityException("Not allowed"))
+                .when(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        try {
+            mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+            fail("Expected SecurityException");
+        } catch (SecurityException e) {
+            assertEquals("Not allowed", e.getMessage());
+        }
+        verify(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+    }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_DelegateFailure() {
+        Call mockCall = mock(Call.class);
+        ComponentName targetComponent = new ComponentName("target.pkg", "target.cls");
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(targetComponent, "target");
+        ComponentName delegateComponent = new ComponentName("delegate.pkg", "delegate.cls");
+        PhoneAccountHandle delegateHandle = new PhoneAccountHandle(delegateComponent, "delegate");
+        when(mockCall.getTargetPhoneAccount()).thenReturn(targetHandle);
+        when(mockCall.getDelegatePhoneAccountHandle()).thenReturn(delegateHandle);
+        int callingUid = Binder.getCallingUid();
+        doThrow(new SecurityException("Target not allowed"))
+                .when(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        doThrow(new SecurityException("Delegate not allowed"))
+                .when(mAppOpsManager).checkPackage(callingUid, "delegate.pkg");
+        try {
+            mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+            fail("Expected SecurityException");
+        } catch (SecurityException e) {
+            assertEquals("Delegate not allowed", e.getMessage());
+        }
+        verify(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        verify(mAppOpsManager).checkPackage(callingUid, "delegate.pkg");
+    }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_NullTarget() {
+        Call mockCall = mock(Call.class);
+        when(mockCall.getTargetPhoneAccount()).thenReturn(null);
+        int callingUid = Binder.getCallingUid();
+        PhoneAccountHandle result = mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+        assertNull(result);
+        verify(mAppOpsManager, never()).checkPackage(anyInt(), anyString());
+    }
+
+    @Test
+    public void testVerifyCallerEligibleToManageConference_NullComponentName() {
+        Call mockCall = mock(Call.class);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(null, "target");
+        when(mockCall.getTargetPhoneAccount()).thenReturn(targetHandle);
+        int callingUid = Binder.getCallingUid();
+        PhoneAccountHandle result = mWrapper.verifyCallerEligibleToManageConference(mockCall, callingUid);
+        assertEquals(targetHandle, result);
+        verify(mAppOpsManager, never()).checkPackage(anyInt(), anyString());
+    }
+
+    @Test
+    public void testAddConferenceCall_FallbackToDelegateAllowed() throws Exception {
+        String victimCallId = "TC@1";
+        Call victimCall = mock(Call.class);
+        when(victimCall.getId()).thenReturn(victimCallId);
+
+        ComponentName targetComponent = new ComponentName("target.pkg", "target.cls");
+        PhoneAccountHandle victimPhoneAccount = new PhoneAccountHandle(targetComponent, "victim");
+        when(victimCall.getTargetPhoneAccount()).thenReturn(victimPhoneAccount);
+        ComponentName delegateComponent = new ComponentName("delegate.pkg", "delegate.cls");
+        PhoneAccountHandle delegatePhoneAccount = new PhoneAccountHandle(delegateComponent, "delegate");
+        when(victimCall.getDelegatePhoneAccountHandle()).thenReturn(delegatePhoneAccount);
+        when(mMockCallsManager.getAlreadyAddedConnection(eq(victimCallId))).thenReturn(victimCall);
+        int callingUid = Binder.getCallingUid();
+        doThrow(new SecurityException("Target not allowed"))
+                .when(mAppOpsManager).checkPackage(callingUid, "target.pkg");
+        when(mMockPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(), any(),
+                anyInt(), anyInt(), anyBoolean()))
+                .thenReturn(Collections.singletonList(delegatePhoneAccount));
+        Bundle extras = new Bundle();
+        extras.putString(Connection.EXTRA_ORIGINAL_CONNECTION_ID, victimCallId);
+        ParcelableConference parcelableConference = new ParcelableConference.Builder(
+                delegatePhoneAccount, Connection.STATE_ACTIVE)
+                .setConnectionIds(Collections.emptyList())
+                .setExtras(extras)
+                .build();
+        mAdapter.addConferenceCall("new_conf_id", parcelableConference, null);
+        verify(victimCall).replaceConnectionService(eq(mWrapper));
+    }
 }
