@@ -28,6 +28,7 @@ import static com.android.server.telecom.callsequencing.voip.VideoStateTranslati
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -2337,10 +2338,14 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 Connection.PROPERTY_IS_EXTERNAL_CALL;
     }
 
-    public boolean isExternalTetheredCall() {
-        return isExternalCall() &&
-                (getConnectionProperties() & Connection.PROPERTY_IS_TETHERED_CALL) ==
+    @SuppressLint("NewApi")
+    public boolean isTetheredCall() {
+        return (getConnectionProperties() & Connection.PROPERTY_IS_TETHERED_CALL) ==
                 Connection.PROPERTY_IS_TETHERED_CALL;
+    }
+
+    public boolean isExternalTetheredCall() {
+        return isExternalCall() && isTetheredCall();
     }
 
     public boolean isWorkCall() {

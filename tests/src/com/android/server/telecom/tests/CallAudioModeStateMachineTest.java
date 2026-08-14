@@ -652,6 +652,101 @@ public class CallAudioModeStateMachineTest extends TelecomTestCase {
 
         assertEquals(CallAudioModeStateMachine.CALL_STATE_NAME, sm.getCurrentStateName());
         verify(mAudioManager).requestAudioFocus(any(AudioFocusRequest.class), eq(null));
-        verify(mAudioManager, never()).setMode(anyInt());
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_NORMAL));
+    }
+
+    @SmallTest
+    @Test
+    public void testExternalTetheredCallTransitionsToLocalSetsMode() {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        resetMocks();
+        Call mockCall = mock(Call.class);
+        when(mockCall.isTetheredCall()).thenReturn(true);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+
+        sm.sendMessage(CallAudioModeStateMachine.NEW_ACTIVE_OR_DIALING_CALL, new Builder()
+                .setHasActiveOrDialingCalls(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        assertEquals(CallAudioModeStateMachine.CALL_STATE_NAME, sm.getCurrentStateName());
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_NORMAL));
+
+        when(mockCall.isExternalCall()).thenReturn(false);
+        sm.sendMessage(CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_IN_CALL));
+    }
+
+    @SmallTest
+    @Test
+    public void testLocalCallTransitionsToExternalTetheredResetsModeNormal() {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        resetMocks();
+        Call mockCall = mock(Call.class);
+        when(mockCall.isTetheredCall()).thenReturn(true);
+        when(mockCall.isExternalCall()).thenReturn(false);
+        when(mockCall.isExternalTetheredCall()).thenReturn(false);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+
+        sm.sendMessage(CallAudioModeStateMachine.NEW_ACTIVE_OR_DIALING_CALL, new Builder()
+                .setHasActiveOrDialingCalls(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        assertEquals(CallAudioModeStateMachine.CALL_STATE_NAME, sm.getCurrentStateName());
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_IN_CALL));
+
+        when(mockCall.isExternalCall()).thenReturn(true);
+        sm.sendMessage(CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_NORMAL));
+    }
+
+    @SmallTest
+    @Test
+    public void testExternalTetheredVoipCallTransitionsToLocalSetsMode() {
+        CallAudioModeStateMachine sm = new CallAudioModeStateMachine(mSystemStateHelper,
+                mAudioManager, mTestThread.getLooper(), mFeatureFlags);
+        sm.setCallAudioManager(mCallAudioManager);
+        sm.sendMessage(CallAudioModeStateMachine.ABANDON_FOCUS_FOR_TESTING);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        resetMocks();
+        Call mockCall = mock(Call.class);
+        when(mockCall.isTetheredCall()).thenReturn(true);
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.getIsVoipAudioMode()).thenReturn(true);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+
+        sm.sendMessage(CallAudioModeStateMachine.NEW_ACTIVE_OR_DIALING_CALL, new Builder()
+                .setHasActiveOrDialingCalls(true)
+                .setForegroundCallIsVoip(true)
+                .build());
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        assertEquals(CallAudioModeStateMachine.COMMS_STATE_NAME, sm.getCurrentStateName());
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_NORMAL));
+
+        when(mockCall.isExternalCall()).thenReturn(false);
+        sm.sendMessage(CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+        waitForHandlerAction(sm.getHandler(), TEST_TIMEOUT);
+
+        verify(mAudioManager).setMode(eq(AudioManager.MODE_IN_COMMUNICATION));
     }
 }

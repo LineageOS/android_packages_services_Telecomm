@@ -1351,8 +1351,9 @@ public class CallAudioManagerTest extends TelecomTestCase {
     public void testExternalTetheredCallPreservesTrackingOnExternalChanged() {
         Call mockCall = mock(Call.class);
         when(mockCall.getState()).thenReturn(CallState.ACTIVE);
-        when(mockCall.isExternalCall()).thenReturn(true);
-        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+        when(mockCall.isExternalCall()).thenReturn(false);
+        when(mockCall.isExternalTetheredCall()).thenReturn(false);
+        when(mockCall.isTetheredCall()).thenReturn(true);
         when(mockCall.getId()).thenReturn("external-tethered-test-change");
         CompletableFuture<Boolean> future = handleWaitForBtIcsBinding(mockCall);
 
@@ -1362,9 +1363,17 @@ public class CallAudioManagerTest extends TelecomTestCase {
 
         assertTrue(mCallAudioManager.getTrackedCalls().contains(mockCall));
 
+        // Transition call to external phone handset
+        when(mockCall.isExternalCall()).thenReturn(true);
+        when(mockCall.isExternalTetheredCall()).thenReturn(true);
+
         mCallAudioManager.onExternalCallChanged(mockCall, true);
 
         assertTrue(mCallAudioManager.getTrackedCalls().contains(mockCall));
+        verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                eq(CallAudioRouteController.ON_CALL_REMOVED), eq(0), eq(mockCall));
+        verify(mCallAudioModeStateMachine).sendMessage(
+                eq(CallAudioModeStateMachine.REFRESH_AUDIO_MODE));
     }
 
     @Test
@@ -1438,6 +1447,8 @@ public class CallAudioManagerTest extends TelecomTestCase {
 
         verify(mCallAudioRouteController).sendMessageWithSessionInfo(
                 eq(CallAudioRouteController.ON_CALL_ADDED), eq(0), eq(mockCall));
+        verify(mCallAudioModeStateMachine).sendMessage(
+                eq(CallAudioModeStateMachine.REFRESH_AUDIO_MODE));
     }
 
     @Test

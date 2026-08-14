@@ -2531,4 +2531,32 @@ public class CallTest extends TelecomTestCase {
         call.setDisconnectedByApp(false);
         assertFalse(call.isDisconnectedByApp());
     }
+
+    /**
+     * Verifies that {@link Call#isTetheredCall()} correctly returns true when
+     * {@link Connection#PROPERTY_IS_TETHERED_CALL} is set, regardless of whether the call
+     * is external, while {@link Call#isExternalTetheredCall()} requires both properties.
+     */
+    @Test
+    @SmallTest
+    public void testIsTetheredCall() {
+        Call call = createCall("1");
+
+        // Initially no properties set
+        assertFalse(call.isTetheredCall());
+        assertFalse(call.isExternalTetheredCall());
+
+        // Set tethered property without external call property
+        call.setConnectionProperties(Connection.PROPERTY_IS_TETHERED_CALL);
+        assertTrue(call.isTetheredCall());
+        assertFalse(call.isExternalCall());
+        assertFalse(call.isExternalTetheredCall());
+
+        // Set both external call and tethered call properties
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+        assertTrue(call.isTetheredCall());
+        assertTrue(call.isExternalCall());
+        assertTrue(call.isExternalTetheredCall());
+    }
 }
