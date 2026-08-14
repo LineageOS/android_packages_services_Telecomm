@@ -80,6 +80,7 @@ import com.android.server.telecom.util.CallerInfoAsyncQuery;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
@@ -100,6 +101,7 @@ public final class TelecomServiceInitializer implements Initializer {
     private static final String TELEPHONYCORE_APEX_PATH =
             new File("/apex", TELEPHONYCORE_PACKAGE_NAME).getAbsolutePath();
     private final String mSysUiPackage;
+    private final ExecutorService mBackgroundExecutor = Executors.newSingleThreadExecutor();
 
     public TelecomServiceInitializer(@NonNull String sysUiPackage) {
         mSysUiPackage = sysUiPackage;
@@ -110,12 +112,24 @@ public final class TelecomServiceInitializer implements Initializer {
         final String telecomUiPackage = getTelecomUiPackageName(context);
         Log.i(TAG, "initialize, telecomUi: " + telecomUiPackage);
         UserManager userManager = context.getSystemService(UserManager.class);
-        if (userManager != null) {
-            for (UserHandle userHandle : userManager.getUserHandles(true)) {
-                enableTelecomUiForUser(context, userHandle, telecomUiPackage);
-            }
+        if (com.android.internal.telecom.flags.Flags.asyncTelecomUiEnablement()) {
+            mBackgroundExecutor.execute(() -> {
+                if (userManager != null) {
+                    for (UserHandle userHandle : userManager.getUserHandles(true)) {
+                        enableTelecomUiForUser(context, userHandle, telecomUiPackage);
+                    }
+                } else {
+                    Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+                }
+            });
         } else {
-            Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+            if (userManager != null) {
+                for (UserHandle userHandle : userManager.getUserHandles(true)) {
+                    enableTelecomUiForUser(context, userHandle, telecomUiPackage);
+                }
+            } else {
+                Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+            }
         }
 
         BroadcastReceiver userAddedReceiver = new BroadcastReceiver() {
@@ -124,7 +138,12 @@ public final class TelecomServiceInitializer implements Initializer {
                 if (Intent.ACTION_USER_ADDED.equals(intent.getAction())) {
                     UserHandle userHandle = intent.getParcelableExtra(Intent.EXTRA_USER,
                         UserHandle.class);
-                    enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage);
+                    if (com.android.internal.telecom.flags.Flags.asyncTelecomUiEnablement()) {
+                        mBackgroundExecutor.execute(() ->
+                            enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage));
+                    } else {
+                        enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage);
+                    }
                 }
             }
         };
