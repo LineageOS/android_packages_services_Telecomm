@@ -3600,6 +3600,36 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testRouteChangeToSameRouteIgnored() {
+        mController.initialize();
+        mController.setActive(true);
+        // Switch to speaker
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify onCallAudioStateChanged was called
+        verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
+                any(CallAudioState.class), any(CallAudioState.class));
+        // Verify it changed to speaker
+        assertEquals(CallAudioState.ROUTE_SPEAKER, mController.getCurrentCallAudioState()
+                .getRoute());
+
+        // Switch to speaker again
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify it is still speaker
+        assertEquals(CallAudioState.ROUTE_SPEAKER, mController.getCurrentCallAudioState()
+                .getRoute());
+        // Verify onCallAudioStateChanged was NOT called again
+        verify(mCallsManager, timeout(TEST_TIMEOUT).times(1)).onCallAudioStateChanged(
+                any(CallAudioState.class), any(CallAudioState.class));
+    }
+
+    @SmallTest
+    @Test
     public void testRestoreCallAudioRouteOnForegroundCallChanged() {
         if (!mIsScoManagedByAudio) {
             return;

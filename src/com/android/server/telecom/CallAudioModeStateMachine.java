@@ -222,6 +222,7 @@ public class CallAudioModeStateMachine extends StateMachine {
     // Used to indicate that Telecom is done doing things to the AudioManager and that it's safe
     // to release focus for other apps to take over.
     public static final int AUDIO_OPERATIONS_COMPLETE = 6001;
+    public static final int REFRESH_AUDIO_MODE = 6002;
 
     public static final int START_CALL_STREAMING = 7001;
     public static final int STOP_CALL_STREAMING = 7002;
@@ -235,6 +236,7 @@ public class CallAudioModeStateMachine extends StateMachine {
         put(ENTER_AUDIO_PROCESSING_FOCUS_FOR_TESTING, "ENTER_AUDIO_PROCESSING_FOCUS_FOR_TESTING");
         put(ENTER_TONE_OR_HOLD_FOCUS_FOR_TESTING, "ENTER_TONE_OR_HOLD_FOCUS_FOR_TESTING");
         put(ABANDON_FOCUS_FOR_TESTING, "ABANDON_FOCUS_FOR_TESTING");
+        put(REFRESH_AUDIO_MODE, "REFRESH_AUDIO_MODE");
         put(NO_MORE_ACTIVE_OR_DIALING_CALLS, "NO_MORE_ACTIVE_OR_DIALING_CALLS");
         put(NO_MORE_RINGING_CALLS, "NO_MORE_RINGING_CALLS");
         put(NO_MORE_HOLDING_CALLS, "NO_MORE_HOLDING_CALLS");
@@ -638,7 +640,12 @@ public class CallAudioModeStateMachine extends StateMachine {
                 mLocalLog.log("Mode MODE_IN_CALL");
                 mMostRecentMode = AudioManager.MODE_IN_CALL;
             } else {
-                Log.i(this, "enter: skipping setMode(MODE_IN_CALL) for external tethered call");
+                // Reset mode back to MODE_NORMAL to clear any pre-existing MODE_RINGTONE if we
+                // transitioned from a ringing call.
+                Log.i(this, "enter: resetting mode to MODE_NORMAL for external tethered call");
+                setMode(AudioManager.MODE_NORMAL);
+                mMostRecentMode = AudioManager.MODE_NORMAL;
+                mLocalLog.log("Mode MODE_NORMAL for external tethered call");
             }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
@@ -677,6 +684,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     if (args.foregroundCallIsVoip) {
                         transitionTo(mVoipCallFocusState);
                     }
+                    return HANDLED;
+                case REFRESH_AUDIO_MODE:
+                    refreshAudioMode(AudioManager.MODE_IN_CALL);
                     return HANDLED;
                 case NEW_RINGING_CALL:
                     // Don't make a call ring over an active call, but do play a call waiting tone.
@@ -736,8 +746,11 @@ public class CallAudioModeStateMachine extends StateMachine {
                 mLocalLog.log("Mode MODE_IN_COMMUNICATION");
                 mMostRecentMode = AudioManager.MODE_IN_COMMUNICATION;
             } else {
-                Log.i(this, "enter: skipping setMode(MODE_IN_COMMUNICATION) for external"
-                        + " tethered call in VOIP_CALL state");
+                Log.i(this, "enter: resetting mode to MODE_NORMAL for external tethered call "
+                        + "in VOIP_CALL state");
+                setMode(AudioManager.MODE_NORMAL);
+                mMostRecentMode = AudioManager.MODE_NORMAL;
+                mLocalLog.log("Mode MODE_NORMAL for external VoIP call");
             }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
@@ -769,6 +782,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     if (!args.foregroundCallIsVoip) {
                         transitionTo(mSimCallFocusState);
                     }
+                    return HANDLED;
+                case REFRESH_AUDIO_MODE:
+                    refreshAudioMode(AudioManager.MODE_IN_COMMUNICATION);
                     return HANDLED;
                 case NEW_RINGING_CALL:
                     // Don't make a call ring over an active call, but do play a call waiting tone.
@@ -1235,6 +1251,23 @@ public class CallAudioModeStateMachine extends StateMachine {
                 return "AUDIOFOCUS_REQUEST_DELAYED";
             default:
                 return "UNKNOWN";
+        }
+    }
+
+    private void refreshAudioMode(int callMode) {
+        Call foregroundCall = mCallAudioManager.getForegroundCall();
+        boolean isTethered = foregroundCall != null && foregroundCall.isTetheredCall();
+        if (isTethered) {
+            int targetMode = foregroundCall.isExternalCall()
+                    ? AudioManager.MODE_NORMAL
+                    : callMode;
+            if (mMostRecentMode != targetMode) {
+                Log.i(LOG_TAG, "refreshAudioMode: transition tethered call mode %d -> %d",
+                        mMostRecentMode, targetMode);
+                setMode(targetMode);
+                mMostRecentMode = targetMode;
+                mLocalLog.log("Mode " + targetMode + " for tethered transition");
+            }
         }
     }
 }
