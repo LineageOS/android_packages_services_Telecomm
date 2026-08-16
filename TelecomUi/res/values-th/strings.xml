@@ -35,7 +35,7 @@
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"โอนสายไปยังหมายเลขโทรศัพท์อื่นไหม"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ความปลอดภัยและความเป็นส่วนตัว"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"หากโอนสาย ระบบจะเปลี่ยนเส้นทางสายเรียกเข้าไปยังหมายเลขโทรศัพท์อื่นโดยอัตโนมัติ"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"หากมีคนขอให้คุณโทรหาหมายเลขนี้ ก็อาจเป็นสแกม"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"คนที่ขอให้คุณโทรหาหมายเลขนี้มีแนวโน้มที่จะเป็นสแกมเมอร์"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"สแกมเมอร์ใช้การโอนสายเพื่อขโมยรหัสความปลอดภัยและเข้าควบคุมบัญชี"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"โอนสาย"</string>
 </resources>

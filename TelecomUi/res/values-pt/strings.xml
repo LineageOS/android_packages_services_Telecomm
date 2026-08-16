@@ -34,7 +34,7 @@
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"A chamada de emergência foi feita"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Quer encaminhar suas ligações para outro número de telefone?"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Segurança e privacidade"</string>
-    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Se você encaminhar suas ligações, as que forem recebidas serão redirecionadas automaticamente para outro número"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ao fazer isso, as ligações recebidas serão redirecionadas automaticamente para outro número."</string>
     <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Se alguém pediu para você discar esse número, provavelmente é um golpe"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Golpistas usam o encaminhamento de chamadas para roubar códigos de segurança e invadir contas"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Encaminhar ligações"</string>
