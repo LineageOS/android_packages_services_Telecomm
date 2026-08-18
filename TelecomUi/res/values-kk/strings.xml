@@ -35,7 +35,7 @@
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Қоңырауларды басқа телефон нөміріне бағыттау керек пе?"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Қауіпсіздік және құпиялық"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Қоңырауларды бағыттасаңыз, кіріс қоңыраулар басқа телефон нөміріне автоматты түрде бағытталады"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Біреу сізден осы нөмірді теруді сұраса, бұл алаяқтық болуы мүмкін"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Алаяқтар қауіпсіздік кодтарын ұрлау және аккаунттарды иелену үшін қоңырауды басқа нөмірге бағыттау функциясын пайдаланады"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Біреу сізден осы нөмірді теруді сұраса, бұл алаяқтық болуы мүмкін."</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Алаяқтар қауіпсіздік кодтарын ұрлау және аккаунттарды иелену үшін қоңырауды басқа нөмірге бағыттау функциясын пайдаланады."</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Қоңырауларды басқа нөмірге бағыттау"</string>
 </resources>

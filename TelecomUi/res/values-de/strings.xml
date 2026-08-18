@@ -35,7 +35,7 @@
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Anrufe an eine andere Telefonnummer weiterleiten?"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sicherheit &amp; Datenschutz"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Wenn du deine Anrufe weiterleitest, werden eingehende Anrufe automatisch an eine andere Telefonnummer umgeleitet"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Wenn dich jemand gebeten hat, diese Nummer anzurufen, handelt es sich wahrscheinlich um Betrug"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Wenn dich jemand gebeten hat, diese Nummer einzugeben, handelt es sich wahrscheinlich um Betrug"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Betrüger verwenden die Anrufweiterleitung, um Sicherheitscodes zu stehlen und Konten zu übernehmen"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Anrufe weiterleiten"</string>
 </resources>
