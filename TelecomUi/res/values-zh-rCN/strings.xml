@@ -34,8 +34,8 @@
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"已拨打紧急电话"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"要将您的来电转接到其他电话号码吗？"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"安全和隐私"</string>
-    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"如果您设置了来电转接，系统会自动将来电重定向到其他电话号码"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"如果有人要求您拨打此号码，则可能涉及诈骗"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"设置来电转接后，系统会自动将来电转至其他电话号码"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"如果有人要求您拨打此号码，这很可能是诈骗行为"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"诈骗分子会使用来电转接功能窃取安全码并盗用账号"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"转接电话"</string>
 </resources>

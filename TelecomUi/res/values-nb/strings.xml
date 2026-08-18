@@ -35,7 +35,7 @@
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Vil du viderekoble anrop til et annet telefonnummer?"</string>
     <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sikkerhet og personvern"</string>
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Hvis du viderekobler anrop, blir innkommende anrop automatisk viderekoblet til et annet telefonnummer"</string>
-    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Hvis noen har bedt deg om å ringe dette nummeret, er det sannsynligvis svindel"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Hvis noen har bedt deg om å taste inn dette nummeret, er det sannsynligvis svindel"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Svindlere bruker viderekobling av anrop for å stjele sikkerhetskoder og overta kontoer"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Viderekoble anrop"</string>
 </resources>

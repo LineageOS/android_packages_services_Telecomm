@@ -37,5 +37,5 @@
     <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"तपाईंले आफ्ना कलहरू फर्वार्ड गर्नुभयो भने आगमन कलहरू स्वतः अर्को फोन नम्बरमा रिडिरेक्ट गरिने छन्"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"कसैले तपाईंलाई यो नम्बर डायल गर्न लगाएका छन् भने यो स्क्याम हुन सक्छ"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"स्क्यामरहरू सुरक्षा कोडहरू चोर्न र खाताहरू नियन्त्रण गर्न कल फर्वार्ड गर्ने सुविधा प्रयोग गर्छन्"</string>
-    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कलहरूलाई फर्वार्ड गर्नुहोस्"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कलहरू फर्वार्ड गर्नुहोस्"</string>
 </resources>

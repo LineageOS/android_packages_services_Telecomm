@@ -33,8 +33,8 @@
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ဖြင့် ဖုန်းခေါ်၍မရပါ။ ဖုန်းခေါ်ဆိုမှု တစ်ဆင့်ပြန်ညွှန်သည့် အခြားအက်ပ်တစ်ခုကို သုံးပါ (သို့) အကူအညီအတွက် ဆော့ဖ်ဝဲရေးသူကို ဆက်သွယ်ပါ။"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"အရေးပေါ်ခေါ်ဆိုမှု ပြုလုပ်ထားသည်"</string>
     <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"သင်၏ခေါ်ဆိုမှုများကို အခြားဖုန်းနံပါတ်သို့ ထပ်ဆင့်ပို့မလား"</string>
-    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"လုံခြုံရေးနှင့် ကိုယ်ရေးအချက်အလက်လုံခြုံမှု"</string>
-    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"သင်၏ခေါ်ဆိုမှုများကို ထပ်ဆင့်ပို့ပါက အဝင်ခေါ်ဆိုမှုများကို အခြားဖုန်းနံပါတ်သို့ အလိုအလျောက် ပြန်ညွှန်ပေးပါမည်"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"စက်နှင့် အချက်အလက်လုံခြုံရေး"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ခေါ်ဆိုမှုများကို ထပ်ဆင့်ပို့ထားပါက အဝင်ခေါ်ဆိုမှုများသည် အခြားဖုန်းနံပါတ်သို့ အလိုအလျောက် ရောက်ရှိပါမည်"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"တစ်စုံတစ်ဦးက ဤနံပါတ်ကိုခေါ်ဆိုရန် ပြောပါက ၎င်းသည် လိမ်လည်မှုဖြစ်နိုင်သည်"</string>
     <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"လူလိမ်များသည် လုံခြုံရေးကုဒ်များ ခိုးယူရန်နှင့် အကောင့်များ သိမ်းပိုက်ရန် ‘အဝင်ဖုန်းကို ဆက်ပို့ပေးခြင်း’ သုံးသည်"</string>
     <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ခေါ်ဆိုမှုများကို ထပ်ဆင့်ပို့ရန်"</string>
