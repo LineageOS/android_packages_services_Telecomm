@@ -2883,10 +2883,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         return mConnectionService;
     }
 
-    public ConnectionServiceWrapper getRemoteConnectionService() {
-        return mRemoteConnectionService;
-    }
-
     /**
      * Retrieves the {@link Context} for the call.
      *
@@ -2916,11 +2912,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         if (remoteService != null) {
             remoteService.incrementAssociatedCallCount();
             mRemoteConnectionService = remoteService;
-            // Open up the ability to talk back directly to the remote by tracking it.
-            if (com.android.internal.telecom.flags.Flags
-                    .useRemoteConnectionServiceForFilteringResults()) {
-                mRemoteConnectionService.addCall(this);
-            }
         }
         mConnectionService = service;
         mConnectionService.addCall(this);
@@ -2969,11 +2960,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             mRemoteConnectionService = null;
             mConnectionService = null;
             serviceTemp.removeCall(this);
-            if (com.android.internal.telecom.flags.Flags
-                    .useRemoteConnectionServiceForFilteringResults()
-                    && remoteServiceTemp != null) {
-                remoteServiceTemp.removeCall(this);
-            }
 
             // Decrementing the count can cause the service to unbind, which itself can trigger the
             // service-death code.  Since the service death code tries to clean up any associated
