@@ -4995,6 +4995,32 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testOnCallFilteringCompletedUsesRemoteConnectionService() {
+        mSetFlagsRule.enableFlags(
+                com.android.internal.telecom.flags.Flags
+                        .FLAG_USE_REMOTE_CONNECTION_SERVICE_FOR_FILTERING_RESULTS);
+        Call call = addSpyCall();
+        when(call.isUsingCallFiltering()).thenReturn(true);
+        ConnectionServiceWrapper localService = mock(ConnectionServiceWrapper.class);
+        ConnectionServiceWrapper remoteService = mock(ConnectionServiceWrapper.class);
+        when(call.getConnectionService()).thenReturn(localService);
+        when(call.getRemoteConnectionService()).thenReturn(remoteService);
+
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(true)
+                .setShouldReject(false)
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(call, result, false /* timeout */);
+
+        verify(remoteService).onCallFilteringCompleted(eq(call), any());
+        verify(localService, never()).onCallFilteringCompleted(any(), any());
+    }
+
+    @SmallTest
+    @Test
     public void testOnCallHoldFailed_DoesNotRevertAnsweredCallToRinging() {
         long timeoutMs = 1000, delayMs = 600;
         Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
