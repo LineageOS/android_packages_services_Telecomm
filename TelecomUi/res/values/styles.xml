@@ -101,15 +101,14 @@
     <style name="CallForwardingConfirmationDialog">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:fadeScrollbars">false</item>
         <item name="android:paddingTop">@dimen/settingslib_expressive_space_small4</item>
-        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small4</item>
     </style>
 
     <style name="CallForwardingConfirmationDialogBody">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small4</item>
     </style>
 
     <style name="CallForwardingConfirmationDialogHeaderIcon">
