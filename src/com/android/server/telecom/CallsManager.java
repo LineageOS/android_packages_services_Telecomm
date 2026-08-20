@@ -1256,21 +1256,8 @@ public class CallsManager extends Call.ListenerBase
                             result.mCallScreeningComponentName == null ? null
                                     : ComponentName.unflattenFromString(
                                             result.mCallScreeningComponentName));
-            ConnectionServiceWrapper remoteService = incomingCall.getRemoteConnectionService();
-            if (com.android.internal.telecom.flags.Flags
-                    .useRemoteConnectionServiceForFilteringResults() && remoteService != null) {
-                // onCallFilteringCompleted is a system API on RemoteConnection, so a connection
-                // manager can never relay `onCallFilteringCompleted` to the underlying Telephony
-                // Connection.  Although we _could_ make `onCallFilteringCompleted` public on
-                // RemoteConnection, it means that all connection manager implementations are going
-                // to have to do this passthrough.  The call filtering completion info is not
-                // supposed to be modified by a connection manager; it is signalling that is used
-                // for the call composer functionality alone.
-                remoteService.onCallFilteringCompleted(incomingCall, completionInfo);
-            } else {
-                incomingCall.getConnectionService().onCallFilteringCompleted(incomingCall,
-                        completionInfo);
-            }
+            incomingCall.getConnectionService().onCallFilteringCompleted(incomingCall,
+                    completionInfo);
         }
 
         // Get rid of the call composer attachments that aren't wanted
