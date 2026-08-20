@@ -4995,6 +4995,50 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testOnCallHoldFailed_DoesNotRevertAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallHoldFailed(activeCall);
+
+        activeCall.setState(CallState.DISCONNECTED, "remote disconnect");
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was not reverted if the active call was disconnected.
+        assertEquals(CallState.ANSWERED, answeredCall.getState());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallHoldFailed_RevertsAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallHoldFailed(activeCall);
+
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was reverted if the active call was not disconnected.
+        assertEquals(CallState.RINGING, answeredCall.getState());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallSwitchFailed_DoesNotRevertAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallSwitchFailed(activeCall);
+        activeCall.setState(CallState.DISCONNECTED, "remote disconnect");
+
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was not reverted if the active call was disconnected.
+        assertEquals(CallState.ANSWERED, answeredCall.getState());
+   }
+
+    @SmallTest
+    @Test
     @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testStartOutgoingCall_startedByCallIntent() throws Exception {
         doAnswer(invocation -> {
