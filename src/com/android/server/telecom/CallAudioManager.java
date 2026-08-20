@@ -36,9 +36,11 @@ import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -81,6 +83,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
     private final HandlerThread mHandlerThread;
     private final Handler mHandler;
     private final Set<Call> mSilencedCalls;
+    private final Map<Call, Integer> mCallAudioModeMap = new HashMap<>();
     private boolean mIsCrsInCallMode = false;
     private int mFocusState;
 
@@ -265,6 +268,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
         updateForegroundCall();
         mCalls.remove(call);
+        mCallAudioModeMap.remove(call);
         if (mBypassedRoutingCalls.contains(call)) {
             mBypassedRoutingCalls.remove(call);
         } else {
@@ -529,6 +533,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
     }
 
     public void setAudioMode(Call call, int mode) {
+        if (call != null) {
+            Integer cachedMode = mCallAudioModeMap.get(call);
+            if (cachedMode != null && cachedMode == mode) {
+                Log.i(LOG_TAG, "setAudioMode: skip unchanged mode %d for call %s", mode, call);
+                return;
+            }
+            mCallAudioModeMap.put(call, mode);
+        }
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.SET_AUDIO_MODE, mode, call);
     }

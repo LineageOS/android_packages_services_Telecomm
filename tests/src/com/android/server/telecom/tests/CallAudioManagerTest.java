@@ -1481,12 +1481,12 @@ public class CallAudioManagerTest extends TelecomTestCase {
                     eq(android.media.AudioManager.MODE_IN_CALL),
                     eq(call));
 
-            // Change state to ON_HOLD
+            // Change state to ON_HOLD (both ACTIVE and ON_HOLD evaluate to MODE_IN_CALL)
             when(call.getState()).thenReturn(CallState.ON_HOLD);
             mCallAudioManager.onCallStateChanged(call, CallState.ACTIVE, CallState.ON_HOLD);
 
-            // Verify that it still sets it (we decided ON_HOLD should keep it)
-            verify(mCallAudioRouteController, times(2)).sendMessageWithSessionInfo(
+            // Verify that unchanged audio mode (MODE_IN_CALL) is deduplicated
+            verify(mCallAudioRouteController, times(1)).sendMessageWithSessionInfo(
                     eq(CallAudioRouteController.SET_AUDIO_MODE),
                     eq(android.media.AudioManager.MODE_IN_CALL),
                     eq(call));

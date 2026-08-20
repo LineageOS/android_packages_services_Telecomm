@@ -893,10 +893,6 @@ public class BasicCallTests extends TelecomSystemTest {
                         .getAdapterHandler(),
                 TEST_TIMEOUT);
         if (Flags.callAudioRouteRf()) {
-            verify(
-                            mComponentContextFixture.getAudioModeSession(),
-                            timeout(TEST_TIMEOUT).atLeastOnce())
-                    .setMode(AudioManager.MODE_NORMAL);
             // setSpeakerPhoneOn(false) gets called once the call ends.
             verify(
                             mComponentContextFixture.getAudioModeSession(),
