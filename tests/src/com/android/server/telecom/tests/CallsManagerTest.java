@@ -3128,6 +3128,70 @@ public class CallsManagerTest extends TelecomTestCase {
     }
 
     /**
+     * Verifies that a call is not added to CallsManager if it is a potential MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri mmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "*#06#", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                mmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
+     * Verifies that a call is not added to CallsManager if it is a potential in-call MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialInCallMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri inCallMmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "2", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                inCallMmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
      * Verifies that target phone account is set before call filtering occurs.
      * @throws Exception
      */
