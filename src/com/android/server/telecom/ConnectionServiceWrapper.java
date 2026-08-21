@@ -68,6 +68,7 @@ import com.android.internal.telecom.IVideoProvider;
 import com.android.internal.telecom.RemoteServiceCallback;
 import com.android.internal.util.Preconditions;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.util.TelecomBundleUtils;
 
 import java.util.ArrayList;
@@ -1861,9 +1862,20 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
      */
     public void createConference(final Call call, final CreateConnectionResponse response) {
         Log.d(this, "createConference(%s) via %s.", call, getComponentName());
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && call != null && call.getCallSessionMetrics() != null) {
+            call.getCallSessionMetrics().setLastAppConnectionEvent(
+                    CallSessionMetrics.APP_CONNECTION_EVENT_BIND_CONNECTION_SERVICE);
+        }
         BindCallback callback = new BindCallback() {
             @Override
             public void onSuccess() {
+                if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                        && call != null && call.getCallSessionMetrics() != null) {
+                    call.getCallSessionMetrics().setLastAppConnectionEvent(
+                            CallSessionMetrics
+                                    .APP_CONNECTION_EVENT_NOTIFY_CONNECTION_SERVICE_BOUND);
+                }
                 String callId = mCallIdMapper.getCallId(call);
                 mPendingResponses.put(callId, response);
 
@@ -1965,9 +1977,20 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     @VisibleForTesting
     public void createConnection(final Call call, final CreateConnectionResponse response) {
         Log.i(this, "createConnection(%s) via %s.", call, getComponentName());
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && call != null && call.getCallSessionMetrics() != null) {
+            call.getCallSessionMetrics().setLastAppConnectionEvent(
+                    CallSessionMetrics.APP_CONNECTION_EVENT_BIND_CONNECTION_SERVICE);
+        }
         BindCallback callback = new BindCallback() {
             @Override
             public void onSuccess() {
+                if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                        && call != null && call.getCallSessionMetrics() != null) {
+                    call.getCallSessionMetrics().setLastAppConnectionEvent(
+                            CallSessionMetrics
+                                    .APP_CONNECTION_EVENT_NOTIFY_CONNECTION_SERVICE_BOUND);
+                }
                 String callId = mCallIdMapper.getCallId(call);
                 if (callId == null) {
                     Log.i(ConnectionServiceWrapper.this, "Call not present"

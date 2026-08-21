@@ -33,6 +33,7 @@ import android.telecom.flags.Flags;
 import com.android.internal.telecom.ICallScreeningAdapter;
 import com.android.internal.telecom.ICallScreeningService;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.AppLabelProxy;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallScreeningServiceHelper;
@@ -94,6 +95,12 @@ public class CallScreeningServiceFilter extends CallFilter {
                 if (mCall == null || (!mCall.getId().equals(callId))) {
                     Log.w(this, "allowCall, unknown call id: %s", callId);
                 }
+                if (com.android.internal.telecom.flags.Flags
+                        .extractTelecomCallSessionMetrics() && mCall != null
+                        && mCall.getCallSessionMetrics() != null) {
+                    mCall.getCallSessionMetrics().setCallFilteringResult(
+                            CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
+                }
                 CallFilteringResult result = new CallFilteringResult.Builder()
                         .setShouldAllowCall(true)
                         .setShouldReject(false)
@@ -114,12 +121,32 @@ public class CallScreeningServiceFilter extends CallFilter {
             }
         }
 
+        private void recordDisallowCallFilteringResult(ParcelableCallResponse response) {
+            if (com.android.internal.telecom.flags.Flags
+                    .extractTelecomCallSessionMetrics()
+                    && mCall != null && mCall.getCallSessionMetrics() != null) {
+                int filteringResult;
+                if (mPackageType == PACKAGE_TYPE_CARRIER) {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER;
+                } else if (Flags.rejectAsMissedApi() && response.shouldRejectAsMissed()) {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_REJECTED_AS_MISSED;
+                } else {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP;
+                }
+                mCall.getCallSessionMetrics().setCallFilteringResult(filteringResult);
+            }
+        }
+
         public void disallowCall(String callId, ComponentName componentName,
                 ParcelableCallResponse response) {
             long token = Binder.clearCallingIdentity();
             Log.startSession("NCSSF.dC");
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    recordDisallowCallFilteringResult(response);
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(false)
                             .setShouldReject(response.shouldRejectCall())
@@ -154,6 +181,14 @@ public class CallScreeningServiceFilter extends CallFilter {
             Log.startSession("NCSSF.sC");
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    if (com.android.internal.telecom.flags.Flags
+                            .extractTelecomCallSessionMetrics()
+                            && mCall.getCallSessionMetrics() != null) {
+                        mCall.getCallSessionMetrics().setCallFilteringResult(
+                                CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
+                        mCall.getCallSessionMetrics().setMissedCallReason(
+                                CallLog.Calls.USER_MISSED_CALL_SCREENING_SERVICE_SILENCED);
+                    }
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(true)
                             .setShouldReject(false)
@@ -193,6 +228,12 @@ public class CallScreeningServiceFilter extends CallFilter {
 
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    if (com.android.internal.telecom.flags.Flags
+                            .extractTelecomCallSessionMetrics()
+                            && mCall.getCallSessionMetrics() != null) {
+                        mCall.getCallSessionMetrics().setCallFilteringResult(
+                                CallSessionMetrics.CALL_FILTERING_RESULT_SCREEN_VIA_AUDIO);
+                    }
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(true)
                             .setShouldReject(false)

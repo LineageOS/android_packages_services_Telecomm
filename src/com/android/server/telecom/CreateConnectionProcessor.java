@@ -30,6 +30,7 @@ import android.telephony.TelephonyManager;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -551,6 +552,7 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
 
 
     private void notifyCallConnectionFailure(DisconnectCause errorDisconnectCause) {
+        recordCallSetupFailure(errorDisconnectCause);
         if (mCallResponse != null) {
             clearTimeout();
             mCallResponse.handleCreateConnectionFailure(errorDisconnectCause);
@@ -560,6 +562,7 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
     }
 
     private void notifyConferenceCallFailure(DisconnectCause errorDisconnectCause) {
+        recordCallSetupFailure(errorDisconnectCause);
         if (mCallResponse != null) {
             clearTimeout();
             mCallResponse.handleCreateConferenceFailure(errorDisconnectCause);
@@ -568,11 +571,25 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
         }
     }
 
+    private void recordCallSetupFailure(DisconnectCause errorDisconnectCause) {
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && mCall != null && mCall.getCallSessionMetrics() != null) {
+            int causeCode = isCallTimedOut() ? DisconnectCause.ERROR
+                    : (errorDisconnectCause != null ? errorDisconnectCause.getCode() : 0);
+            mCall.getCallSessionMetrics().setCallSetupFailureCause(causeCode);
+        }
+    }
+
 
     @Override
     public void handleCreateConnectionSuccess(
-            CallIdMapper idMapper,
-            ParcelableConnection connection) {
+        CallIdMapper idMapper,
+        ParcelableConnection connection) {
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && mCall != null && mCall.getCallSessionMetrics() != null) {
+            mCall.getCallSessionMetrics().setLastAppConnectionEvent(
+                    CallSessionMetrics.APP_CONNECTION_EVENT_CREATE_CONNECTION_COMPLETE);
+        }
         if (mCallResponse == null) {
             // Nobody is listening for this connection attempt any longer; ask the responsible
             // ConnectionService to tear down any resources associated with the call
@@ -591,6 +608,11 @@ public class CreateConnectionProcessor implements CreateConnectionResponse {
     public void handleCreateConferenceSuccess(
             CallIdMapper idMapper,
             ParcelableConference conference) {
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && mCall != null && mCall.getCallSessionMetrics() != null) {
+            mCall.getCallSessionMetrics().setLastAppConnectionEvent(
+                    CallSessionMetrics.APP_CONNECTION_EVENT_CREATE_CONNECTION_COMPLETE);
+        }
         if (mCallResponse == null) {
             // Nobody is listening for this conference attempt any longer; ask the responsible
             // ConnectionService to tear down any resources associated with the call
