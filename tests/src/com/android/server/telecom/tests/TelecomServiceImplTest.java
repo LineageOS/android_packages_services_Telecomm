@@ -2138,6 +2138,22 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         assertEquals(Intent.ACTION_CALL, capturedIntent.getAction());
         assertEquals(handle, capturedIntent.getData());
         assertFalse(capturedIntent.hasExtra(TelecomServiceImpl.EXTRA_TRAMPOLINE_CALLING_PACKAGE));
+        assertTrue(capturedIntent.getBooleanExtra(
+                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false));
+    }
+
+    @SmallTest
+    @Test
+    public void testHandleCallIntent_setsStartedByCallIntent() throws Exception {
+        Intent intent = new Intent(Intent.ACTION_CALL, Uri.parse("tel:6505551234"));
+        doNothing().when(mContext).enforceCallingOrSelfPermission(anyString(), anyString());
+
+        mTSIBinder.handleCallIntent(intent, "com.calling.package");
+
+        assertTrue(intent.getBooleanExtra(
+                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false));
+        verify(mCallIntentProcessor).processOutgoingCallIntent(
+                eq(intent), eq("com.calling.package"));
     }
 
     /**

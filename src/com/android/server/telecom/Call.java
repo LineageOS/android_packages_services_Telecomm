@@ -81,6 +81,7 @@ import com.android.internal.telecom.IVideoProvider;
 import com.android.internal.util.Preconditions;
 import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.stats.CallFailureCause;
 import com.android.server.telecom.stats.CallStateChangedAtomWriter;
 import com.android.server.telecom.ui.ToastFactory;
@@ -718,6 +719,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     private final String mId;
     private String mConnectionId;
     private int mTelemetryId = -1;
+    private CallSessionMetrics mCallSessionMetrics;
     private CallStateChangedAtomWriter mCallStateChangedAtomWriter =
             new CallStateChangedAtomWriter();
     private char mPlayingDtmfTone;
@@ -1150,6 +1152,13 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             }
             mExtras.putInt(Connection.EXTRA_TELEMETRY_ID, mTelemetryId);
         }
+        if (com.android.internal.telecom.flags.Flags
+                .extractTelecomCallSessionMetrics()) {
+            mCallSessionMetrics = new CallSessionMetrics();
+            mCallSessionMetrics.setTelemetryId(mTelemetryId);
+            mCallSessionMetrics.setLastAppConnectionEvent(
+                    CallSessionMetrics.APP_CONNECTION_EVENT_NEW_CALL_CREATED);
+        }
         mLock = lock;
         mRepository = repository;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
@@ -1523,6 +1532,13 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
      */
     public int getTelemetryId() {
         return mTelemetryId;
+    }
+
+    /**
+     * Returns the companion CallSessionMetrics object for tracking session metrics.
+     */
+    public CallSessionMetrics getCallSessionMetrics() {
+        return mCallSessionMetrics;
     }
 
     /**
@@ -2018,6 +2034,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                             cause.getTone() : mOverrideDisconnectCause.getTone());
         }
         mDisconnectCause = cause;
+        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
+                && mCallSessionMetrics != null) {
+            mCallSessionMetrics.setDisconnectCause(cause);
+        }
     }
 
     private volatile boolean mIsDisconnectedByApp = false;
@@ -4858,6 +4878,9 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
 
         if (VideoProfile.isVideo(videoState)) {
             mHasVideoCall = true;
+            if (mCallSessionMetrics != null) {
+                mCallSessionMetrics.setIsVideo(true);
+            }
         }
     }
 
@@ -5222,6 +5245,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 l.onCallDirectionChanged(this);
             }
         }
+    }
+
+    public int getCallDirection() {
+        return mCallDirection;
     }
 
     /**

@@ -55,7 +55,9 @@ import com.android.server.telecom.AppLabelProxy;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.ParcelableCallUtils;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.PhoneAccountRegistrar;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.callfiltering.CallFilteringResult;
 import com.android.server.telecom.callfiltering.CallScreeningServiceFilter;
 
@@ -538,6 +540,63 @@ public class CallScreeningServiceFilterTest extends TelecomTestCase {
                         CallScreeningServiceFilter.CALL_SCREENING_FILTER_TIMEOUT,
                         TimeUnit.MILLISECONDS));
         serviceConnection.onServiceDisconnected(COMPONENT_NAME);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testCallSessionMetrics_screeningAllowed() throws Exception {
+        CallSessionMetrics sessionMetrics = new CallSessionMetrics();
+        when(mCall.getCallSessionMetrics()).thenReturn(sessionMetrics);
+
+        CallScreeningServiceFilter filter = new CallScreeningServiceFilter(
+                mCall, PKG_NAME, CallScreeningServiceFilter.PACKAGE_TYPE_USER_CHOSEN,
+                mContext, mAppLabelProxy, mParcelableCallUtilsConverter, new FeatureFlagsImpl());
+
+        CompletionStage<CallFilteringResult> resultFuture = filter.startFilterLookup(inputResult);
+        ServiceConnection serviceConnection = verifyBindingIntent();
+        serviceConnection.onServiceConnected(COMPONENT_NAME, mBinder);
+
+        CallScreeningService.CallResponse allowResponse =
+                new CallScreeningService.CallResponse.Builder()
+                        .setDisallowCall(false)
+                        .build();
+        ICallScreeningAdapter csAdapter = getCallScreeningAdapter();
+        csAdapter.onScreeningResponse(CALL_ID, COMPONENT_NAME, allowResponse.toParcelable());
+        resultFuture.toCompletableFuture().get(
+                CallScreeningServiceFilter.CALL_SCREENING_FILTER_TIMEOUT,
+                TimeUnit.MILLISECONDS);
+
+        assertEquals(CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED,
+                sessionMetrics.getCallFilteringResult());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testCallSessionMetrics_carrierBlocked() throws Exception {
+        CallSessionMetrics sessionMetrics = new CallSessionMetrics();
+        when(mCall.getCallSessionMetrics()).thenReturn(sessionMetrics);
+
+        CallScreeningServiceFilter filter = new CallScreeningServiceFilter(
+                mCall, PKG_NAME, CallScreeningServiceFilter.PACKAGE_TYPE_CARRIER,
+                mContext, mAppLabelProxy, mParcelableCallUtilsConverter, new FeatureFlagsImpl());
+
+        CompletionStage<CallFilteringResult> resultFuture = filter.startFilterLookup(inputResult);
+        ServiceConnection serviceConnection = verifyBindingIntent();
+        serviceConnection.onServiceConnected(COMPONENT_NAME, mBinder);
+
+        CallScreeningService.CallResponse disallowResponse =
+                new CallScreeningService.CallResponse.Builder()
+                        .setDisallowCall(true)
+                        .setRejectCall(true)
+                        .build();
+        ICallScreeningAdapter csAdapter = getCallScreeningAdapter();
+        csAdapter.onScreeningResponse(CALL_ID, COMPONENT_NAME, disallowResponse.toParcelable());
+        resultFuture.toCompletableFuture().get(
+                CallScreeningServiceFilter.CALL_SCREENING_FILTER_TIMEOUT,
+                TimeUnit.MILLISECONDS);
+
+        assertEquals(CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER,
+                sessionMetrics.getCallFilteringResult());
     }
 
     private ServiceConnection verifyBindingIntent() {

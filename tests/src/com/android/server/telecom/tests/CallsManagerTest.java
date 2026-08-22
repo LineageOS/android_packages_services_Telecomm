@@ -116,6 +116,7 @@ import com.android.server.telecom.CallAudioRouteController;
 import com.android.server.telecom.CallDiagnosticServiceController;
 import com.android.server.telecom.CallEndpointController;
 import com.android.server.telecom.CallEndpointControllerFactory;
+import com.android.server.telecom.CallIntentProcessor;
 import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallerInfoLookupHelper;
 import com.android.server.telecom.CallsManager;
@@ -137,6 +138,7 @@ import com.android.server.telecom.InCallWakeLockController;
 import com.android.server.telecom.InCallWakeLockControllerFactory;
 import com.android.server.telecom.LowBatteryAlertListener;
 import com.android.server.telecom.MissedCallNotifier;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.PhoneAccountRegistrar;
 import com.android.server.telecom.PhoneNumberUtilsAdapter;
 import com.android.server.telecom.ProximitySensorManager;
@@ -3126,6 +3128,70 @@ public class CallsManagerTest extends TelecomTestCase {
     }
 
     /**
+     * Verifies that a call is not added to CallsManager if it is a potential MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri mmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "*#06#", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                mmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
+     * Verifies that a call is not added to CallsManager if it is a potential in-call MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialInCallMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri inCallMmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "2", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                inCallMmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
      * Verifies that target phone account is set before call filtering occurs.
      * @throws Exception
      */
@@ -4925,6 +4991,109 @@ public class CallsManagerTest extends TelecomTestCase {
         // With flag disabled, the foreground call (selfManagedCall) is NOT skipped,
         // so it matches and returns true.
         assertTrue(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testStartOutgoingCall_startedByCallIntent() throws Exception {
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture =
+                    new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.putExtra(CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
+
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                TEST_ADDRESS, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, intent, "com.test.stuff");
+
+        Call call = callFuture.get();
+        assertNotNull(call);
+        assertNotNull(call.getCallSessionMetrics());
+        assertTrue(call.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testStartOutgoingCall_placeCall_notStartedByCallIntent() throws Exception {
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture =
+                    new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Intent intent = new Intent(Intent.ACTION_CALL);
+
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                TEST_ADDRESS, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, intent, "com.test.stuff");
+
+        Call call = callFuture.get();
+        assertNotNull(call);
+        assertNotNull(call.getCallSessionMetrics());
+        assertFalse(call.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testProcessIncomingCallIntent_notStartedByCallIntent() throws Exception {
+        Bundle extras = new Bundle();
+        extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_incoming");
+        extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, TEST_ADDRESS);
+
+        when(mPhoneAccountRegistrar.getPhoneAccountUnchecked(SELF_MANAGED_HANDLE))
+                .thenReturn(SELF_MANAGED_ACCOUNT);
+
+        Call newCall = mCallsManager.processIncomingCallIntent(
+                SELF_MANAGED_HANDLE, extras, false);
+
+        assertNotNull(newCall);
+        assertNotNull(newCall.getCallSessionMetrics());
+        assertFalse(newCall.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
+    public void testOnCallFilteringComplete_preservesCarrierBlock() throws Exception {
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallSessionMetrics sessionMetrics = new CallSessionMetrics();
+        sessionMetrics.setCallFilteringResult(
+                CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER);
+        when(callSpy.getCallSessionMetrics()).thenReturn(sessionMetrics);
+
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallBlockReason(
+                        android.provider.CallLog.Calls.BLOCK_REASON_CALL_SCREENING_SERVICE)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        assertEquals(CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER,
+                sessionMetrics.getCallFilteringResult());
     }
 
     protected interface Condition {
