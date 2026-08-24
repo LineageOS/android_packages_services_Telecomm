@@ -481,4 +481,64 @@ public class CallExtrasTest extends TelecomSystemTest {
         conferenceExtras = conference.getExtras();
         assertFalse(conferenceExtras.containsKey(EXTRA_KEY_STR));
     }
+
+    /**
+     * Tests that EXTRA_TELEMETRY_ID sent from Telecom is intercepted to populate telemetryId
+     * and stripped from Connection extras.
+     */
+    @MediumTest
+    @Test
+    public void testConnectionTelemetryIdStrippedFromExtras() throws Exception {
+        IdPair ids = startAndMakeActiveIncomingCall("650-555-1212",
+                mPhoneAccountA0.getAccountHandle(), mConnectionServiceFixtureA);
+
+        Connection connection = mConnectionServiceFixtureA.mLatestConnection;
+        assertNotNull(connection);
+        int initialTelemetryId = connection.getTelemetryId();
+        assertTrue(initialTelemetryId >= 0);
+
+        Bundle extras = new Bundle();
+        extras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
+        extras.putInt(Connection.EXTRA_TELEMETRY_ID, 777);
+
+        mInCallServiceFixtureX.mInCallAdapter.putExtras(ids.mCallId, extras);
+        mConnectionServiceFixtureA.waitForExtras();
+
+        // TelemetryId is immutable once set, so it remains the initialTelemetryId
+        assertEquals(initialTelemetryId, connection.getTelemetryId());
+        Bundle connectionExtras = connection.getExtras();
+        assertNotNull(connectionExtras);
+        assertTrue(connectionExtras.containsKey(EXTRA_KEY_STR));
+        assertFalse(connectionExtras.containsKey(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that EXTRA_TELEMETRY_ID sent from Telecom is intercepted to populate telemetryId
+     * and stripped from Conference extras.
+     */
+    @LargeTest
+    @Test
+    public void testConferenceTelemetryIdStrippedFromExtras() throws Exception {
+        ParcelableCall call = makeConferenceCall(null, null);
+        String conferenceId = call.getId();
+        Conference conference = mConnectionServiceFixtureA.mLatestConference;
+        mConnectionServiceFixtureA.waitForExtras();
+
+        int initialTelemetryId = conference.getTelemetryId();
+        assertTrue(initialTelemetryId >= 0);
+
+        Bundle extras = new Bundle();
+        extras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
+        extras.putInt(Connection.EXTRA_TELEMETRY_ID, 888);
+
+        mInCallServiceFixtureX.mInCallAdapter.putExtras(conferenceId, extras);
+        mConnectionServiceFixtureA.waitForExtras();
+
+        // TelemetryId is immutable once set, so it remains the initialTelemetryId
+        assertEquals(initialTelemetryId, conference.getTelemetryId());
+        Bundle conferenceExtras = conference.getExtras();
+        assertNotNull(conferenceExtras);
+        assertTrue(conferenceExtras.containsKey(EXTRA_KEY_STR));
+        assertFalse(conferenceExtras.containsKey(Connection.EXTRA_TELEMETRY_ID));
+    }
 }
