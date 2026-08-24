@@ -249,24 +249,6 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    public void testAudioModeSessionCreatedWithInitialMode_SessionPerCall() {
-        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
-                .thenReturn(true);
-        mOverrideSessionPerCall = true;
-        mSessionPerCallValue = true;
-
-        mController.initialize();
-        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, AudioManager.MODE_RINGTONE, mCall);
-        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
-
-        ArgumentCaptor<AudioModeSession.Request> requestCaptor =
-                ArgumentCaptor.forClass(AudioModeSession.Request.class);
-        verify(mAudioManager).createAudioModeSession(requestCaptor.capture(), any(), any());
-        assertEquals(AudioManager.MODE_RINGTONE, requestCaptor.getValue().getInitialMode());
-    }
-
-    @SmallTest
-    @Test
     public void testSetRequestedRouteOnUserSwitchSpeaker() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);

@@ -660,9 +660,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                                                         .getSupportedBluetoothDevices()));
                             }
                             case ON_CALL_ADDED -> {
-                                int initialMode = msg.arg1;
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
-                                handleCallAdded(call, initialMode);
+                                handleCallAdded(call);
                             }
                             case ON_CALL_REMOVED -> {
                                 Call call = (Call) ((SomeArgs) msg.obj).arg2;
@@ -871,12 +870,12 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
 
 
 
-    private void handleCallAdded(Call call, int initialMode) {
-        Log.i(this, "handleCallAdded(%s, initialMode=%d)", call, initialMode);
+    private void handleCallAdded(Call call) {
+        Log.i(this, "handleCallAdded(%s)", call);
         // Tracks the added call internally and the latest audio route request type (whether it's
         // a user request or not)
         mCallsActiveFocusSwitch.put(call, false);
-        createAudioModeSession(call, initialMode);
+        createAudioModeSession(call);
     }
 
     private void handleCallRemoved(Call call) {
@@ -3103,12 +3102,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     }
 
     private void createAudioModeSession(Call call) {
-        int initialMode = mCallAudioManager != null && call != null
-                ? mCallAudioManager.getAudioModeForCall(call) : mMode;
-        createAudioModeSession(call, initialMode);
-    }
-
-    private void createAudioModeSession(Call call, int initialMode) {
         if (!isCallAudioRouteRf()) {
             return;
         }
@@ -3124,10 +3117,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             boolean isVideo = VideoProfile.isVideo(call.getVideoState());
             Log.i(this, "createAudioModeSession: creating new session for call %s, "
                             + "mode = %d, isVideo=%b",
-                    call, initialMode, isVideo);
+                    call, mMode, isVideo);
             AudioModeSession.Request.Builder requestBuilder =
                     new AudioModeSession.Request.Builder()
-                            .setInitialMode(initialMode)
+                            .setInitialMode(mMode)
                             .setDisplayActiveUseCase(isVideo);
             if (call.getCallingPackageIdentity() != null) {
                 int callingUid = call.getCallingPackageIdentity().mCallingPackageUid;
@@ -3157,14 +3150,12 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         Call foregroundCall = mCallsManager.getForegroundCall();
         boolean isVideo =
                 foregroundCall != null && VideoProfile.isVideo(foregroundCall.getVideoState());
-        int initialMode = mCallAudioManager != null && foregroundCall != null
-                ? mCallAudioManager.getAudioModeForCall(foregroundCall) : mMode;
 
         Log.i(this, "createAudioModeSession: creating new session, mode = %d, isVideo=%b",
-                initialMode, isVideo);
+                mMode, isVideo);
         AudioModeSession.Request request =
                 new AudioModeSession.Request.Builder()
-                        .setInitialMode(initialMode)
+                        .setInitialMode(mMode)
                         .setDisplayActiveUseCase(isVideo)
                         .build();
         mAudioModeSession =
