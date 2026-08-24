@@ -29,18 +29,12 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
-import android.platform.test.annotations.DisableFlags;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.QuickResponseUtils;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -48,8 +42,6 @@ import org.mockito.MockitoAnnotations;
 
 @RunWith(AndroidJUnit4.class)
 public class QuickResponseUtilsTest {
-
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private Context mContext;
     @Mock private Context mTelephonyContext;
@@ -129,7 +121,6 @@ public class QuickResponseUtilsTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_MIGRATE_QUICK_RESPONSES_TO_TELECOM_UI)
     public void testMaybeMigrateLegacyQuickResponses_TelecomMigration() throws Exception {
         // Setup: Telecom prefs empty, Telecom ContentProvider has data
         when(mPrefs.contains(anyString())).thenReturn(false);
@@ -159,7 +150,6 @@ public class QuickResponseUtilsTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_MIGRATE_QUICK_RESPONSES_TO_TELECOM_UI)
     public void testMaybeMigrateLegacyQuickResponses_TelecomMigration_PartialData()
             throws Exception {
         // Setup: Telecom prefs empty, Telecom ContentProvider has only pref_2
@@ -183,31 +173,6 @@ public class QuickResponseUtilsTest {
         verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2, "Telecom 2");
         verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3, "Default");
         verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4, "Default");
-        verify(mEditor, atLeastOnce()).apply();
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_MIGRATE_QUICK_RESPONSES_TO_TELECOM_UI)
-    public void testMaybeMigrateLegacyQuickResponses_FallbackWhenFlagDisabled() throws Exception {
-        // Setup: Telecom prefs empty, old Telecom prefs contain data
-        when(mPrefs.contains(anyString())).thenReturn(false);
-        when(mOldPrefs.contains(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1)).thenReturn(true);
-        when(mOldPrefs.getString(eq(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1), anyString()))
-                .thenReturn("Old 1");
-        when(mOldPrefs.getString(eq(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2), anyString()))
-                .thenReturn("Old 2");
-        when(mOldPrefs.getString(eq(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3), anyString()))
-                .thenReturn("Old 3");
-        when(mOldPrefs.getString(eq(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4), anyString()))
-                .thenReturn("Old 4");
-
-        QuickResponseUtils.maybeMigrateLegacyQuickResponses(mContext);
-
-        // Verify fallback migration from createPackageContext SharedPreferences
-        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_1, "Old 1");
-        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_2, "Old 2");
-        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_3, "Old 3");
-        verify(mEditor).putString(QuickResponseUtils.KEY_CANNED_RESPONSE_PREF_4, "Old 4");
         verify(mEditor, atLeastOnce()).apply();
     }
 }
