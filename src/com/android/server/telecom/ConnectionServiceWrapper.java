@@ -742,12 +742,8 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                         }
                     }
 
-                    if (conferenceCall != null && conferenceCall.getTelemetryId() != -1) {
-                        Bundle extras = new Bundle();
-                        extras.putInt(Connection.EXTRA_TELEMETRY_ID,
-                                conferenceCall.getTelemetryId());
-                        onExtrasChanged(conferenceCall, extras);
-                    }
+                    syncTelemetryIdWithExtras(conferenceCall,
+                            conferenceCall != null ? conferenceCall.getExtras() : null);
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
@@ -895,14 +891,12 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 parcelableConference.getDisconnectCause());
                         existingTelecomCall.setRingbackRequested(
                                 parcelableConference.isRingbackRequested());
+                        existingTelecomCall.putConnectionServiceExtras(
+                                parcelableConference.getExtras());
                     }
 
-                    if (existingTelecomCall != null && existingTelecomCall.getTelemetryId() != -1) {
-                        Bundle extras = new Bundle();
-                        extras.putInt(Connection.EXTRA_TELEMETRY_ID,
-                                existingTelecomCall.getTelemetryId());
-                        onExtrasChanged(existingTelecomCall, extras);
-                    }
+                    syncTelemetryIdWithExtras(existingTelecomCall,
+                            existingTelecomCall != null ? existingTelecomCall.getExtras() : null);
                 }
             } catch (Throwable t) {
                 Log.e(ConnectionServiceWrapper.this, t, "");
@@ -1351,12 +1345,9 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                                 .createCallForExistingConnection(callId, connection);
                         mCallIdMapper.addCall(existingCall, callId);
                         existingCall.setConnectionService(ConnectionServiceWrapper.this);
-                        if (existingCall.getTelemetryId() != -1) {
-                            Bundle extras = new Bundle();
-                            extras.putInt(Connection.EXTRA_TELEMETRY_ID,
-                                    existingCall.getTelemetryId());
-                            onExtrasChanged(existingCall, extras);
-                        }                    } else {
+                        syncTelemetryIdWithExtras(existingCall,
+                                existingCall != null ? existingCall.getExtras() : null);
+                    } else {
                         Log.e(this, new RemoteException("The PhoneAccount being used is not " +
                                 "currently registered with Telecom."), "Unable to " +
                                 "addExistingConnection.");
@@ -2763,7 +2754,6 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
         }
     }
 
-    @VisibleForTesting
     public void onExtrasChanged(Call call, Bundle extras) {
         final String callId = mCallIdMapper.getCallId(call);
         if (callId != null && isServiceValid("onExtrasChanged")) {
@@ -2771,9 +2761,24 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
                 logOutgoing("onExtrasChanged %s %s", callId, extras);
                 mServiceInterface.onExtrasChanged(callId, extras,
                         Log.getExternalSession(TELECOM_ABBREVIATION));
-            } catch (RemoteException ignored) {
+            } catch (RemoteException e) {
+                Log.e(this, e, "Remote exception calling onExtrasChanged");
             }
         }
+    }
+
+    /**
+     * Propagates the telemetry ID and cumulative extras to the ConnectionService for dynamically
+     * added conferences and connections.
+     */
+    @VisibleForTesting
+    public void syncTelemetryIdWithExtras(Call call, Bundle extras) {
+        if (call == null || call.getTelemetryId() == -1) {
+            return;
+        }
+        Bundle bundleToSend = (extras == null) ? new Bundle() : new Bundle(extras);
+        bundleToSend.putInt(Connection.EXTRA_TELEMETRY_ID, call.getTelemetryId());
+        onExtrasChanged(call, bundleToSend);
     }
 
     @VisibleForTesting

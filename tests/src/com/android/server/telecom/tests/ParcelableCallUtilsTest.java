@@ -105,6 +105,7 @@ public class ParcelableCallUtilsTest extends TelecomTestCase {
 
         Bundle parceledExtras = call.getExtras();
         assertFalse(parceledExtras.containsKey(Connection.EXTRA_SIP_INVITE));
+        assertFalse(parceledExtras.containsKey(Connection.EXTRA_TELEMETRY_ID));
         assertTrue(parceledExtras.containsKey(ImsCallProfile.EXTRA_IS_BUSINESS_CALL));
         assertFalse(parceledExtras.containsKey("SomeExtra"));
         assertTrue(parceledExtras.containsKey(Connection.EXTRA_CALL_SUBJECT));
@@ -123,6 +124,7 @@ public class ParcelableCallUtilsTest extends TelecomTestCase {
 
         Bundle parceledExtras = call.getExtras();
         assertTrue(parceledExtras.containsKey(Connection.EXTRA_SIP_INVITE));
+        assertTrue(parceledExtras.containsKey(Connection.EXTRA_TELEMETRY_ID));
         assertTrue(parceledExtras.containsKey(ImsCallProfile.EXTRA_IS_BUSINESS_CALL));
         assertTrue(parceledExtras.containsKey("SomeExtra"));
         assertTrue(parceledExtras.containsKey(Connection.EXTRA_CALL_SUBJECT));
@@ -241,6 +243,7 @@ public class ParcelableCallUtilsTest extends TelecomTestCase {
     private Bundle getSomeExtras() {
         Bundle extras = new Bundle();
         extras.putString(Connection.EXTRA_SIP_INVITE, "scary data");
+        extras.putInt(Connection.EXTRA_TELEMETRY_ID, 42);
         extras.putString("SomeExtra", "Extra Extra");
         extras.putString(Connection.EXTRA_CALL_SUBJECT, "Blah");
         extras.putBoolean(ImsCallProfile.EXTRA_IS_BUSINESS_CALL, true);
