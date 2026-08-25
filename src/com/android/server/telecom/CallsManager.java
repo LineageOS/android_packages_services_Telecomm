@@ -447,6 +447,11 @@ public class CallsManager extends Call.ListenerBase
 
     private static final long WAIT_FOR_AUDIO_UPDATE_TIMEOUT = 4000L;
     /**
+     * Timeout duration in milliseconds to wait for a call to disconnect after a hold or switch
+     * failure before reverting answered calls back to ringing.
+     */
+    private static final long DISCONNECT_HOLD_FAILURE_GRACE_PERIOD_MS = 500L;
+    /**
      * The main call repository. Keeps an instance of all live calls. New incoming and outgoing
      * calls are added to the map and removed when the calls move to the disconnected state.
      *
@@ -1658,12 +1663,35 @@ public class CallsManager extends Call.ListenerBase
 
     @Override
     public void onCallHoldFailed(Call call) {
-        markAllAnsweredCallAsRinging(call, "hold");
+        handleCallHoldOrSwitchFailed(call, "hold");
     }
 
     @Override
     public void onCallSwitchFailed(Call call) {
-        markAllAnsweredCallAsRinging(call, "switch");
+        handleCallHoldOrSwitchFailed(call, "switch");
+    }
+
+    private void handleCallHoldOrSwitchFailed(Call call, String actionName) {
+        if (call != null && (call.isLocallyDisconnecting() || call.isDisconnected()
+                || call.getState() == CallState.DISCONNECTED)) {
+            Log.i(this, "handleCallHoldOrSwitchFailed (%s): Call %s is already "
+                    + "disconnecting/disconnected. Skipping reverting answered call to ringing.",
+                    actionName, call);
+            return;
+        }
+        mHandler.postDelayed(new Runnable("CM.hCHOSF", mLock) {
+            @Override
+            public void loggedRun() {
+                if (call != null && (call.isLocallyDisconnecting() || call.isDisconnected()
+                        || call.getState() == CallState.DISCONNECTED)) {
+                    Log.i(this, "handleCallHoldOrSwitchFailed (%s): Call %s disconnected "
+                            + "during grace period. Skipping reverting answered call to ringing.",
+                            actionName, call);
+                    return;
+                }
+                markAllAnsweredCallAsRinging(call, actionName);
+            }
+        }.prepare(), DISCONNECT_HOLD_FAILURE_GRACE_PERIOD_MS);
     }
 
     @Override
