@@ -610,8 +610,8 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
-        // Verify Call 1's session is paused, and Call 2's session is resumed
-        verify(mAudioModeSession).setClientPaused(true);
+        // Verify Call 1's session is not explicitly paused, and Call 2's session is resumed
+        verify(mAudioModeSession, never()).setClientPaused(true);
         verify(session2).setClientPaused(false);
     }
 

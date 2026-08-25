@@ -3081,6 +3081,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 if (targetCall != null) {
                     AudioModeSession session = mCallAudioModeSessionMap.get(targetCall);
                     if (session != null) {
+                        if (mode == AudioManager.MODE_NORMAL && targetCall.isDisconnected()) {
+                            Log.i(this, "setAudioMode: skip setting MODE_NORMAL for disconnected "
+                                    + "call %s", targetCall);
+                            return;
+                        }
                         Log.i(this, "setAudioMode: requesting mode %d for call %s",
                                 mode, targetCall);
                         session.setMode(mode);
@@ -3370,13 +3375,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             return;
         }
         Log.i(this, "handleForegroundCallChanged: oldCall=%s, newCall=%s", oldCall, newCall);
-        if (oldCall != null) {
-            AudioModeSession oldSession = mCallAudioModeSessionMap.get(oldCall);
-            if (oldSession != null) {
-                Log.i(this, "Pausing session for old foreground call: %s", oldCall);
-                oldSession.setClientPaused(true);
-            }
-        }
         if (newCall != null) {
             AudioModeSession newSession = mCallAudioModeSessionMap.get(newCall);
             if (newSession != null) {
