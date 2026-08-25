@@ -310,6 +310,32 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testOnRoutingResult_BaselineRouteSuccess() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(
+                USER_SWITCH_BASELINE_ROUTE, INCLUDE_BLUETOOTH_IN_BASELINE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mAudioModeSession).setRequestedRoute(null);
+
+        AudioModeSession.AudioRoute earpieceRoute =
+                new AudioModeSession.AudioRoute.Builder(
+                        new AudioDeviceAttributes(mEarpieceDeviceInfo)).build();
+        mController.getAudioModeSessionCallback().onRoutingResult(
+                1, earpieceRoute, AudioModeSession.ROUTING_RESULT_SUCCESSFUL);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentRoute().getType());
+    }
+
+    @SmallTest
+    @Test
     public void testVideoStateChangedUpdatesAudioModeSession() {
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(true);

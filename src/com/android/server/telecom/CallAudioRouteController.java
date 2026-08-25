@@ -968,6 +968,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     }
 
     private void routeTo(boolean isDestRouteActive, AudioRoute destRoute, boolean isUserRequest) {
+        if (isCallAudioRouteRf()) {
+            routeToAudioModeSession(isDestRouteActive, destRoute, isUserRequest);
+            return;
+        }
+
         if (destRoute == null
                 || (!destRoute.equals(mStreamingRoute)
                         && !getCallSupportedRoutes().contains(destRoute))) {
@@ -975,11 +980,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             mMetricsController
                     .getErrorStats()
                     .log(ErrorStats.SUB_CALL_AUDIO, ErrorStats.ERROR_AUDIO_ROUTE_UNAVAILABLE);
-            return;
-        }
-
-        if (isCallAudioRouteRf()) {
-            routeToAudioModeSession(isDestRouteActive, destRoute, isUserRequest);
             return;
         }
 
@@ -1166,7 +1166,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         if (session != null) {
             // Handle the user request first
             if (isUserRequest) {
-                if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
+                if (destRoute == null) {
+                    Log.i(this, "routeTo: resetting requested route by "
+                            + "AudioModeSession#setRequestedRoute with null");
+                    session.setRequestedRoute(null);
+                } else if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
                     Log.i(this, "routeTo: requesting route by "
                             + "BluetoothDeviceManager#connectAudio with %s", destRoute);
                     mBluetoothRouteManager.getDeviceManager().connectAudio(
@@ -1821,17 +1825,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             return;
         }
         maybeDisableWasOnSpeaker(isExplicitUserRequest);
-        if (isCallAudioRouteRf() && isExplicitUserRequest) {
-            AudioModeSession session = getCurrentAudioModeSession();
-            if (session != null) {
-                Log.i(this, "handleSwitchBaselineRoute: resetting requested route by "
-                        + "AudioModeSession#setRequestedRoute with null");
-                session.setRequestedRoute(null);
-            }
-        }
         routeTo(mIsActive,
-                calculateBaselineRoute(isExplicitUserRequest, includeBluetooth, btAddressToExclude),
-                isCallAudioRouteRf() ? false : isExplicitUserRequest);
+                isCallAudioRouteRf() ? null : calculateBaselineRoute(
+                        isExplicitUserRequest, includeBluetooth, btAddressToExclude),
+                isExplicitUserRequest);
     }
 
     private void handleSpeakerOn() {
