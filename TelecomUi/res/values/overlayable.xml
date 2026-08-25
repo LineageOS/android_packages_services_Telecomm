@@ -54,7 +54,6 @@
             <item type="style" name="Theme.Telecom.DialerSettings" />
             <item type="style" name="Theme.Telecom.EnableAccount" />
             <item type="style" name="TelecomDialerSettingsActionBarStyle" />
-            <item type="style" name="TelecomDialerSettingsTextHead1" />
             <item type="style" name="TelecomDialerSettingsActionOverflowButtonStyle" />
             <item type="style" name="CallSettingsWithoutDividerTheme" />
             <item type="style" name="BlockedNumbersTextHead1" />
