@@ -39,6 +39,7 @@ import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import org.mockito.MockitoSession;
 import org.mockito.quality.Strictness;
 
+import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.Looper;
@@ -1446,7 +1447,8 @@ public class CallAudioManagerTest extends TelecomTestCase {
         mCallAudioManager.onExternalCallChanged(mockCall, false);
 
         verify(mCallAudioRouteController).sendMessageWithSessionInfo(
-                eq(CallAudioRouteController.ON_CALL_ADDED), eq(0), eq(mockCall));
+                eq(CallAudioRouteController.ON_CALL_ADDED), eq(AudioManager.MODE_IN_CALL),
+                eq(mockCall));
         verify(mCallAudioModeStateMachine).sendMessage(
                 eq(CallAudioModeStateMachine.REFRESH_AUDIO_MODE));
     }
@@ -1523,6 +1525,177 @@ public class CallAudioManagerTest extends TelecomTestCase {
                     eq(CallAudioRouteController.SET_AUDIO_MODE),
                     anyInt(),
                     any(Call.class));
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
+
+    @Test
+    public void testSessionPerCallAudioMode_CallWaitingSuppressed() throws Exception {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            when(mCallAudioRouteController.isCallAudioRouteRf()).thenReturn(true);
+
+            // 1. Add an active call
+            Call activeCall = mock(Call.class);
+            when(activeCall.getState()).thenReturn(CallState.ACTIVE);
+            when(activeCall.getId()).thenReturn("1");
+            when(activeCall.getIsVoipAudioMode()).thenReturn(false);
+            CompletableFuture<Boolean> future1 = handleWaitForBtIcsBinding(activeCall);
+
+            mCallAudioManager.onCallAdded(activeCall);
+            future1.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify active call gets MODE_IN_CALL
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_CALL),
+                    eq(activeCall));
+
+            // 2. Add an incoming ringing call while the active call is ongoing
+            Call ringingCall = mock(Call.class);
+            when(ringingCall.getState()).thenReturn(CallState.RINGING);
+            when(ringingCall.getId()).thenReturn("2");
+            when(mRinger.shouldRingForContact(ringingCall)).thenReturn(true);
+            CompletableFuture<Boolean> future2 = handleWaitForBtIcsBinding(ringingCall);
+
+            mCallAudioManager.onCallAdded(ringingCall);
+            future2.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify ON_CALL_ADDED is sent with MODE_IN_CALL (suppressing MODE_RINGTONE for
+            // call waiting)
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.ON_CALL_ADDED),
+                    eq(android.media.AudioManager.MODE_IN_CALL),
+                    eq(ringingCall));
+
+            // Verify setAudioMode is called with MODE_IN_CALL for the call waiting ringing call
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_IN_CALL),
+                    eq(ringingCall));
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
+
+    @Test
+    public void testSessionPerCallAudioMode_RingingDuringLocalVoicemail() throws Exception {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            when(mCallAudioRouteController.isCallAudioRouteRf()).thenReturn(true);
+
+            // 1. Add a call in LOCAL_VOICEMAIL state
+            Call vmCall = mock(Call.class);
+            when(vmCall.getState()).thenReturn(CallState.LOCAL_VOICEMAIL);
+            when(vmCall.getId()).thenReturn("1");
+            CompletableFuture<Boolean> future1 = handleWaitForBtIcsBinding(vmCall);
+
+            mCallAudioManager.onCallAdded(vmCall);
+            future1.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify local voicemail call gets MODE_CALL_REDIRECT
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_CALL_REDIRECT),
+                    eq(vmCall));
+
+            // Verify local voicemail call is foreground
+            assertEquals(vmCall, mCallAudioManager.getForegroundCall());
+
+            // 2. Add an incoming ringing call while the local voicemail call is ongoing
+            Call ringingCall = mock(Call.class);
+            when(ringingCall.getState()).thenReturn(CallState.RINGING);
+            when(ringingCall.getId()).thenReturn("2");
+            when(mRinger.shouldRingForContact(ringingCall)).thenReturn(true);
+            CompletableFuture<Boolean> future2 = handleWaitForBtIcsBinding(ringingCall);
+
+            mCallAudioManager.onCallAdded(ringingCall);
+            future2.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify ON_CALL_ADDED is sent with MODE_RINGTONE for incoming call
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.ON_CALL_ADDED),
+                    eq(android.media.AudioManager.MODE_RINGTONE),
+                    eq(ringingCall));
+
+            // Verify setAudioMode is called with MODE_RINGTONE for incoming call
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_RINGTONE),
+                    eq(ringingCall));
+
+            // Verify ringing call becomes foreground so it can ring
+            assertEquals(ringingCall, mCallAudioManager.getForegroundCall());
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
+
+    @Test
+    public void testSessionPerCallAudioMode_SilentRingingDuringLocalVoicemail()
+            throws Exception {
+        MockitoSession mockitoSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(com.android.internal.telecom.flags.Flags.class)
+                .startMocking();
+        try {
+            ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                    .thenReturn(true);
+            when(mCallAudioRouteController.isCallAudioRouteRf()).thenReturn(true);
+
+            // 1. Add a call in LOCAL_VOICEMAIL state
+            Call vmCall = mock(Call.class);
+            when(vmCall.getState()).thenReturn(CallState.LOCAL_VOICEMAIL);
+            when(vmCall.getId()).thenReturn("1");
+            CompletableFuture<Boolean> future1 = handleWaitForBtIcsBinding(vmCall);
+
+            mCallAudioManager.onCallAdded(vmCall);
+            future1.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify local voicemail call gets MODE_CALL_REDIRECT
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_CALL_REDIRECT),
+                    eq(vmCall));
+
+            // 2. Add a silent incoming ringing call while the local voicemail call is ongoing
+            Call ringingCall = mock(Call.class);
+            when(ringingCall.getState()).thenReturn(CallState.RINGING);
+            when(ringingCall.getId()).thenReturn("2");
+            when(ringingCall.isSilentRingingRequested()).thenReturn(true);
+            CompletableFuture<Boolean> future2 = handleWaitForBtIcsBinding(ringingCall);
+
+            mCallAudioManager.onCallAdded(ringingCall);
+            future2.complete(true);
+            waitForHandlerAction(new Handler(Looper.getMainLooper()), TEST_TIMEOUT);
+
+            // Verify ON_CALL_ADDED is sent with MODE_CALL_REDIRECT for silent incoming call
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.ON_CALL_ADDED),
+                    eq(android.media.AudioManager.MODE_CALL_REDIRECT),
+                    eq(ringingCall));
+
+            // Verify setAudioMode is called with MODE_CALL_REDIRECT for silent incoming call
+            verify(mCallAudioRouteController).sendMessageWithSessionInfo(
+                    eq(CallAudioRouteController.SET_AUDIO_MODE),
+                    eq(android.media.AudioManager.MODE_CALL_REDIRECT),
+                    eq(ringingCall));
         } finally {
             mockitoSession.finishMocking();
         }
