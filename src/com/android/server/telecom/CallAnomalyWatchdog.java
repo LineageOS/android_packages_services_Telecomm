@@ -202,9 +202,7 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
     public void onCreateConnectionFailed(Call call) {
         Log.i(this, "onCreateConnectionFailed: call=%s", call.toString());
         stopTrackingCall(call);
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()) {
-            mMetricsController.getCallSessionStats().onCallEnd(call);
-        }
+        mMetricsController.getCallSessionStats().onCallEnd(call);
     }
 
     /**
@@ -222,9 +220,7 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
         if (mFeatureFlags.integratedCallLogs() && call.isTransactionalCall()) {
             mMetricsController.getEventStats().onCallEnd(call);
         }
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()) {
-            mMetricsController.getCallSessionStats().onCallEnd(call);
-        }
+        mMetricsController.getCallSessionStats().onCallEnd(call);
     }
 
     /**

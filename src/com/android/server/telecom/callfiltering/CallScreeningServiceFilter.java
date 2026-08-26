@@ -95,9 +95,7 @@ public class CallScreeningServiceFilter extends CallFilter {
                 if (mCall == null || (!mCall.getId().equals(callId))) {
                     Log.w(this, "allowCall, unknown call id: %s", callId);
                 }
-                if (com.android.internal.telecom.flags.Flags
-                        .extractTelecomCallSessionMetrics() && mCall != null
-                        && mCall.getCallSessionMetrics() != null) {
+                if (mCall != null && mCall.getCallSessionMetrics() != null) {
                     mCall.getCallSessionMetrics().setCallFilteringResult(
                             CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
                 }
@@ -122,9 +120,7 @@ public class CallScreeningServiceFilter extends CallFilter {
         }
 
         private void recordDisallowCallFilteringResult(ParcelableCallResponse response) {
-            if (com.android.internal.telecom.flags.Flags
-                    .extractTelecomCallSessionMetrics()
-                    && mCall != null && mCall.getCallSessionMetrics() != null) {
+            if (mCall != null && mCall.getCallSessionMetrics() != null) {
                 int filteringResult;
                 if (mPackageType == PACKAGE_TYPE_CARRIER) {
                     filteringResult = CallSessionMetrics
@@ -181,9 +177,7 @@ public class CallScreeningServiceFilter extends CallFilter {
             Log.startSession("NCSSF.sC");
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
-                    if (com.android.internal.telecom.flags.Flags
-                            .extractTelecomCallSessionMetrics()
-                            && mCall.getCallSessionMetrics() != null) {
+                    if (mCall.getCallSessionMetrics() != null) {
                         mCall.getCallSessionMetrics().setCallFilteringResult(
                                 CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
                         mCall.getCallSessionMetrics().setMissedCallReason(
@@ -228,9 +222,7 @@ public class CallScreeningServiceFilter extends CallFilter {
 
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
-                    if (com.android.internal.telecom.flags.Flags
-                            .extractTelecomCallSessionMetrics()
-                            && mCall.getCallSessionMetrics() != null) {
+                    if (mCall.getCallSessionMetrics() != null) {
                         mCall.getCallSessionMetrics().setCallFilteringResult(
                                 CallSessionMetrics.CALL_FILTERING_RESULT_SCREEN_VIA_AUDIO);
                     }

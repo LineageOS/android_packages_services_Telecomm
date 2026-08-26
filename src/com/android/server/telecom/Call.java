@@ -1146,13 +1146,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         mContext = context;
         mCallsManager = callsManager;
         mTelemetryId = telemetryId;
-        if (com.android.internal.telecom.flags.Flags
-                .extractTelecomCallSessionMetrics()) {
-            mCallSessionMetrics = new CallSessionMetrics();
-            mCallSessionMetrics.setTelemetryId(mTelemetryId);
-            mCallSessionMetrics.setLastAppConnectionEvent(
-                    CallSessionMetrics.APP_CONNECTION_EVENT_NEW_CALL_CREATED);
-        }
+        mCallSessionMetrics = new CallSessionMetrics();
+        mCallSessionMetrics.setTelemetryId(mTelemetryId);
+        mCallSessionMetrics.setLastAppConnectionEvent(
+                CallSessionMetrics.APP_CONNECTION_EVENT_NEW_CALL_CREATED);
         mLock = lock;
         mRepository = repository;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
@@ -2028,8 +2025,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                             cause.getTone() : mOverrideDisconnectCause.getTone());
         }
         mDisconnectCause = cause;
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                && mCallSessionMetrics != null) {
+        if (mCallSessionMetrics != null) {
             mCallSessionMetrics.setDisconnectCause(cause);
         }
     }
