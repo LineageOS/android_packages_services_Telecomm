@@ -1146,12 +1146,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         mContext = context;
         mCallsManager = callsManager;
         mTelemetryId = telemetryId;
-        if (mTelemetryId != -1) {
-            if (mExtras == null) {
-                mExtras = new Bundle();
-            }
-            mExtras.putInt(Connection.EXTRA_TELEMETRY_ID, mTelemetryId);
-        }
         if (com.android.internal.telecom.flags.Flags
                 .extractTelecomCallSessionMetrics()) {
             mCallSessionMetrics = new CallSessionMetrics();

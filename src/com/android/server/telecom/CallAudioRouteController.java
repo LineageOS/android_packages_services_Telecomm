@@ -968,6 +968,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     }
 
     private void routeTo(boolean isDestRouteActive, AudioRoute destRoute, boolean isUserRequest) {
+        if (isCallAudioRouteRf()) {
+            routeToAudioModeSession(isDestRouteActive, destRoute, isUserRequest);
+            return;
+        }
+
         if (destRoute == null
                 || (!destRoute.equals(mStreamingRoute)
                         && !getCallSupportedRoutes().contains(destRoute))) {
@@ -975,11 +980,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             mMetricsController
                     .getErrorStats()
                     .log(ErrorStats.SUB_CALL_AUDIO, ErrorStats.ERROR_AUDIO_ROUTE_UNAVAILABLE);
-            return;
-        }
-
-        if (isCallAudioRouteRf()) {
-            routeToAudioModeSession(isDestRouteActive, destRoute, isUserRequest);
             return;
         }
 
@@ -1166,7 +1166,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
         if (session != null) {
             // Handle the user request first
             if (isUserRequest) {
-                if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
+                if (destRoute == null) {
+                    Log.i(this, "routeTo: resetting requested route by "
+                            + "AudioModeSession#setRequestedRoute with null");
+                    session.setRequestedRoute(null);
+                } else if (mUntrackedBluetoothRoutes.containsKey(destRoute)) {
                     Log.i(this, "routeTo: requesting route by "
                             + "BluetoothDeviceManager#connectAudio with %s", destRoute);
                     mBluetoothRouteManager.getDeviceManager().connectAudio(
@@ -1821,17 +1825,10 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             return;
         }
         maybeDisableWasOnSpeaker(isExplicitUserRequest);
-        if (isCallAudioRouteRf() && isExplicitUserRequest) {
-            AudioModeSession session = getCurrentAudioModeSession();
-            if (session != null) {
-                Log.i(this, "handleSwitchBaselineRoute: resetting requested route by "
-                        + "AudioModeSession#setRequestedRoute with null");
-                session.setRequestedRoute(null);
-            }
-        }
         routeTo(mIsActive,
-                calculateBaselineRoute(isExplicitUserRequest, includeBluetooth, btAddressToExclude),
-                isCallAudioRouteRf() ? false : isExplicitUserRequest);
+                isCallAudioRouteRf() ? null : calculateBaselineRoute(
+                        isExplicitUserRequest, includeBluetooth, btAddressToExclude),
+                isExplicitUserRequest);
     }
 
     private void handleSpeakerOn() {
@@ -3081,6 +3078,11 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 if (targetCall != null) {
                     AudioModeSession session = mCallAudioModeSessionMap.get(targetCall);
                     if (session != null) {
+                        if (mode == AudioManager.MODE_NORMAL && targetCall.isDisconnected()) {
+                            Log.i(this, "setAudioMode: skip setting MODE_NORMAL for disconnected "
+                                    + "call %s", targetCall);
+                            return;
+                        }
                         Log.i(this, "setAudioMode: requesting mode %d for call %s",
                                 mode, targetCall);
                         session.setMode(mode);
@@ -3370,13 +3372,6 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             return;
         }
         Log.i(this, "handleForegroundCallChanged: oldCall=%s, newCall=%s", oldCall, newCall);
-        if (oldCall != null) {
-            AudioModeSession oldSession = mCallAudioModeSessionMap.get(oldCall);
-            if (oldSession != null) {
-                Log.i(this, "Pausing session for old foreground call: %s", oldCall);
-                oldSession.setClientPaused(true);
-            }
-        }
         if (newCall != null) {
             AudioModeSession newSession = mCallAudioModeSessionMap.get(newCall);
             if (newSession != null) {

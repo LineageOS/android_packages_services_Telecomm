@@ -51,6 +51,7 @@ public class ParcelableCallUtils {
     static {
         EXTRA_KEYS_TO_SANITIZE = new ArrayList<>();
         EXTRA_KEYS_TO_SANITIZE.add(android.telecom.Connection.EXTRA_SIP_INVITE);
+        EXTRA_KEYS_TO_SANITIZE.add(android.telecom.Connection.EXTRA_TELEMETRY_ID);
     }
 
     /**

@@ -50,6 +50,7 @@ import com.android.server.telecom.metrics.ApiStats;
 import com.android.server.telecom.metrics.AudioRouteStats;
 import com.android.server.telecom.metrics.CallEndpointStats;
 import com.android.server.telecom.metrics.CallSequencingStats;
+import com.android.server.telecom.metrics.CallSessionStats;
 import com.android.server.telecom.metrics.CallStats;
 import com.android.server.telecom.metrics.ErrorStats;
 import com.android.server.telecom.metrics.EventStats;
@@ -107,6 +108,7 @@ public class CallAnomalyWatchdogTest extends TelecomTestCase {
     @Mock private EventStats mEventStats;
     @Mock private CallSequencingStats mCallSequencingStats;
     @Mock private CallEndpointStats mCallEndpointStats;
+    @Mock private CallSessionStats mCallSessionStats;
 
     @Override
     @Before
@@ -148,6 +150,8 @@ public class CallAnomalyWatchdogTest extends TelecomTestCase {
                 mCallSequencingStats);
         when(mMockTelecomMetricsController.getCallEndpointStats()).thenReturn(
                 mCallEndpointStats);
+        when(mMockTelecomMetricsController.getCallSessionStats()).thenReturn(
+                mCallSessionStats);
         mCallAnomalyWatchdog = new CallAnomalyWatchdog(mTestScheduledExecutorService, mLock,
                 mFeatureFlags, mTimeouts, mMockClockProxy, mMockEmergencyCallDiagnosticLogger,
                 mMockTelecomMetricsController);
