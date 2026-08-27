@@ -263,6 +263,29 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
                 ArgumentCaptor.forClass(AudioModeSession.Request.class);
         verify(mAudioManager).createAudioModeSession(requestCaptor.capture(), any(), any());
         assertEquals(AudioManager.MODE_RINGTONE, requestCaptor.getValue().getInitialMode());
+        assertEquals(
+                List.of(AudioManager.MODE_NORMAL, AudioManager.MODE_CALL_SCREENING),
+                requestCaptor.getValue().getNoFocusModes());
+    }
+
+    @SmallTest
+    @Test
+    public void testAudioModeSessionCreatedWithNoFocusModes_GlobalSession() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = false;
+
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, AudioManager.MODE_RINGTONE, mCall);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        ArgumentCaptor<AudioModeSession.Request> requestCaptor =
+                ArgumentCaptor.forClass(AudioModeSession.Request.class);
+        verify(mAudioManager).createAudioModeSession(requestCaptor.capture(), any(), any());
+        assertEquals(
+                List.of(AudioManager.MODE_NORMAL, AudioManager.MODE_CALL_SCREENING),
+                requestCaptor.getValue().getNoFocusModes());
     }
 
     @SmallTest
