@@ -1749,9 +1749,51 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
     private AudioRoute getArbitraryBluetoothDevice() {
         synchronized (mLock) {
             if (mActiveBluetoothDevice != null) {
-                return getBluetoothRoute(
+                AudioRoute activeRoute = getBluetoothRoute(
                         mActiveBluetoothDevice.first, mActiveBluetoothDevice.second);
-            } else if (!mBluetoothRoutes.isEmpty()) {
+                if (activeRoute != null) {
+                    return activeRoute;
+                }
+            }
+            if (com.android.internal.telecom.flags.Flags.queryBtAdapterForActiveDevice()) {
+                BluetoothAdapter bluetoothAdapter =
+                        mBluetoothRouteManager != null
+                                && mBluetoothRouteManager.getDeviceManager() != null
+                                ? mBluetoothRouteManager.getDeviceManager().getBluetoothAdapter()
+                                : null;
+                if (bluetoothAdapter != null) {
+                    int[] profiles = new int[] {
+                            BluetoothProfile.LE_AUDIO,
+                            BluetoothProfile.HEARING_AID,
+                            BluetoothProfile.HEADSET
+                    };
+                    for (int profile : profiles) {
+                        List<BluetoothDevice> activeDevices =
+                                bluetoothAdapter.getActiveDevices(profile);
+                        if (activeDevices != null) {
+                            for (BluetoothDevice device : activeDevices) {
+                                if (device != null && device.getAddress() != null) {
+                                    int routeType = switch (profile) {
+                                        case BluetoothProfile.LE_AUDIO ->
+                                                AudioRoute.TYPE_BLUETOOTH_LE;
+                                        case BluetoothProfile.HEARING_AID ->
+                                                AudioRoute.TYPE_BLUETOOTH_HA;
+                                        case BluetoothProfile.HEADSET ->
+                                                AudioRoute.TYPE_BLUETOOTH_SCO;
+                                        default -> AudioRoute.TYPE_INVALID;
+                                    };
+                                    AudioRoute route =
+                                            getBluetoothRoute(routeType, device.getAddress());
+                                    if (route != null) {
+                                        return route;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (!mBluetoothRoutes.isEmpty()) {
                 return mBluetoothRoutes.keySet().stream().toList().get(mBluetoothRoutes.size() - 1);
             }
             return null;
