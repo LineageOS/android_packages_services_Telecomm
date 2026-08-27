@@ -82,6 +82,7 @@ import androidx.annotation.NonNull;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telecom.ICallControl;
 import com.android.internal.telecom.ICallEventCallback;
+import com.android.internal.telecom.IOemCallScreeningEnabledCallback;
 import com.android.internal.telecom.ITelecomService;
 import com.android.modules.utils.ParceledListSlice;
 import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
@@ -3566,6 +3567,111 @@ public class TelecomServiceImpl {
                 Log.endSession();
             }
         }
+
+        @Override
+        public boolean isOemCallScreeningServiceAvailable(String callingPackage) {
+            try {
+                Log.startSession("TSI.iOCSSA", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "isOemCallScreeningServiceAvailable");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        return mCallsManager.isOemCallScreeningServiceAvailable();
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public boolean isOemCallScreeningServiceEnabled(String callingPackage) {
+            try {
+                Log.startSession("TSI.iOCSSE", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "isOemCallScreeningServiceEnabled");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        if (!mCallsManager.isOemCallScreeningServiceAvailable()) {
+                            throw new UnsupportedOperationException(
+                                    "OEM call screening service is not available on this device.");
+                        }
+                        return mCallsManager.getOemCallScreeningSettings()
+                                .isOemCallScreeningServiceEnabled();
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void setOemCallScreeningServiceEnabled(String callingPackage, boolean enabled) {
+            try {
+                Log.startSession("TSI.sOCSSE", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "setOemCallScreeningServiceEnabled");
+                enforceModifyPermission();
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        if (!mCallsManager.isOemCallScreeningServiceAvailable()) {
+                            throw new UnsupportedOperationException(
+                                    "OEM call screening service is not available on this device.");
+                        }
+                    }
+                    mCallsManager.getOemCallScreeningSettings()
+                            .setOemCallScreeningServiceEnabled(enabled);
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void registerOemCallScreeningEnabledCallback(
+                IOemCallScreeningEnabledCallback callback) {
+            try {
+                Log.startSession("TSI.rOCSEC");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        mCallsManager.getOemCallScreeningSettings().registerCallback(callback);
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void unregisterOemCallScreeningEnabledCallback(
+                IOemCallScreeningEnabledCallback callback) {
+            try {
+                Log.startSession("TSI.uOCSEC");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        mCallsManager.getOemCallScreeningSettings().unregisterCallback(callback);
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
     };
 
     /**
@@ -4483,5 +4589,4 @@ public class TelecomServiceImpl {
             return SubscriptionManager.getDefaultVoiceSubscriptionId();
         }
     }
-
 }

@@ -679,6 +679,7 @@ public class CallsManager extends Call.ListenerBase
     };
 
     private final CallConnectedIndicatorSettings mCallConnectedIndicatorSettings;
+    private final OemCallScreeningSettings mOemCallScreeningSettings;
     private final AudioModeTracker mAudioModeTracker;
     private final LocalVoicemailController mLocalVoicemailController;
     private final LocalVoicemailNotification mLocalVoicemailNotification;
@@ -834,6 +835,7 @@ public class CallsManager extends Call.ListenerBase
         mCallDiagnosticServiceController = callDiagnosticServiceController;
         mCallDiagnosticServiceController.setInCallTonePlayerFactory(playerFactory);
         mCallConnectedIndicatorSettings = new CallConnectedIndicatorSettings(context, featureFlags);
+        mOemCallScreeningSettings = new OemCallScreeningSettings(context);
         if (android.telecom.flags.Flags.isUsingCrs()) {
             mCrsAudioController = new CrsAudioController(context,
                     context.getSystemService(AudioManager.class));
@@ -1152,10 +1154,9 @@ public class CallsManager extends Call.ListenerBase
         DndCallFilter dndCallFilter = new DndCallFilter(incomingCall, getRinger());
 
         CallScreeningServiceFilter oemCallScreeningServiceFilter = null;
-        if (com.android.internal.telecom.flags.Flags.oemCallScreeningHook()) {
-            String oemPackageName = mTestOemCallScreeningPackage != null
-                    ? mTestOemCallScreeningPackage
-                    : TelecomResourceId.getString(mContext, "config_oem_call_screening_package");
+        if (android.telecom.flags.Flags.oemCallScreeningHook()
+                && mOemCallScreeningSettings.isOemCallScreeningServiceEnabled()) {
+            String oemPackageName = getOemCallScreeningPackageName();
             if (!TextUtils.isEmpty(oemPackageName)) {
                 oemCallScreeningServiceFilter = new CallScreeningServiceFilter(incomingCall,
                         oemPackageName, CallScreeningServiceFilter.PACKAGE_TYPE_OEM,
@@ -6617,6 +6618,19 @@ public class CallsManager extends Call.ListenerBase
         if (mCallAudioWatchDog != null) {
             mCallAudioWatchDog.dump(pw);
         }
+
+        if (android.telecom.flags.Flags.oemCallScreeningHook()) {
+            pw.println("OEM Call Screening:");
+            pw.increaseIndent();
+            pw.println("mTestOemCallScreeningPackage: " + mTestOemCallScreeningPackage);
+            pw.println("Default Package: " +
+                    TelecomResourceId.getString(mContext, "config_oem_call_screening_package"));
+            pw.println("Effective Package: " + getOemCallScreeningPackageName());
+            if (mOemCallScreeningSettings != null) {
+                mOemCallScreeningSettings.dump(pw);
+            }
+            pw.decreaseIndent();
+        }
     }
 
     /**
@@ -7661,4 +7675,18 @@ public class CallsManager extends Call.ListenerBase
     public void setTestOemCallScreeningPackage(String packageName) {
         mTestOemCallScreeningPackage = packageName;
     }
- }
+
+    public String getOemCallScreeningPackageName() {
+        return mTestOemCallScreeningPackage != null
+                ? mTestOemCallScreeningPackage
+                : TelecomResourceId.getString(mContext, "config_oem_call_screening_package");
+    }
+
+    public boolean isOemCallScreeningServiceAvailable() {
+        return !TextUtils.isEmpty(getOemCallScreeningPackageName());
+    }
+
+    public OemCallScreeningSettings getOemCallScreeningSettings() {
+        return mOemCallScreeningSettings;
+    }
+}
