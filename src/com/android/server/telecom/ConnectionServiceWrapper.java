@@ -1853,16 +1853,14 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
      */
     public void createConference(final Call call, final CreateConnectionResponse response) {
         Log.d(this, "createConference(%s) via %s.", call, getComponentName());
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                && call != null && call.getCallSessionMetrics() != null) {
+        if (call != null && call.getCallSessionMetrics() != null) {
             call.getCallSessionMetrics().setLastAppConnectionEvent(
                     CallSessionMetrics.APP_CONNECTION_EVENT_BIND_CONNECTION_SERVICE);
         }
         BindCallback callback = new BindCallback() {
             @Override
             public void onSuccess() {
-                if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                        && call != null && call.getCallSessionMetrics() != null) {
+                if (call != null && call.getCallSessionMetrics() != null) {
                     call.getCallSessionMetrics().setLastAppConnectionEvent(
                             CallSessionMetrics
                                     .APP_CONNECTION_EVENT_NOTIFY_CONNECTION_SERVICE_BOUND);
@@ -1968,16 +1966,14 @@ public class ConnectionServiceWrapper extends ServiceBinder implements
     @VisibleForTesting
     public void createConnection(final Call call, final CreateConnectionResponse response) {
         Log.i(this, "createConnection(%s) via %s.", call, getComponentName());
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                && call != null && call.getCallSessionMetrics() != null) {
+        if (call != null && call.getCallSessionMetrics() != null) {
             call.getCallSessionMetrics().setLastAppConnectionEvent(
                     CallSessionMetrics.APP_CONNECTION_EVENT_BIND_CONNECTION_SERVICE);
         }
         BindCallback callback = new BindCallback() {
             @Override
             public void onSuccess() {
-                if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                        && call != null && call.getCallSessionMetrics() != null) {
+                if (call != null && call.getCallSessionMetrics() != null) {
                     call.getCallSessionMetrics().setLastAppConnectionEvent(
                             CallSessionMetrics
                                     .APP_CONNECTION_EVENT_NOTIFY_CONNECTION_SERVICE_BOUND);

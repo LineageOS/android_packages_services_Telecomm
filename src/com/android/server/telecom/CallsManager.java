@@ -1227,8 +1227,7 @@ public class CallsManager extends Call.ListenerBase
         // which case it makes no sense to set it back to a ringing state.
         Log.i(this, "onCallFilteringComplete: result=%s", result);
         mGraphHandlerThreads.clear();
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                && incomingCall != null && incomingCall.getCallSessionMetrics() != null) {
+        if (incomingCall != null && incomingCall.getCallSessionMetrics() != null) {
             int filterResultCode = mapCallFilteringResult(result);
             if (filterResultCode != CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED) {
                 int currentResult =
@@ -4521,8 +4520,7 @@ public class CallsManager extends Call.ListenerBase
     }
 
     private void updateAudioRouteForMetrics(CallAudioState newAudioState) {
-        if (!com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                || newAudioState == null) {
+        if (newAudioState == null) {
             return;
         }
         Call activeCall = getForegroundCall();
@@ -7056,8 +7054,7 @@ public class CallsManager extends Call.ListenerBase
     }
 
     private void initCallSessionMetrics(Call call, boolean isStartedByCallIntent) {
-        if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                && call != null && call.getCallSessionMetrics() != null) {
+        if (call != null && call.getCallSessionMetrics() != null) {
             CallSessionMetrics metrics = call.getCallSessionMetrics();
             metrics.setIsEmergency(call.isEmergencyCall());
             metrics.setIsVideo(call.hasVideoCall());

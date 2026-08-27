@@ -20,27 +20,19 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.platform.test.annotations.DisableFlags;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.DisconnectCause;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.metrics.CallSessionMetrics;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class CallSessionMetricsTest extends TelecomTestCase {
-
-    @Rule
-    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Test
     public void testCallSessionMetricsGettersAndSetters() {
@@ -86,18 +78,6 @@ public class CallSessionMetricsTest extends TelecomTestCase {
         assertEquals(cause, metrics.getDisconnectCause());
         assertEquals(CallSessionMetrics.APP_CONNECTION_EVENT_NEW_CALL_CREATED,
                 metrics.getLastAppConnectionEvent());
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
-    public void testFlagEnabled() {
-        assertTrue(Flags.extractTelecomCallSessionMetrics());
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
-    public void testFlagDisabled() {
-        assertFalse(Flags.extractTelecomCallSessionMetrics());
     }
 
     @Test

@@ -5063,9 +5063,9 @@ public class CallsManagerTest extends TelecomTestCase {
         assertEquals(CallState.ANSWERED, answeredCall.getState());
    }
 
+
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testStartOutgoingCall_startedByCallIntent() throws Exception {
         doAnswer(invocation -> {
             Uri handle = invocation.getArgument(0);
@@ -5096,7 +5096,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testStartOutgoingCall_placeCall_notStartedByCallIntent() throws Exception {
         doAnswer(invocation -> {
             Uri handle = invocation.getArgument(0);
@@ -5126,7 +5125,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testProcessIncomingCallIntent_notStartedByCallIntent() throws Exception {
         Bundle extras = new Bundle();
         extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_incoming");
@@ -5145,7 +5143,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallFilteringComplete_preservesCarrierBlock() throws Exception {
         Call callSpy = addSpyCall(CallState.NEW);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
