@@ -3475,4 +3475,86 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         assertThrows(SecurityException.class,
                 () -> mTSIBinder.setTestPhoneAcctSuggestionComponent("pkg/cls", UserHandle.of(0)));
     }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceAvailable() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+
+        assertTrue(mTSIBinder.isOemCallScreeningServiceAvailable(CALLING_PACKAGE));
+        verify(mFakeCallsManager).isOemCallScreeningServiceAvailable();
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceAvailable_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(READ_PRIVILEGED_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceAvailable(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+        com.android.server.telecom.OemCallScreeningSettings mockSettings =
+                mock(com.android.server.telecom.OemCallScreeningSettings.class);
+        when(mFakeCallsManager.getOemCallScreeningSettings()).thenReturn(mockSettings);
+        when(mockSettings.isOemCallScreeningServiceEnabled()).thenReturn(true);
+
+        assertTrue(mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+        verify(mockSettings).isOemCallScreeningServiceEnabled();
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled_NotAvailable() {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(false);
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(READ_PRIVILEGED_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+        com.android.server.telecom.OemCallScreeningSettings mockSettings =
+                mock(com.android.server.telecom.OemCallScreeningSettings.class);
+        when(mFakeCallsManager.getOemCallScreeningSettings()).thenReturn(mockSettings);
+
+        mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false);
+        verify(mockSettings).setOemCallScreeningServiceEnabled(false);
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled_NotAvailable() {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(false);
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false));
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(MODIFY_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false));
+    }
 }

@@ -543,7 +543,6 @@ public class CallScreeningServiceFilterTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testCallSessionMetrics_screeningAllowed() throws Exception {
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
         when(mCall.getCallSessionMetrics()).thenReturn(sessionMetrics);
@@ -571,7 +570,6 @@ public class CallScreeningServiceFilterTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testCallSessionMetrics_carrierBlocked() throws Exception {
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
         when(mCall.getCallSessionMetrics()).thenReturn(sessionMetrics);

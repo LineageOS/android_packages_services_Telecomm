@@ -28,8 +28,6 @@ import static org.mockito.Mockito.spy;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Looper;
-import android.platform.test.annotations.EnableFlags;
-import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CallLog.Calls;
 import android.telecom.CallAudioState;
 import android.telecom.DisconnectCause;
@@ -37,7 +35,6 @@ import android.util.StatsEvent;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.metrics.CallSessionStats;
@@ -45,7 +42,6 @@ import com.android.server.telecom.nano.PulledAtomsClass;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -58,9 +54,6 @@ import java.util.List;
 
 @RunWith(JUnit4.class)
 public class CallSessionStatsTest extends TelecomTestCase {
-    @Rule
-    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
-
     private CallSessionStats mCallSessionStats;
     private Context mSpyContext;
     private Looper mLooper;
@@ -93,7 +86,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallEnd_recordsSession() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
@@ -143,7 +135,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallEnd_missedCallReasonMapping() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
@@ -168,7 +159,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallEnd_missedCallReason_nonMissedDisconnectCause() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
@@ -195,7 +185,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallEnd_missedCallReason_unspecifiedWhenNoMissedReasonBit() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
@@ -220,7 +209,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnPull_buildsStatsEventAndClears() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();
@@ -247,7 +235,6 @@ public class CallSessionStatsTest extends TelecomTestCase {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallEnd_midCallUpgrades() {
         Call mockCall = mock(Call.class);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();

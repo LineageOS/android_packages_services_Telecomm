@@ -84,6 +84,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -3650,5 +3651,36 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testArbitraryBluetoothDevice_queriesBluetoothAdapterWhenActiveDeviceNull() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .queryBtAdapterForActiveDevice()).thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.HEADSET))
+                    .thenReturn(List.of(BLUETOOTH_DEVICE_1));
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.LE_AUDIO))
+                    .thenReturn(List.of());
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.HEARING_AID))
+                    .thenReturn(List.of());
+
+            mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, (String) null);
+            waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+            assertEquals(BLUETOOTH_DEVICE_1.getAddress(),
+                    mController.getCurrentOrPendingRoute().getBluetoothAddress());
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
     }
 }

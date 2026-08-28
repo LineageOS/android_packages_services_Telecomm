@@ -1629,8 +1629,9 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
     public void testOemCallScreeningFilterAdded() {
+        mCallsManager.getOemCallScreeningSettings().setOemCallScreeningServiceEnabled(true);
         int resId = 12345;
         when(mMockResources.getIdentifier(
                 eq("config_oem_call_screening_package"), eq("string"), anyString()))
@@ -1654,6 +1655,67 @@ public class CallsManagerTest extends TelecomTestCase {
             }
         }
         assertTrue("OEM call screening filter not added", foundOemFilter);
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterNotAddedWhenDisabled() {
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        mCallsManager.getOemCallScreeningSettings().setOemCallScreeningServiceEnabled(false);
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertFalse("OEM call screening filter should not be added when disabled", foundOemFilter);
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsDisabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterNotAddedWhenFlagDisabled() {
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertFalse("OEM call screening filter should not be added when flag is disabled",
+                foundOemFilter);
     }
 
     @SmallTest
@@ -5063,9 +5125,9 @@ public class CallsManagerTest extends TelecomTestCase {
         assertEquals(CallState.ANSWERED, answeredCall.getState());
    }
 
+
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testStartOutgoingCall_startedByCallIntent() throws Exception {
         doAnswer(invocation -> {
             Uri handle = invocation.getArgument(0);
@@ -5096,7 +5158,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testStartOutgoingCall_placeCall_notStartedByCallIntent() throws Exception {
         doAnswer(invocation -> {
             Uri handle = invocation.getArgument(0);
@@ -5126,7 +5187,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testProcessIncomingCallIntent_notStartedByCallIntent() throws Exception {
         Bundle extras = new Bundle();
         extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_incoming");
@@ -5145,7 +5205,6 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    @EnableFlags(Flags.FLAG_EXTRACT_TELECOM_CALL_SESSION_METRICS)
     public void testOnCallFilteringComplete_preservesCarrierBlock() throws Exception {
         Call callSpy = addSpyCall(CallState.NEW);
         CallSessionMetrics sessionMetrics = new CallSessionMetrics();

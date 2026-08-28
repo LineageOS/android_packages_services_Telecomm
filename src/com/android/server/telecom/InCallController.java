@@ -2954,8 +2954,7 @@ public class InCallController extends CallsManagerListenerBase implements
                 return 0;
             }
 
-            if (com.android.internal.telecom.flags.Flags.extractTelecomCallSessionMetrics()
-                    && call != null && call.getCallSessionMetrics() != null) {
+            if (call != null && call.getCallSessionMetrics() != null) {
                 int event = (info.getType() == IN_CALL_SERVICE_TYPE_NON_UI
                         || info.getType() == IN_CALL_SERVICE_TYPE_COMPANION)
                         ? CallSessionMetrics.APP_CONNECTION_EVENT_NONUI_INCALL_SERVICE_BOUND

@@ -22,6 +22,10 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.backup.BackupHelper;
 import android.app.backup.SharedPreferencesBackupHelper;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.SmallTest;
 
@@ -29,6 +33,7 @@ import com.android.server.telecom.TelecomBackupAgent;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -61,6 +66,12 @@ public class TelecomBackupAgentTest extends TelecomTestCase {
         }
     }
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private TestableTelecomBackupAgent mTestBackupAgent;
 
     @Override
@@ -80,10 +91,8 @@ public class TelecomBackupAgentTest extends TelecomTestCase {
 
     @Test
     @SmallTest
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2)
     public void testAddCallIntegrationSharedPrefBackup() {
-        if (!android.telecom.flags.Flags.integratedCallLogsStage2()) {
-            return;
-        }
         mTestBackupAgent.onCreate();
         // Verify that addHelper was called for call log integration backup key
         assertTrue(mTestBackupAgent.containsBackupKey(
@@ -105,6 +114,21 @@ public class TelecomBackupAgentTest extends TelecomTestCase {
         // Verify the contents of the backup helper
         BackupHelper addedHelper = mTestBackupAgent
                 .getBackupHelper(TelecomBackupAgent.QUICK_RESPONSES_BACKUP_KEY);
+        assertNotNull(addedHelper);
+        assertTrue(addedHelper instanceof SharedPreferencesBackupHelper);
+    }
+
+    @Test
+    @SmallTest
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testAddOemCallScreeningSharedPrefBackup() {
+        mTestBackupAgent.onCreate();
+        // Verify that addHelper was called for OEM call screening backup key
+        assertTrue(mTestBackupAgent.containsBackupKey(
+                TelecomBackupAgent.OEM_CALL_SCREENING_BACKUP_KEY));
+        // Verify the contents of the backup helper
+        BackupHelper addedHelper = mTestBackupAgent
+                .getBackupHelper(TelecomBackupAgent.OEM_CALL_SCREENING_BACKUP_KEY);
         assertNotNull(addedHelper);
         assertTrue(addedHelper instanceof SharedPreferencesBackupHelper);
     }

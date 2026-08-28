@@ -31,7 +31,6 @@ import android.util.StatsEvent;
 
 import androidx.annotation.VisibleForTesting;
 
-import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.TelecomStatsLog;
@@ -120,7 +119,7 @@ public class CallSessionStats extends TelecomPulledAtom {
     }
 
     public void onCallEnd(Call call) {
-        if (!Flags.extractTelecomCallSessionMetrics() || call == null) {
+        if (call == null) {
             return;
         }
         post(() -> {
