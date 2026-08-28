@@ -243,6 +243,8 @@ public class TestConnectionService extends ConnectionService {
         /** ${inheritDoc} */
         @Override
         public void onPlayDtmfTone(char c) {
+            Log.i(LOG_TAG, "onPlayDtmfTone: received DTMF digit '" + c
+                    + "' over network ConnectionService");
             if (c == '1') {
                 setDialing();
             }

@@ -108,6 +108,7 @@ import com.android.internal.telecom.IConnectionService;
 import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.AsyncRingtonePlayer;
+import com.android.server.telecom.DtmfLocalTonePlayer;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAnomalyWatchdog;
 import com.android.server.telecom.CallAudioManager;
@@ -510,8 +511,8 @@ public class CallsManagerTest extends TelecomTestCase {
         when(mPhoneAccountRegistrar.getPhoneAccount(
                 eq(WORK_HANDLE), any(), anyBoolean())).thenReturn(WORK_ACCOUNT);
         when(mFeatureFlags.telecomResolveHiddenDependencies()).thenReturn(true);
-        when(mContext.createContextAsUser(any(UserHandle.class), eq(0)))
-                .thenReturn(mMockCreateContextAsUser);
+        doReturn(mMockCreateContextAsUser).when(mContext)
+                .createContextAsUser(any(UserHandle.class), eq(0));
         when(mMockCreateContextAsUser.getSystemService(UserManager.class))
                 .thenReturn(mMockCurrentUserManager);
         when(mIConnectionService.asBinder()).thenReturn(mock(IBinder.class));
@@ -1030,6 +1031,22 @@ public class CallsManagerTest extends TelecomTestCase {
         Call callSpy = addSpyCall();
         mCallsManager.playDtmfTone(callSpy, '1');
         verify(callSpy).playDtmfTone(anyChar());
+    }
+
+    /**
+     * Verifies that network DTMF transmission still occurs when local DTMF tones are silenced.
+     * @throws Exception
+     */
+    @MediumTest
+    @Test
+    public void testPlayDtmfWhenLocalToneSilenced() throws Exception {
+        Call callSpy = addSpyCall();
+        Bundle extras = new Bundle();
+        extras.putBoolean(DtmfLocalTonePlayer.EXTRA_SILENCE_LOCAL_DTMF_TONES, true);
+        doReturn(extras).when(callSpy).getExtras();
+
+        mCallsManager.playDtmfTone(callSpy, '1');
+        verify(callSpy).playDtmfTone(eq('1'));
     }
 
     /**
