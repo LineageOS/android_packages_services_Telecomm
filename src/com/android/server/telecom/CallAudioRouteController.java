@@ -120,6 +120,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             "android.media.EXTRA_STREAM_VOLUME_MUTED";
 
     private static final AudioRoute DUMMY_ROUTE = new AudioRoute(TYPE_INVALID, null, null, false);
+    private static final List<Integer> NO_FOCUS_MODES =
+            List.of(AudioManager.MODE_NORMAL, AudioManager.MODE_CALL_SCREENING);
     private static final UUID AUDIO_ROUTING_EXTERNAL_CHANGE_UUID =
             UUID.fromString("d9b38771-ff36-417b-8723-2363a870c702");
     private static final String AUDIO_ROUTING_EXTERNAL_CHANGE_MSG =
@@ -3172,7 +3174,8 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
             AudioModeSession.Request.Builder requestBuilder =
                     new AudioModeSession.Request.Builder()
                             .setInitialMode(initialMode)
-                            .setDisplayActiveUseCase(isVideo);
+                            .setDisplayActiveUseCase(isVideo)
+                            .setNoFocusModes(NO_FOCUS_MODES);
             if (call.getCallingPackageIdentity() != null) {
                 int callingUid = call.getCallingPackageIdentity().mCallingPackageUid;
                 if (callingUid != -1) {
@@ -3210,6 +3213,7 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 new AudioModeSession.Request.Builder()
                         .setInitialMode(initialMode)
                         .setDisplayActiveUseCase(isVideo)
+                        .setNoFocusModes(NO_FOCUS_MODES)
                         .build();
         mAudioModeSession =
                 mAudioManager.createAudioModeSession(
