@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.content.res.Resources;
 import android.media.ToneGenerator;
+import android.os.Bundle;
 
 import androidx.test.filters.SmallTest;
 
@@ -161,5 +162,58 @@ public class DtmfLocalTonePlayerTest extends TelecomTestCase {
         mPlayer.onForegroundCallChanged(mCall, null);
         waitForHandlerAction(mPlayer.getHandler(), TIMEOUT);
         verify(mToneProxy).release();
+    }
+
+    /**
+     * Verifies that local DTMF audio playback is suppressed when the silence extra is set to true.
+     */
+    @SmallTest
+    @Test
+    public void testPlayToneSuppressedWhenExtraSet() {
+        when(mResources.getBoolean(1)).thenReturn(true);
+        when(mToneProxy.isPresent()).thenReturn(true);
+        Bundle extras = new Bundle();
+        extras.putBoolean(DtmfLocalTonePlayer.EXTRA_SILENCE_LOCAL_DTMF_TONES, true);
+        when(mCall.getExtras()).thenReturn(extras);
+
+        mPlayer.onForegroundCallChanged(null, mCall);
+        mPlayer.playTone(mCall, '9');
+        waitForHandlerAction(mPlayer.getHandler(), TIMEOUT);
+        verify(mToneProxy, never()).startTone(anyInt(), anyInt());
+    }
+
+    /**
+     * Verifies that local DTMF audio playback proceeds normally when the silence extra is false.
+     */
+    @SmallTest
+    @Test
+    public void testPlayToneAllowedWhenExtraFalse() {
+        when(mResources.getBoolean(1)).thenReturn(true);
+        when(mToneProxy.isPresent()).thenReturn(true);
+        Bundle extras = new Bundle();
+        extras.putBoolean(DtmfLocalTonePlayer.EXTRA_SILENCE_LOCAL_DTMF_TONES, false);
+        when(mCall.getExtras()).thenReturn(extras);
+
+        mPlayer.onForegroundCallChanged(null, mCall);
+        mPlayer.playTone(mCall, '9');
+        waitForHandlerAction(mPlayer.getHandler(), TIMEOUT);
+        verify(mToneProxy).startTone(eq(ToneGenerator.TONE_DTMF_9), eq(-1));
+    }
+
+    /**
+     * Verifies that local DTMF tones play normally by default when the silence extra is not set,
+     * ensuring existing call flows are not broken.
+     */
+    @SmallTest
+    @Test
+    public void testPlayToneAllowedWhenExtraNotSet() {
+        when(mResources.getBoolean(1)).thenReturn(true);
+        when(mToneProxy.isPresent()).thenReturn(true);
+        when(mCall.getExtras()).thenReturn(null);
+
+        mPlayer.onForegroundCallChanged(null, mCall);
+        mPlayer.playTone(mCall, '9');
+        waitForHandlerAction(mPlayer.getHandler(), TIMEOUT);
+        verify(mToneProxy).startTone(eq(ToneGenerator.TONE_DTMF_9), eq(-1));
     }
 }
