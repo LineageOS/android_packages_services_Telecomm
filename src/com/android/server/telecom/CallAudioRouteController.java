@@ -3433,6 +3433,13 @@ public class CallAudioRouteController implements CallAudioRouteAdapter  {
                 }
             }
         }
+        if (oldCall != null && newCall != null && !oldCall.isDisconnected()) {
+            AudioModeSession oldSession = mCallAudioModeSessionMap.get(oldCall);
+            if (oldSession != null) {
+                Log.i(this, "Pausing session for old foreground call: %s", oldCall);
+                oldSession.setClientPaused(true);
+            }
+        }
     }
 
     private class AudioModeSessionCallback implements AudioModeSession.Callback {
