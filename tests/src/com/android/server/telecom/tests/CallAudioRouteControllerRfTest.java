@@ -659,7 +659,42 @@ public class CallAudioRouteControllerRfTest extends TelecomTestCase {
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
-        // Verify Call 1's session is not explicitly paused, and Call 2's session is resumed
+        // Verify Call 1's session is paused, and Call 2's session is resumed
+        verify(mAudioModeSession).setClientPaused(true);
+        verify(session2).setClientPaused(false);
+    }
+
+    @SmallTest
+    @Test
+    public void testForegroundCallChanged_oldCallDisconnected_doesNotPauseOldSession() {
+        mOverrideSessionPerCall = true;
+        mSessionPerCallValue = true;
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
+                .thenReturn(true);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.sessionPerCall())
+                .thenReturn(true);
+        AudioModeSession session2 = mock(AudioModeSession.class);
+        when(mAudioManager.createAudioModeSession(any(), any(), any()))
+                .thenReturn(mAudioModeSession)
+                .thenReturn(session2);
+
+        mController.initialize();
+
+        // Add both calls. mCall is foreground initially
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall2);
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Mark Call 1 as disconnected and switch foreground to Call 2
+        when(mCall.isDisconnected()).thenReturn(true);
+        when(mCallsManager.getForegroundCall()).thenReturn(mCall2);
+        when(mCallAudioManager.getForegroundCall()).thenReturn(mCall2);
+        when(mCallAudioManager.getPossiblyHeldForegroundCall()).thenReturn(mCall2);
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify disconnected Call 1's session is not paused, and Call 2's session is resumed
         verify(mAudioModeSession, never()).setClientPaused(true);
         verify(session2).setClientPaused(false);
     }
