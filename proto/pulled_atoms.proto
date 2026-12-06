@@ -22,6 +22,8 @@ message PulledAtoms {
   optional int64 call_sequencing_operations_stats_pull_timestamp_millis = 14;
   repeated CallEndPointStats call_endpoint_stats = 15;
   optional int64 call_endpoint_stats_pull_timestamp_millis = 16;
+  repeated CallSession call_session = 17;
+  optional int64 call_session_pull_timestamp_millis = 18;
 }
 
 /**
@@ -74,6 +76,9 @@ message CallStats {
 
     // Call durations
     repeated int32 repeated_int_durations = 13;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 14;
 }
 
 /**
@@ -100,6 +105,9 @@ message CallAudioRouteStats {
 
     // Average time from the audio route start to complete
     optional int32 average_latency_ms = 6;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 7;
 }
 
 /**
@@ -120,6 +128,9 @@ message TelecomApiStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -137,6 +148,9 @@ message TelecomErrorStats {
 
     // The number of times this error occurs
     optional int32 count = 3;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 4;
 }
 
 /**
@@ -156,6 +170,9 @@ message TelecomEventStats {
 
     // The number of times this event occurs
     optional int32 count = 4;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 5;
 }
 
 /**
@@ -187,6 +204,9 @@ message CallSequencingStats {
 
   // The number of times this stat occurs
   optional int32 count = 8;
+
+  // True if the module is the Google module
+  optional bool is_google_module = 9;
 }
 
 /**
@@ -274,4 +294,51 @@ message CallEndPointStats {
 
     // The number of times this stat occurs
     optional int32 count = 7;
+
+    // True if the module is the Google module
+    optional bool is_google_module = 8;
+}
+
+/**
+ * Pulled atom to capture telecom call session stats
+ * From frameworks/proto_logging/stats/atoms/telecomm/telecom_extension_atom.proto
+ */
+message CallSession {
+    optional int32 metric_id = 1;
+    optional bool is_emergency = 2;
+    optional bool is_video = 3;
+    optional bool is_rtt = 4;
+    optional bool is_started_by_call_intent = 5;
+    // The value should be converted to android.telecom.SimultaneousTypeEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 simultaneous_call_state = 6;
+    optional int32 call_initiation_uid = 7;
+    // The value should be converted to android.telecom.AccountTypeEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 call_source = 8;
+    // The value should be converted to android.telecom.CallDirectionEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 direction = 9;
+    // The value should be converted to android.telecom.DisconnectCauseEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 disconnect_cause = 10;
+    // The value should be converted to android.telecom.AppConnectionEventEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 last_app_connection_event = 11;
+    // The value should be converted to android.telecom.CallSetupFailureCauseEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 call_setup_failure_cause = 12;
+    // The value should be converted to android.telecom.CallFilteringResultEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 call_filtering_result = 13;
+    optional bool is_muted_initially = 14;
+    // The value should be converted to android.telecom.MissedReasonEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 missed_call_reason = 15;
+    // The value should be converted to android.telecom.CallAudioEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 initial_audio_route = 16;
+    // The value should be converted to android.telecom.CallAudioEnum
+    // From frameworks/proto_logging/stats/enums/telecomm/enums.proto
+    optional int32 last_audio_route = 17;
 }

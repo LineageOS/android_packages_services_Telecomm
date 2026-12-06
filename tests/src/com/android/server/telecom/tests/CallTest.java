@@ -16,8 +16,8 @@
 
 package com.android.server.telecom.tests;
 
-import static android.telephony.TelephonyManager.EVENT_DISPLAY_EMERGENCY_MESSAGE;
 import static android.telecom.Call.STATE_NEW;
+import static android.telephony.TelephonyManager.EVENT_DISPLAY_EMERGENCY_MESSAGE;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -28,12 +28,10 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -44,7 +42,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -56,7 +53,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
-import android.os.Parcelable;
 import android.os.UserHandle;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -114,14 +110,13 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 
 import java.io.FileDescriptor;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 @RunWith(AndroidJUnit4.class)
 public class CallTest extends TelecomTestCase {
@@ -343,6 +338,36 @@ public class CallTest extends TelecomTestCase {
     }
 
     @Test
+    @SmallTest
+    public void testDisconnectConnectingCallCallsAbort() {
+        Call call = createCall("1", Call.CALL_DIRECTION_OUTGOING);
+        call.setState(CallState.CONNECTING, "test");
+        CreateConnectionProcessor mockProcessor = mock(CreateConnectionProcessor.class);
+        call.setCreateConnectionProcessorForTesting(mockProcessor);
+
+        assertFalse(call.isCreateConnectionComplete());
+
+        call.disconnect();
+
+        assertTrue(call.isCreateConnectionComplete());
+        verify(mockProcessor).abort();
+    }
+
+    @Test
+    @SmallTest
+    public void testDisconnectWithoutServices() {
+        Call call = createCall("1", Call.CALL_DIRECTION_OUTGOING);
+        call.setState(CallState.DIALING, "test");
+        call.setTransactionServiceWrapper(null);
+
+        call.disconnect();
+
+        assertEquals(DisconnectCause.ERROR, call.getDisconnectCause().getCode());
+        verify(mMockCallsManager).markCallAsDisconnected(eq(call), any(DisconnectCause.class));
+        verify(mMockCallsManager).markCallAsRemoved(eq(call));
+    }
+
+    @Test
     public void testCacheAfterServiceSet() {
         TransactionalServiceWrapper tsw = Mockito.mock(TransactionalServiceWrapper.class);
         Call call = createCall("1", Call.CALL_DIRECTION_INCOMING);
@@ -549,7 +574,8 @@ public class CallTest extends TelecomTestCase {
                 false /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         // To start with connection creation isn't complete.
         assertFalse(call.isCreateConnectionComplete());
@@ -706,7 +732,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         assertFalse(call.wasDndCheckComputedForCall());
         assertFalse(call.isCallSuppressedByDoNotDisturb());
@@ -733,7 +760,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         assertNull(call.getConnectionServiceWrapper());
         assertFalse(call.isTransactionalCall());
@@ -764,7 +792,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         // setup
         call.setIsTransactionalCall(true);
@@ -772,6 +801,8 @@ public class CallTest extends TelecomTestCase {
         assertNull(call.getConnectionServiceWrapper());
         call.setTransactionServiceWrapper(mMockTransactionalService);
         assertEquals(mMockTransactionalService, call.getTransactionServiceWrapper());
+        when(mMockTransactionalService.onSetInactive(any()))
+                .thenReturn(CompletableFuture.completedFuture(Boolean.TRUE));
 
         // assert CallEventCallback#onSetInactive is called
         call.setState(CallState.ACTIVE, "test");
@@ -1278,7 +1309,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         call.setIsTransactionalCall(true);
         call.setAssociatedUser(UserHandle.CURRENT);
@@ -1331,7 +1363,8 @@ public class CallTest extends TelecomTestCase {
                 true /* isConference */,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         call.setIsSelfManaged(true);
         // Verify that we will not log the self-managed call when the integrated call logs flags is
@@ -1460,8 +1493,7 @@ public class CallTest extends TelecomTestCase {
 
     @Test
     @SmallTest
-    @EnableFlags({Flags.FLAG_CONNECTION_SERVICE_BAL,
-            Flags.FLAG_VOIP_BACKGROUND_ACTIVITY_LAUNCH_FIX})
+
     public void testWaitForConnectionServiceBind() throws Exception {
         Call call = spy(createCall("1"));
         ConnectionServiceWrapper csWrapper = mock(ConnectionServiceWrapper.class);
@@ -1952,6 +1984,24 @@ public class CallTest extends TelecomTestCase {
 
     @Test
     @SmallTest
+    @EnableFlags(Flags.FLAG_CHECK_FOR_CONFERENCEABLE_CALL_DELTA)
+    public void testSetConferenceableCallsNoDelta() {
+        Call call = spy(createCall("1"));
+        Call.Listener listener = mock(Call.Listener.class);
+        call.addListener(listener);
+        List<Call> conferenceableCalls = List.of(spy(createCall("2")));
+
+        // First set
+        call.setConferenceableCalls(conferenceableCalls);
+        verify(listener, times(1)).onConferenceableCallsChanged(call);
+
+        // Second set with same list - should not trigger another callback.
+        call.setConferenceableCalls(conferenceableCalls);
+        verify(listener, times(1)).onConferenceableCallsChanged(call);
+    }
+
+    @Test
+    @SmallTest
     public void testRemoveChild() {
         Call call = spy(createCall("1"));
         Call childCall = spy(createCall("2"));
@@ -2364,13 +2414,13 @@ public class CallTest extends TelecomTestCase {
 
         Details details1 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras1,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
         Details details2 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras2,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
         Details details3 = new Details(STATE_NEW, "1", Uri.parse("tel:123"), 0, "name",
                 0, null, 0, 0, null, 0, null, 0, null, extras3,
-                null, 0, null, 0, 0, null, null);
+                null, 0, null, 0, 0, null, null, -1);
 
         assertEquals(details1, details2);
         assertNotEquals(details1, details3);
@@ -2404,7 +2454,8 @@ public class CallTest extends TelecomTestCase {
                 false,
                 mMockClockProxy,
                 mMockToastProxy,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
     }
 
     private void processMaybeLoadCannedSmsResponsesCallback(boolean onResult) {
@@ -2440,5 +2491,72 @@ public class CallTest extends TelecomTestCase {
             captor.getValue().onError(null, -1, "");
             verify(listener, never()).onCannedSmsResponsesLoaded(call);
         }
+    }
+
+    @Test
+    @SmallTest
+    public void testSelfManagedCallStripsTetheredProperty() {
+        Call call = createCall("1");
+        call.setIsSelfManaged(true);
+
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+
+        assertTrue(call.isExternalCall());
+        assertFalse(call.isExternalTetheredCall());
+    }
+
+    @Test
+    @SmallTest
+    public void testManagedCallPreservesTetheredProperty() {
+        Call call = createCall("1");
+        call.setIsSelfManaged(false);
+
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+
+        assertTrue(call.isExternalCall());
+        assertTrue(call.isExternalTetheredCall());
+    }
+
+    @Test
+    @SmallTest
+    public void testIsDisconnectedByApp() {
+        Call call = createCall("1");
+        assertFalse(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(true);
+        assertTrue(call.isDisconnectedByApp());
+
+        call.setDisconnectedByApp(false);
+        assertFalse(call.isDisconnectedByApp());
+    }
+
+    /**
+     * Verifies that {@link Call#isTetheredCall()} correctly returns true when
+     * {@link Connection#PROPERTY_IS_TETHERED_CALL} is set, regardless of whether the call
+     * is external, while {@link Call#isExternalTetheredCall()} requires both properties.
+     */
+    @Test
+    @SmallTest
+    public void testIsTetheredCall() {
+        Call call = createCall("1");
+
+        // Initially no properties set
+        assertFalse(call.isTetheredCall());
+        assertFalse(call.isExternalTetheredCall());
+
+        // Set tethered property without external call property
+        call.setConnectionProperties(Connection.PROPERTY_IS_TETHERED_CALL);
+        assertTrue(call.isTetheredCall());
+        assertFalse(call.isExternalCall());
+        assertFalse(call.isExternalTetheredCall());
+
+        // Set both external call and tethered call properties
+        call.setConnectionProperties(Connection.PROPERTY_IS_EXTERNAL_CALL
+                | Connection.PROPERTY_IS_TETHERED_CALL);
+        assertTrue(call.isTetheredCall());
+        assertTrue(call.isExternalCall());
+        assertTrue(call.isExternalTetheredCall());
     }
 }

@@ -17,25 +17,14 @@
 
 <resources>
 
-    <style name="Theme.Telecom.BlockedNumbers" parent="@android:style/Theme.DeviceDefault.Light">
-        <item name="android:forceDarkAllowed">true</item>
-        <item name="android:actionBarStyle">@style/TelecomDialerSettingsActionBarStyle</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowContentOverlay">@null</item>
-        <item name="android:listDivider">@null</item>
-
-        <!--
-            TODO(b/309578419): Make activities handle insets properly and then remove this.
-        -->
-        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
-    </style>
-
     <style name="Theme.Telecom.DialerSettings" parent="@android:style/Theme.DeviceDefault.Light">
         <item name="android:forceDarkAllowed">true</item>
         <item name="android:actionBarStyle">@style/TelecomDialerSettingsActionBarStyle</item>
+        <item name="android:actionOverflowButtonStyle">@style/TelecomDialerSettingsActionOverflowButtonStyle</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowContentOverlay">@null</item>
 
         <!--
             TODO(b/309578419): Make activities handle insets properly and then remove this.
@@ -43,36 +32,19 @@
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 
-    <style name="Theme.Telecom.EnableAccount" parent="Theme.Telecom.DialerSettings">
-        <item name="android:actionOverflowButtonStyle">
-            @style/TelecomDialerSettingsActionOverflowButtonStyle
-        </item>
+    <style name="Theme.Telecom.BlockedNumbers" parent="@android:style/Theme.DeviceDefault.Light">
+        <item name="android:forceDarkAllowed">true</item>
+        <item name="android:actionBarStyle">@style/TelecomDialerSettingsActionBarStyle</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowContentOverlay">@null</item>
-    </style>
-
-    <style name="TelecomDialerSettingsActionBarStyle" parent="android:Widget.DeviceDefault.ActionBar">
-        <item name="android:forceDarkAllowed">true</item>
-        <item name="android:titleTextStyle">@style/TelecomDialerSettingsTextHead1</item>
-        <item name="android:elevation">@dimen/dialer_settings_actionbar_elevation</item>
-        <!-- Empty icon -->
-        <item name="android:icon">@android:color/transparent</item>
-    </style>
-
-    <style name="TelecomDialerSettingsTextHead1"
-        parent="@android:style/TextAppearance.DeviceDefault.Widget.ActionBar.Title">
-        <item name="android:forceDarkAllowed">true</item>
-        <item name="android:textSize">@dimen/blocked_numbers_head1_font_size</item>
-        <item name="android:fontFamily">sans-serif-regular</item>
-    </style>
-
-    <style name="TelecomDialerSettingsActionOverflowButtonStyle"
-            parent="@android:style/Widget.DeviceDefault.Light.ActionButton.Overflow">
-        <item name="android:forceDarkAllowed">true</item>
-        <item name="android:src">@drawable/ic_more_vert_24dp</item>
-    </style>
-
-    <style name="CallSettingsWithoutDividerTheme" parent="Theme.Telecom.DialerSettings">
         <item name="android:listDivider">@null</item>
+
+        <!--
+            TODO(b/309578419): Make activities handle insets properly and then remove this.
+        -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 
 </resources>

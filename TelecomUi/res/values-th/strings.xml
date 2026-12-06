@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"เพิ่มหมายเลข"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"เลิกบล็อก <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> ใช่ไหม"</string>
     <string name="unblock_button" msgid="2085988753097438725">"เลิกบล็อก"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"เลิกบล็อก <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"บล็อกการโทรและข้อความจาก"</string>
     <string name="block_button" msgid="2455086271060345610">"บล็อก"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"มีเพียงเจ้าของอุปกรณ์เท่านั้นที่สามารถดูและจัดการหมายเลขที่ถูกบล็อก"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"การโทรออกนี้จะวางสายใน <xliff:g id="OTHER_APP">%1$s</xliff:g>"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> จะไม่รองรับการโทรออก ลองใช้แอปการเปลี่ยนเส้นทางการโทรอื่นหรือติดต่อนักพัฒนาแอปเพื่อขอความช่วยเหลือ"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"โทรฉุกเฉินแล้ว"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"โอนสายไปยังหมายเลขโทรศัพท์อื่นไหม"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ความปลอดภัยและความเป็นส่วนตัว"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"หากโอนสาย ระบบจะเปลี่ยนเส้นทางสายเรียกเข้าไปยังหมายเลขโทรศัพท์อื่นโดยอัตโนมัติ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"คนที่ขอให้คุณโทรหาหมายเลขนี้มีแนวโน้มที่จะเป็นสแกมเมอร์"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"สแกมเมอร์ใช้การโอนสายเพื่อขโมยรหัสความปลอดภัยและเข้าควบคุมบัญชี"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"โอนสาย"</string>
 </resources>

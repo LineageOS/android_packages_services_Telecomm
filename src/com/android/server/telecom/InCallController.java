@@ -33,7 +33,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.hardware.SensorPrivacyManager;
@@ -42,6 +41,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
+import android.os.DeadObjectException;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -59,20 +59,20 @@ import android.telecom.TelecomManager;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
-import android.util.Pair;
 import android.util.IndentingPrintWriter;
+import android.util.Pair;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telecom.IInCallService;
 import com.android.server.telecom.SystemStateHelper.SystemStateListener;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.ui.NotificationChannelManager;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +96,8 @@ public class InCallController extends CallsManagerListenerBase implements
         AppOpsManager.OnOpActiveChangedListener {
     public static final String NOTIFICATION_TAG = InCallController.class.getSimpleName();
     public static final int IN_CALL_SERVICE_NOTIFICATION_ID = 3;
+    @VisibleForTesting
+    public static final long DEFERRED_NON_UI_BINDING_DELAY_MS = 300L;
     private AnomalyReporterAdapter mAnomalyReporter = new AnomalyReporterAdapterImpl();
 
     /**
@@ -105,10 +107,7 @@ public class InCallController extends CallsManagerListenerBase implements
             UUID.fromString("0c2adf96-353a-433c-afe9-1e5564f304f9");
     public static final String SET_IN_CALL_ADAPTER_ERROR_MSG =
             "Exception thrown while setting the in-call adapter.";
-    public static final UUID NULL_IN_CALL_SERVICE_BINDING_UUID =
-            UUID.fromString("7d58dedf-b71d-4c18-9d23-47b434bde58b");
-    public static final String NULL_IN_CALL_SERVICE_BINDING_ERROR_MSG =
-            "InCallController#sendCallToInCallService with null InCallService binding";
+
     @VisibleForTesting
     public void setAnomalyReporterAdapter(AnomalyReporterAdapter mAnomalyReporterAdapter){
         mAnomalyReporter = mAnomalyReporterAdapter;
@@ -247,61 +246,61 @@ public class InCallController extends CallsManagerListenerBase implements
             @Override
             public void onServiceConnected(ComponentName name, IBinder service) {
                 Log.startSession("ICSBC.oSC", Log.getPackageAbbreviation(name));
-                synchronized (mLock) {
-                    try {
+                mHandler.post(new Runnable("ICSBC.oSC", mLock) {
+                    @Override
+                    public void loggedRun() {
                         Log.d(this, "onServiceConnected: %s %b %b", name, mIsBound, mIsConnected);
                         mIsBound = true;
                         if (mIsConnected) {
                             // Only proceed if we are supposed to be connected.
                             onConnected(service);
                         }
-                    } finally {
-                        Log.endSession();
                     }
-                }
+                }.prepare());
+                Log.endSession();
             }
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
                 Log.startSession("ICSBC.oSD", Log.getPackageAbbreviation(name));
-                synchronized (mLock) {
-                    try {
+                mHandler.post(new Runnable("ICSBC.oSD", mLock) {
+                    @Override
+                    public void loggedRun() {
                         Log.d(this, "onServiceDisconnected: %s", name);
                         mIsBound = false;
                         onDisconnected();
-                    } finally {
-                        Log.endSession();
                     }
-                }
+                }.prepare());
+                Log.endSession();
             }
 
             @Override
             public void onNullBinding(ComponentName name) {
                 Log.startSession("ICSBC.oNB", Log.getPackageAbbreviation(name));
-                synchronized (mLock) {
-                    try {
+                mHandler.post(new Runnable("ICSBC.oNB", mLock) {
+                    @Override
+                    public void loggedRun() {
                         Log.d(this, "onNullBinding: %s", name);
                         mIsNullBinding = true;
                         mIsBound = false;
                         onDisconnected();
-                    } finally {
-                        Log.endSession();
                     }
-                }
+                }.prepare());
+                Log.endSession();
             }
 
             @Override
             public void onBindingDied(ComponentName name) {
                 Log.startSession("ICSBC.oBD", Log.getPackageAbbreviation(name));
-                synchronized (mLock) {
-                    try {
+                mHandler.post(new Runnable("ICSBC.oBD", mLock) {
+                    @Override
+                    public void loggedRun() {
                         Log.d(this, "onBindingDied: %s", name);
                         mIsBound = false;
                         onDisconnected();
-                    } finally {
-                        Log.endSession();
                     }
-                }
+                }.prepare());
+                Log.endSession();
             }
         };
 
@@ -346,8 +345,17 @@ public class InCallController extends CallsManagerListenerBase implements
                             }
                         }
                     } else {
-                        sendCallToService(call, mInCallServiceInfo,
-                                mInCallServices.get(userFromCall).get(mInCallServiceInfo));
+                        IInCallService inCallService = null;
+                        synchronized (mLock) {
+                            Map<InCallServiceInfo, IInCallService> userServices =
+                                    mInCallServices.get(userFromCall);
+                            if (userServices != null) {
+                                inCallService = userServices.get(mInCallServiceInfo);
+                            }
+                        }
+                        if (inCallService != null) {
+                            sendCallToService(call, mInCallServiceInfo, inCallService);
+                        }
                     }
                 }
                 return CONNECTION_SUCCEEDED;
@@ -2285,7 +2293,14 @@ public class InCallController extends CallsManagerListenerBase implements
             }
 
             UserManager um = mContext.getSystemService(UserManager.class);
-            UserHandle parentUser = um.getProfileParent(userToBind);
+            UserHandle parentUser = null;
+            if (um != null && userToBind != null) {
+                try {
+                    parentUser = um.getProfileParent(userToBind);
+                } catch (Exception e) {
+                    Log.w(this, "bindToBtService: Exception getting profile parent: %s", e);
+                }
+            }
             Log.i(this, "bindToBtService, userToBind:%s  parent:%s", userToBind, parentUser);
 
             // Track the call if we don't already know about it.
@@ -2338,7 +2353,14 @@ public class InCallController extends CallsManagerListenerBase implements
     public void bindToServices(Call call) {
         UserHandle userFromCall = getUserFromCall(call);
         UserManager um = mContext.getSystemService(UserManager.class);
-        UserHandle parentUser = um.getProfileParent(userFromCall);
+        UserHandle parentUser = null;
+        if (um != null && userFromCall != null) {
+            try {
+                parentUser = um.getProfileParent(userFromCall);
+            } catch (Exception e) {
+                Log.w(this, "bindToServices: Exception getting profile parent: %s", e);
+            }
+        }
         Log.i(this, "child:%s  parent:%s", userFromCall, parentUser);
 
         CarSwappingInCallServiceConnection inCallServiceConnection =
@@ -2406,7 +2428,25 @@ public class InCallController extends CallsManagerListenerBase implements
             // Only connect to the non-ui InCallServices if we actually connected to the main UI
             // one, or if the call is self-managed or headless(in which case we'd still want to keep
             // Wear, BT, etc. informed.
-            connectToNonUiInCallServices(call);
+            Log.i(this, "bindToServices: Deferring non-UI InCallService bindings by %dms "
+                    + "for priority BT binding.", DEFERRED_NON_UI_BINDING_DELAY_MS);
+            mHandler.postDelayed(new Runnable("ICC.cTNUICS", mLock) {
+                @Override
+                public void loggedRun() {
+                    if (call == null) {
+                        Log.i(this, "bindToServices: Connecting non-UI InCallServices now "
+                                + "(early binding).");
+                        connectToNonUiInCallServices(null);
+                    } else if (call.getState() != CallState.DISCONNECTED
+                            && call.getState() != CallState.DISCONNECTING) {
+                        Log.i(this, "bindToServices: Connecting non-UI InCallServices now.");
+                        connectToNonUiInCallServices(call);
+                    } else {
+                        Log.i(this, "bindToServices: Call %s was disconnected before deferred "
+                                + "non-UI binding.", call);
+                    }
+                }
+            }.prepare(), DEFERRED_NON_UI_BINDING_DELAY_MS);
             mBindingFuture = new CompletableFuture<Boolean>().completeOnTimeout(false,
                     mTimeoutsAdapter.getCallRemoveUnbindInCallServicesDelay(
                             mContext, mFeatureFlags),
@@ -2429,14 +2469,27 @@ public class InCallController extends CallsManagerListenerBase implements
 
     private void updateNonUiInCallServices(Call call) {
         UserHandle userFromCall = getUserFromCall(call);
+        if (userFromCall == null) {
+            Log.w(this, "updateNonUiInCallServices: userFromCall is null");
+            return;
+        }
 
         UserManager um = mContext.getSystemService(UserManager.class);
-        UserHandle parentUser = um.getProfileParent(userFromCall);
+        UserHandle parentUser = null;
+        if (um != null) {
+            try {
+                parentUser = um.getProfileParent(userFromCall);
+            } catch (Exception e) {
+                Log.w(this,
+                        "updateNonUiInCallServices: Exception getting profile parent for %s: %s",
+                        userFromCall, e);
+            }
+        }
 
         List<InCallServiceInfo> nonUIInCallComponents =
                 getInCallServiceComponents(userFromCall, IN_CALL_SERVICE_TYPE_NON_UI);
         List<InCallServiceInfo> nonUIInCallComponentsForParent = new ArrayList<>();
-        if(parentUser != null) {
+        if (parentUser != null) {
             //also get Non-UI services using parent handle.
             nonUIInCallComponentsForParent =
                     getInCallServiceComponents(parentUser, IN_CALL_SERVICE_TYPE_NON_UI);
@@ -2478,6 +2531,10 @@ public class InCallController extends CallsManagerListenerBase implements
 
     private void connectToNonUiInCallServices(Call call) {
         UserHandle userFromCall = getUserFromCall(call);
+        if (userFromCall == null) {
+            Log.w(this, "connectToNonUiInCallServices: userFromCall is null");
+            return;
+        }
         NonUIInCallServiceConnectionCollection connections =
                 mNonUIInCallServiceConnections.get(userFromCall);
         if (connections == null) {
@@ -2830,6 +2887,13 @@ public class InCallController extends CallsManagerListenerBase implements
                             mCallIdMapper,
                             mLock,
                             info.getComponentName().getPackageName()));
+        } catch (DeadObjectException e) {
+            Log.w(this, "Failed to set the in-call adapter due to DeadObjectException. "
+                    + "Service might have died.");
+            // Do not return false to avoid calling disconnect() here, which would set
+            // mIsConnected to false and prevent the queued onServiceDisconnected runnable
+            // from triggering a reconnect for CarMode or Non-UI services.
+            return true;
         } catch (RemoteException e) {
             Log.e(this, e, "Failed to set the in-call adapter.");
             mAnomalyReporter.reportAnomaly(SET_IN_CALL_ADAPTER_ERROR_UUID,
@@ -2865,10 +2929,8 @@ public class InCallController extends CallsManagerListenerBase implements
         try {
             inCallService.onCallAudioStateChanged(mCallsManager.getAudioState());
             inCallService.onCanAddCallChanged(mCallsManager.canAddCall());
-            if (mFeatureFlags.notifyAvailableEndpointsOnIcsConnected()) {
-                inCallService.onAvailableCallEndpointsChanged(new ArrayList<>(
-                        mCallsManager.getCallEndpointController().getAvailableEndpoints()));
-            }
+            inCallService.onAvailableCallEndpointsChanged(new ArrayList<>(
+                    mCallsManager.getCallEndpointController().getAvailableEndpoints()));
             inCallService.onCallEndpointChanged(mCallsManager.getCallEndpointController()
                     .getCurrentCallEndpoint());
         } catch (RemoteException ignored) {
@@ -2890,6 +2952,14 @@ public class InCallController extends CallsManagerListenerBase implements
                     || !call.visibleToInCallService())) ||
                     (call.isExternalCall() && !info.isExternalCallsSupported())) {
                 return 0;
+            }
+
+            if (call != null && call.getCallSessionMetrics() != null) {
+                int event = (info.getType() == IN_CALL_SERVICE_TYPE_NON_UI
+                        || info.getType() == IN_CALL_SERVICE_TYPE_COMPANION)
+                        ? CallSessionMetrics.APP_CONNECTION_EVENT_NONUI_INCALL_SERVICE_BOUND
+                        : CallSessionMetrics.APP_CONNECTION_EVENT_UI_INCALL_SERVICE_BOUND;
+                call.getCallSessionMetrics().setLastAppConnectionEvent(event);
             }
 
             UserHandle userFromCall = getUserFromCall(call);
@@ -2921,19 +2991,13 @@ public class InCallController extends CallsManagerListenerBase implements
                             || info.getType() == IN_CALL_SERVICE_TYPE_NON_UI
                             || info.getType() == IN_CALL_SERVICE_TYPE_BLUETOOTH,
                     info.getType() == IN_CALL_SERVICE_TYPE_BLUETOOTH);
-            if (mFeatureFlags.doNotSendCallToNullIcs()) {
-                if (inCallService != null) {
-                    inCallService.addCall(sanitizeParcelableCallForService(info, parcelableCall));
-                } else {
-                    Log.w(this, "call=[%s], was not sent to InCallService"
-                                    + " with info=[%s] due to a null InCallService binding",
-                            call, info);
-                    mAnomalyReporter.reportAnomaly(NULL_IN_CALL_SERVICE_BINDING_UUID,
-                            NULL_IN_CALL_SERVICE_BINDING_ERROR_MSG);
-                    return 0;
-                }
-            } else {
+            if (inCallService != null) {
                 inCallService.addCall(sanitizeParcelableCallForService(info, parcelableCall));
+            } else {
+                Log.w(this, "call=[%s], was not sent to InCallService"
+                                + " with info=[%s] due to a null InCallService binding",
+                        call, info);
+                return 0;
             }
             if (info.mType == IN_CALL_SERVICE_TYPE_DEFAULT_DIALER_UI ||
                 info.mType == IN_CALL_SERVICE_TYPE_SYSTEM_UI) {
@@ -3029,8 +3093,7 @@ public class InCallController extends CallsManagerListenerBase implements
     private void updateCall(Call call) {
         // If a bulk state update is in progress,
         // defer sending the call update to the InCallUi.
-        if (mFeatureFlags.bulkStateUpdateCall() &&
-                call.isBulkStateUpdateInProgress()) {
+        if (call.isBulkStateUpdateInProgress()) {
             Log.d(this, "Call is still setting its initial state. " +
                     "Do not send update to InCallUi yet - " + call.getId());
             return;
@@ -3576,19 +3639,31 @@ public class InCallController extends CallsManagerListenerBase implements
     }
 
     private boolean isAppOpsPermittedManageOngoingCalls(int uid, String callingPackage) {
-        // checkPermissionForDataDelivery is intended for use when we are checking the
-        // permission for the purpose of actually sending data to the recipient; this is in
-        // contrast to in TelecomServiceImpl#hasManageOngoingCallsPermission which calls
-        // checkPermissionForPreflight since that is not actually going to result in data
-        // delivery to the app.
-        int result = mPermissionManager.checkPermissionForDataDelivery(
-                Manifest.permission.MANAGE_ONGOING_CALLS, new AttributionSource.Builder(uid)
-                        .setPackageName(callingPackage)
-                        .build(),
-                "Reporting ongoing calls to app.");
-        Log.d(this, "isAppOpsPermittedManageOngoingCalls: uid=%d, pkg=%s, res=%d", uid,
-                callingPackage, result);
-        return result == PermissionManager.PERMISSION_GRANTED;
+        if (mPermissionManager == null) {
+            Log.w(this, "isAppOpsPermittedManageOngoingCalls: mPermissionManager is null");
+            return false;
+        }
+        try {
+            // checkPermissionForDataDelivery is intended for use when we are checking the
+            // permission for the purpose of actually sending data to the recipient; this is in
+            // contrast to in TelecomServiceImpl#hasManageOngoingCallsPermission which calls
+            // checkPermissionForPreflight since that is not actually going to result in data
+            // delivery to the app.
+            int result = mPermissionManager.checkPermissionForDataDelivery(
+                    Manifest.permission.MANAGE_ONGOING_CALLS, new AttributionSource.Builder(uid)
+                            .setPackageName(callingPackage)
+                            .build(),
+                    "Reporting ongoing calls to app.");
+            Log.d(this, "isAppOpsPermittedManageOngoingCalls: uid=%d, pkg=%s, res=%d", uid,
+                    callingPackage, result);
+            return result == PermissionManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            Log.e(this, e,
+                    "isAppOpsPermittedManageOngoingCalls: exception checking permission for "
+                            + "uid=%d, pkg=%s",
+                    uid, callingPackage);
+            return false;
+        }
     }
 
     private void sendCrashedInCallServiceNotification(String packageName, UserHandle userHandle) {
@@ -3640,7 +3715,16 @@ public class InCallController extends CallsManagerListenerBase implements
 
             UserManager userManager = mContext.createContextAsUser(currentUser, 0)
                             .getSystemService(UserManager.class);
-            boolean isCurrentUserAdmin = userManager.isAdminUser();
+            boolean isCurrentUserAdmin = true;
+            boolean isQuietModeEnabled = false;
+            if (userManager != null) {
+                try {
+                    isCurrentUserAdmin = userManager.isAdminUser();
+                    isQuietModeEnabled = userManager.isQuietModeEnabled(userFromCall);
+                } catch (Exception e) {
+                    Log.w(this, "getUserFromCall: Exception querying userManager: %s", e);
+                }
+            }
 
             // Emergency call should never be blocked, so if the user associated with the target
             // phone account handle user is in quiet mode, use the current user for the ecall.
@@ -3648,7 +3732,7 @@ public class InCallController extends CallsManagerListenerBase implements
             // sims (i.e. work sim), where the associated user would be the target phone account
             // handle user.
             if ((call.isEmergencyCall() || call.isInECBM())
-                    && (userManager.isQuietModeEnabled(userFromCall)
+                    && (isQuietModeEnabled
                     // We should also account for secondary/guest users where the profile may not
                     // necessarily be paused.
                     || !isCurrentUserAdmin)) {
@@ -3766,9 +3850,6 @@ public class InCallController extends CallsManagerListenerBase implements
      * audio style updates from being sent at the end of the call.
      */
     private boolean shouldSkipUpdateIcs() {
-        if (!com.android.internal.telecom.flags.Flags.skipAudioUpdateToIcs()) {
-            return false;
-        }
         Collection<Call> calls = mCallsManager.getCalls();
         boolean allCallsAreDisconnected = true;
         for (Call call : calls) {

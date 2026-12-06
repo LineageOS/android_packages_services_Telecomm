@@ -29,6 +29,7 @@ import static org.junit.Assume.assumeNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -125,12 +126,12 @@ public class RingerTest extends TelecomTestCase {
     // VibrationEffectProxy mock invocation.
     private static final VibrationEffect URI_VIBRATION_EFFECT =
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
-    private static final VibrationEffect EXPECTED_SIMPLE_VIBRATION_PATTERN =
-            VibrationEffect.createWaveform(
-                    new long[] {0, 1000, 1000}, new int[] {0, 255, 0}, 1);
-    private static final VibrationEffect EXPECTED_PULSE_VIBRATION_PATTERN =
-            VibrationEffect.createWaveform(
-                    Ringer.PULSE_PATTERN, Ringer.PULSE_AMPLITUDE, 5);
+
+    private static final int MOCK_VIBRATION_DURATION_ID = 10001;
+    private static final int MOCK_RINGER_DURATION_ID = 10002;
+    private static final int MOCK_STARTING_VOLUME_ID = 10003;
+    private static final int MOCK_ENDING_VOLUME_ID = 10004;
+    private static final float EPSILON = 1e-6f;
 
     @Mock InCallTonePlayer.Factory mockPlayerFactory;
     @Mock SystemSettingsUtil mockSystemSettingsUtil;
@@ -195,6 +196,22 @@ public class RingerTest extends TelecomTestCase {
         when(mockCall2.getTargetPhoneAccount()).thenReturn(PA_HANDLE);
         when(mCallConnectedIndicatorSettings.isCallConnectedVibrationEnabled()).thenReturn(false);
         when(mContext.getResources()).thenReturn(mMockResources);
+
+        Resources fixtureResources = mComponentContextFixture.getTestDouble().getResources();
+        doReturn(MOCK_VIBRATION_DURATION_ID).when(fixtureResources).getIdentifier(
+                eq("ramping_ringtone_vibration_duration"), eq("integer"), anyString());
+        doReturn(MOCK_RINGER_DURATION_ID).when(fixtureResources).getIdentifier(
+                eq("ramping_ringtone_ringer_duration"), eq("integer"), anyString());
+        doReturn(MOCK_STARTING_VOLUME_ID).when(fixtureResources).getIdentifier(
+                eq("ramping_ringtone_starting_volume"), eq("dimen"), anyString());
+        doReturn(MOCK_ENDING_VOLUME_ID).when(fixtureResources).getIdentifier(
+                eq("ramping_ringtone_ending_volume"), eq("dimen"), anyString());
+
+        doReturn(5000).when(fixtureResources).getInteger(MOCK_VIBRATION_DURATION_ID);
+        doReturn(10000).when(fixtureResources).getInteger(MOCK_RINGER_DURATION_ID);
+        doReturn(0.0f).when(fixtureResources).getFloat(MOCK_STARTING_VOLUME_ID);
+        doReturn(1.0f).when(fixtureResources).getFloat(MOCK_ENDING_VOLUME_ID);
+
         // Set BT active state in tests to ensure that we do not end up blocking tests for 1 sec
         // waiting for BT to connect in unit tests by default.
         asyncRingtonePlayer.updateBtActiveState(true);
@@ -227,145 +244,6 @@ public class RingerTest extends TelecomTestCase {
     }
 
 
-
-    @SmallTest
-    @Test
-    public void testSimpleVibrationPrecedesValidSupportedDefaultRingVibrationOverride()
-            throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ true);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testDefaultRingVibrationOverrideNotUsedWhenFeatureIsDisabled()
-            throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(false);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <waveform-effect>
-                            <waveform-entry durationMs="100" amplitude="0"/>
-                            <repeating>
-                                <waveform-entry durationMs="500" amplitude="default"/>
-                                <waveform-entry durationMs="700" amplitude="0"/>
-                            </repeating>
-                        </waveform-effect>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_PULSE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    @Ignore("b/469781444")
-    public void testValidSupportedRepeatingDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <waveform-effect>
-                            <waveform-entry durationMs="100" amplitude="0"/>
-                            <repeating>
-                                <waveform-entry durationMs="500" amplitude="default"/>
-                                <waveform-entry durationMs="700" amplitude="0"/>
-                            </repeating>
-                        </waveform-effect>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(
-                VibrationEffect.createWaveform(new long[]{100, 500, 700}, /* repeat= */ 1),
-                mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    @Ignore("b/469781444")
-    public void testValidSupportedNonRepeatingDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(
-                VibrationEffect.createPredefined(EFFECT_CLICK)
-                        .applyRepeatingIndefinitely(true, 1000),
-                mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testValidButUnsupportedDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                """
-                    <vibration-effect>
-                        <predefined-effect name="click"/>
-                    </vibration-effect>
-                """,
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(
-                eq(VibrationEffect.createPredefined(EFFECT_CLICK)))).thenReturn(false);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testInvalidDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                /* defaultVibrationContent= */ "bad serialization",
-                /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
-
-    @SmallTest
-    @Test
-    public void testEmptyDefaultRingVibrationOverride() throws Exception {
-        when(mFeatureFlags.useDeviceProvidedSerializedRingerVibration()).thenReturn(true);
-        mockVibrationResourceValues(
-                /* defaultVibrationContent= */ "", /* useSimpleVibration= */ false);
-        when(mockVibratorInfo.areVibrationFeaturesSupported(any())).thenReturn(true);
-
-        createRingerUnderTest();
-
-        assertEquals(EXPECTED_SIMPLE_VIBRATION_PATTERN, mRingerUnderTest.mDefaultVibrationEffect);
-    }
 
     @SmallTest
     @Test
@@ -1183,16 +1061,6 @@ public class RingerTest extends TelecomTestCase {
         return mockRingtone;
     }
 
-    private void mockVibrationResourceValues(
-            String defaultVibrationContent, boolean useSimpleVibration) {
-        when(mMockResources.getBoolean(anyInt())).thenReturn(useSimpleVibration);
-        int mockVibrationResId = Resources.getSystem().getIdentifier(
-                "default_ringtone_vibration_effect", "raw", "android");
-        when(mMockResources.openRawResource(mockVibrationResId)).thenReturn(
-                new ByteArrayInputStream(defaultVibrationContent.getBytes(
-                        StandardCharsets.UTF_8)));
-    }
-
     @Test
     public void testIsRinging_RingerAttributesNull() {
         mRingerUnderTest.stopRinging();
@@ -1269,5 +1137,65 @@ public class RingerTest extends TelecomTestCase {
         // Verify that getRingtone was called with hapticChannelsMuted = false
         verify(mockRingtoneFactory, atLeastOnce())
                 .getRingtone(any(Call.class), any(), eq(false));
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags.FLAG_CUSTOMIZABLE_RAMPING_RINGER)
+    public void testCustomRampingRinger() throws Exception {
+        Ringtone mockRingtone = ensureRingtoneMocked();
+        when(mockAudioManager.getStreamVolume(AudioManager.STREAM_RING)).thenReturn(100);
+
+        // Stub custom values
+        int customVibeDuration = 2000;
+        int customRingerDuration = 4000;
+        float customStartVolume = 0.2f;
+        float customEndVolume = 0.8f;
+
+        Resources fixtureResources = mComponentContextFixture.getTestDouble().getResources();
+        doReturn(customVibeDuration).when(fixtureResources).getInteger(MOCK_VIBRATION_DURATION_ID);
+        doReturn(customRingerDuration).when(fixtureResources).getInteger(MOCK_RINGER_DURATION_ID);
+        doReturn(customStartVolume).when(fixtureResources).getFloat(MOCK_STARTING_VOLUME_ID);
+        doReturn(customEndVolume).when(fixtureResources).getFloat(MOCK_ENDING_VOLUME_ID);
+
+        // Re-create ringer to read new values
+        createRingerUnderTest();
+
+        ensureRingerIsAudible();
+        enableRampingRinger();
+        enableVibrationWhenRinging();
+
+        assertTrue(startRingingAndWaitForAsync(mockCall2, false));
+
+        org.mockito.ArgumentCaptor<VolumeShaper.Configuration> configCaptor =
+                org.mockito.ArgumentCaptor.forClass(VolumeShaper.Configuration.class);
+        verify(mockRingtoneFactory, atLeastOnce())
+                .getRingtone(any(Call.class), configCaptor.capture(), anyBoolean());
+
+        VolumeShaper.Configuration capturedConfig = configCaptor.getValue();
+        assertNotNull(capturedConfig);
+
+        // Verify duration (vibe + ringer)
+        assertEquals(customVibeDuration + customRingerDuration, capturedConfig.getDuration());
+
+        // Verify curve
+        float[] times = capturedConfig.getTimes();
+        float[] volumes = capturedConfig.getVolumes();
+
+        assertEquals(4, times.length);
+        assertEquals(4, volumes.length);
+
+        // Expected times: [0.0, silencePoint, silencePoint + EPSILON, 1.0]
+        float expectedSilencePoint = (float) customVibeDuration / (customVibeDuration + customRingerDuration);
+        assertEquals(0.0f, times[0], EPSILON);
+        assertEquals(expectedSilencePoint, times[1], EPSILON);
+        assertEquals(expectedSilencePoint + EPSILON, times[2], EPSILON);
+        assertEquals(1.0f, times[3], EPSILON);
+
+        // Expected volumes: [0.0, 0.0, customStartVolume, customEndVolume]
+        assertEquals(0.0f, volumes[0], EPSILON);
+        assertEquals(0.0f, volumes[1], EPSILON);
+        assertEquals(customStartVolume, volumes[2], EPSILON);
+        assertEquals(customEndVolume, volumes[3], EPSILON);
     }
 }

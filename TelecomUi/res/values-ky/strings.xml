@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Номер кошуу"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> бөгөттөн чыгарылсынбы?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Бөгөттөн чыгаруу"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> дегенди бөгөттөн чыгаруу"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Төмөнкү номерден келген чалуулар менен SMS билдирүүлөрдү бөгөттөө"</string>
     <string name="block_button" msgid="2455086271060345610">"Бөгөттөө"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Бөгөттөлгөн номерлерди түзмөктүн ээси гана көрүп жана башкара алат."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Эгер чалып баштасаңыз, <xliff:g id="OTHER_APP">%1$s</xliff:g> колдонмосундагы чалууңуз аяктайт."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> аркылуу чалынбайт. Чалууну башка дарекке багыттоочу колдонмону колдонуп көрүңүз же жардам алуу үчүн иштеп чыгуучу менен байланышыңыз."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Шашылыш чалуу аткарылды"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Чалууларды башка телефон номерине багыттайсызбы?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Коопсуздук жана купуялык"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Эгер чалууларды багыттасаңыз, кирүүчү чалуулар автоматтык түрдө башка телефон номерине багытталат"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Эгер кимдир бирөө бул номерди терүүнү суранса, ал кесепчилик болушу мүмкүн"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Алдамчылар коопсуздук коддорун уурдоо жана аккаунттарды басып алуу үчүн чалууларды башка номерге багыттоону колдонушат"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Чалууларды багыттоо"</string>
 </resources>

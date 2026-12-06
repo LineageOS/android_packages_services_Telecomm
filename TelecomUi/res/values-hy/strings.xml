@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Ավելացնել համար"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Արգելահանե՞լ <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> համարը։"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Արգելահանել"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Արգելաբացել <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> համարը"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Արգելափակել զանգերն ու հաղորդագրությունները այս համարից"</string>
     <string name="block_button" msgid="2455086271060345610">"Արգելափակել"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Միայն սարքի սեփականատերը կարող է դիտել և կառավարել արգելափակված համարները։"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Այս զանգը կատարելու դեպքում <xliff:g id="OTHER_APP">%1$s</xliff:g> հավելվածի ընթացիկ զանգը կընդհատվի"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Զանգը չի կարող կատարվել <xliff:g id="OTHER_APP">%1$s</xliff:g> հավելվածով։ Օգտագործեք զանգի վերահասցեավորման մեկ այլ հավելված կամ կապվեք մշակողի հետ՝ օգնություն ստանալու համար։"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Կատարվեց շտապ կանչ"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Վերահասցեավորե՞լ ձեր զանգերը մեկ այլ հեռախոսահամարի"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Անվտանգություն և գաղտնիություն"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Եթե վերահասցեավորեք ձեր զանգերը, մուտքային զանգերն ավտոմատ կվերահասցեավորվեն մեկ այլ հեռախոսահամարի"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Եթե ձեզ խնդրել են հավաքել այս համարը, հավանաբար դա խաբեություն է"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Խաբեբաներն օգտագործում են զանգի վերահասցեավորումը՝ անվտանգության կոդեր գողանալու և հաշիվների հասանելիություն ստանալու համար"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Վերահասցեավորել զանգերը"</string>
 </resources>

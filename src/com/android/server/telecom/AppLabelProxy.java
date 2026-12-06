@@ -19,7 +19,7 @@ package com.android.server.telecom;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import com.android.server.telecom.flags.FeatureFlags;
+import com.android.internal.telecom.flags.Flags;
 import android.os.UserHandle;
 import android.telecom.Log;
 
@@ -38,15 +38,15 @@ public interface AppLabelProxy {
          * @param packageName package name to look up.
          */
         public static CharSequence getAppLabel(Context context, UserHandle userHandle,
-                String packageName, FeatureFlags featureFlags) {
+                String packageName) {
             try {
-                if (featureFlags.telecomAppLabelProxyHsumAware()){
+                if (Flags.telecomAppLabelProxyHsumAwareModule()){
                     Context userContext = context.createContextAsUser(userHandle, 0 /* flags */);
                     PackageManager userPackageManager = userContext.getPackageManager();
                     if (userPackageManager == null) {
-                        Log.w(LOG_TAG, "Could not determine app label since PackageManager is "
-                                + "null. Package name is %s", packageName);
-                        return null;
+                        Log.w(LOG_TAG, "Could not get PackageManager for user %s, pkg %s. "
+                                + "Falling back to package name.", userHandle, packageName);
+                        return packageName;
                     }
                     ApplicationInfo info = userPackageManager.getApplicationInfo(packageName, 0);
                     CharSequence result = userPackageManager.getApplicationLabel(info);
@@ -62,10 +62,14 @@ public interface AppLabelProxy {
                     return result;
                 }
             } catch (PackageManager.NameNotFoundException nnfe) {
-                Log.w(LOG_TAG, "Could not determine app label. Package name is %s", packageName);
+                Log.w(LOG_TAG, "App label not found for package %s: %s", packageName, nnfe);
             }
-
-            return null;
+            if (Flags.telecomAppLabelProxyHsumAwareModule()) {
+                // Fallback to package name if label cannot be determined
+                return packageName;
+            } else {
+                return null;
+            }
         }
     }
 

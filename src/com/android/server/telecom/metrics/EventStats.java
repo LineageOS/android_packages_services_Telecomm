@@ -59,6 +59,8 @@ public class EventStats extends TelecomPulledAtom {
             .TELECOM_EVENT_STATS__EVENT__EVENT_LOG_VOIP_CALL_OUTGOING_VIDEO;
     public static final int ID_CALL_BACK = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT__EVENT_CALL_BACK;
+    public static final int ID_CALL_FORWARDING_CONFIRMATION_DIALOG = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT__EVENT_CALL_FORWARDING_CONFIRMATION_DIALOG;
 
     public static final int CAUSE_UNKNOWN = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CAUSE_UNKNOWN;
@@ -87,14 +89,25 @@ public class EventStats extends TelecomPulledAtom {
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_LOG_OPT_IN;
     public static final int CAUSE_CALL_LOG_OPT_IN_EXCLUDED = TelecomStatsLog
             .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_LOG_OPT_IN_EXCLUDED;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_SHOWN = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_SHOWN;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_OK = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_OK;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_CANCEL = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_CANCEL;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_DISMISSED = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_DISMISSED;
+    public static final int CAUSE_CALL_FORWARDING_DIALOG_UNKNOWN = TelecomStatsLog
+            .TELECOM_EVENT_STATS__EVENT_CAUSE__CALL_FORWARDING_DIALOG_UNKNOWN;
 
     private static final String TAG = EventStats.class.getSimpleName();
     private static final String FILE_NAME = "event_stats";
-    private Map<CriticalEvent, Integer> mEventStatsMap;
+    private Map<CriticalEvent, Integer> mEventStatsMap = new HashMap<>();
 
     public EventStats(@NonNull Context context, @NonNull Looper looper,
-                      boolean isTestMode) {
-        super(context, looper, isTestMode);
+                      boolean isTestMode, boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -111,10 +124,11 @@ public class EventStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.telecomEventStats.length != 0) {
+        if (mPulledAtoms.telecomEventStats != null && mPulledAtoms.telecomEventStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomEventStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
-                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount())));
+                            v.getEvent(), v.getUid(), v.getEventCause(), v.getCount(),
+                            v.getIsGoogleModule())));
             mEventStatsMap.clear();
             onAggregate();
         }
@@ -124,13 +138,12 @@ public class EventStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.telecomEventStats != null) {
-            mEventStatsMap = new HashMap<>();
             for (PulledAtomsClass.TelecomEventStats v : mPulledAtoms.telecomEventStats) {
                 mEventStatsMap.put(new CriticalEvent(v.getEvent(), v.getUid(),
                         v.getEventCause()), v.getCount());
             }
-            mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getTelecomEventStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -151,6 +164,7 @@ public class EventStats extends TelecomPulledAtom {
             mPulledAtoms.telecomEventStats[index[0]].setUid(k.mUid);
             mPulledAtoms.telecomEventStats[index[0]].setEventCause(k.mCause);
             mPulledAtoms.telecomEventStats[index[0]].setCount(v);
+            mPulledAtoms.telecomEventStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);
@@ -191,7 +205,8 @@ public class EventStats extends TelecomPulledAtom {
             ID_LOG_VOIP_CALL_INCOMING_VIDEO,
             ID_LOG_VOIP_CALL_OUTGOING_VOICE,
             ID_LOG_VOIP_CALL_OUTGOING_VIDEO,
-            ID_CALL_BACK
+            ID_CALL_BACK,
+            ID_CALL_FORWARDING_CONFIRMATION_DIALOG
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface EventId {
@@ -210,7 +225,12 @@ public class EventStats extends TelecomPulledAtom {
             CAUSE_CALL_TRANSACTION_OPERATION_TIMED_OUT,
             CAUSE_CALL_LOG_OPT_OUT,
             CAUSE_CALL_LOG_OPT_IN,
-            CAUSE_CALL_LOG_OPT_IN_EXCLUDED
+            CAUSE_CALL_LOG_OPT_IN_EXCLUDED,
+            CAUSE_CALL_FORWARDING_DIALOG_SHOWN,
+            CAUSE_CALL_FORWARDING_DIALOG_OK,
+            CAUSE_CALL_FORWARDING_DIALOG_CANCEL,
+            CAUSE_CALL_FORWARDING_DIALOG_DISMISSED,
+            CAUSE_CALL_FORWARDING_DIALOG_UNKNOWN
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface CauseId {

@@ -38,6 +38,15 @@
             <item type="string" name="local_voicemail_package_name" />
             <item type="bool" name="decline_sends_to_local_voicemail" />
             <item type="string" name="config_audio_parameter_key_crs_volume" />
+            <item type="string" name="config_crs_speech_mute_param" />
+            <item type="string" name="config_crs_speech_unmute_param" />
+            <item type="string" name="config_crs_mode_off_param" />
+            <item type="string" name="config_crs_mode_on_param" />
+            <item type="string" name="config_oem_call_screening_package" />
+            <item type="integer" name="ramping_ringtone_vibration_duration" />
+            <item type="integer" name="ramping_ringtone_ringer_duration" />
+            <item type="dimen" name="ramping_ringtone_starting_volume" />
+            <item type="dimen" name="ramping_ringtone_ending_volume" />
         </policy>
     </overlayable>
 </resources>

@@ -98,6 +98,10 @@ public class VideoProviderTest extends TelecomSystemTest {
         super.setUp();
         mContext = mComponentContextFixture.getTestDouble().getApplicationContext();
         mAppOpsManager = (AppOpsManager) mContext.getSystemService(Context.APP_OPS_SERVICE);
+
+        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
+                anyString());
+
         mConnectionServiceFixtureA.mConnectionServiceDelegate.mCapabilities
                 |= Connection.CAPABILITY_SUPPORTS_VT_LOCAL_BIDIRECTIONAL;
         mCallIds = startAndMakeActiveOutgoingCall(
@@ -125,15 +129,12 @@ public class VideoProviderTest extends TelecomSystemTest {
         mVerificationLock = new CountDownLatch(1);
         mTelecomSystem.getCallsManager().waitOnHandlers();
 
-        doNothing().when(mContext).enforcePermission(anyString(), anyInt(), anyInt(), anyString());
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager).noteOp(anyInt(), anyInt(),
-                anyString());
-
     }
 
     @Override
     @After
     public void tearDown() throws Exception {
+        mComponentContextFixture.resetDynamicBehaviors();
         super.tearDown();
     }
 
@@ -183,9 +184,10 @@ public class VideoProviderTest extends TelecomSystemTest {
         // Wait until the callback has been received before performing verification.
         doAnswer(mVerification).when(mVideoCallCallback).onCallSessionEvent(anyInt());
 
-        // ensure permission check fails.
-        doThrow(new SecurityException()).when(mContext)
-                .enforcePermission(anyString(), anyInt(), anyInt(), anyString());
+        // ensure permission check fails thread-safely.
+        mComponentContextFixture.setPermissionException(
+                android.Manifest.permission.CAMERA,
+                new SecurityException("Mocked Camera Permission Failure"));
 
         // Set the target SDK version to to > N-MR1.
         mVideoCallImpl.setTargetSdkVersion(Build.VERSION_CODES.CUR_DEVELOPMENT);
@@ -212,7 +214,7 @@ public class VideoProviderTest extends TelecomSystemTest {
         // Wait until the callback has been received before performing verification.
         doAnswer(mVerification).when(mVideoCallCallback).onCallSessionEvent(anyInt());
 
-        // ensure app ops check failsatest Basic.
+        // ensure app ops check fails.
         doReturn(AppOpsManager.MODE_ERRORED).when(mAppOpsManager).noteOp(anyString(), anyInt(),
                 anyString());
 
@@ -300,9 +302,10 @@ public class VideoProviderTest extends TelecomSystemTest {
         // Wait until the callback has been received before performing verification.
         doAnswer(mVerification).when(mVideoCallCallback).onCallSessionEvent(anyInt());
 
-        // ensure permission check fails.
-        doThrow(new SecurityException()).when(mContext)
-                .enforcePermission(anyString(), anyInt(), anyInt(), anyString());
+        // ensure permission check fails thread-safely.
+        mComponentContextFixture.setPermissionException(
+                android.Manifest.permission.CAMERA,
+                new SecurityException("Mocked Camera Permission Failure"));
 
         // Make a request to null the camera; we expect the permission check won't happen.
         mVideoCall.setCamera(null);

@@ -51,6 +51,7 @@ public class ParcelableCallUtils {
     static {
         EXTRA_KEYS_TO_SANITIZE = new ArrayList<>();
         EXTRA_KEYS_TO_SANITIZE.add(android.telecom.Connection.EXTRA_SIP_INVITE);
+        EXTRA_KEYS_TO_SANITIZE.add(android.telecom.Connection.EXTRA_TELEMETRY_ID);
     }
 
     /**
@@ -319,6 +320,7 @@ public class ParcelableCallUtils {
                 .setContactPhotoUri(contactPhotoUri)
                 .setAssociatedUser(call.getAssociatedUser())
                 .setAudioProcessingUseCase(call.getAudioProcessingUseCase())
+                .setTelemetryId(call.getTelemetryId())
                 .createParcelableCall();
     }
 
@@ -649,7 +651,10 @@ public class ParcelableCallUtils {
         android.telecom.Call.Details.PROPERTY_CROSS_SIM,
 
         Connection.PROPERTY_REMOTELY_HOSTED,
-        android.telecom.Call.Details.PROPERTY_REMOTELY_HOSTED
+        android.telecom.Call.Details.PROPERTY_REMOTELY_HOSTED,
+
+        Connection.PROPERTY_IS_TETHERED_CALL,
+        android.telecom.Call.Details.PROPERTY_IS_TETHERED_CALL
     };
 
     private static int convertConnectionToCallProperties(int connectionProperties) {

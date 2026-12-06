@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Raqamni kiritish"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> raqami blokdan chiqarilsinmi?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Blokdan chiqarish"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Blokdan chiqarish: <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Quyidagi raqamdan chaqiruv va SMS xabarlarni bloklash"</string>
     <string name="block_button" msgid="2455086271060345610">"Bloklash"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Faqat qurilma egasi bloklangan raqamlarni koʻrishi va boshqarishi mumkin."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Bu chaqiruvni amalga oshirsangiz, <xliff:g id="OTHER_APP">%1$s</xliff:g> orqali chaqiruv tugatiladi."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Chaqiruvlar uchun <xliff:g id="OTHER_APP">%1$s</xliff:g> ilovasidan foydalanish imkonsiz. Chaqiruvlarni uzatish uchun boshqa ilovadan foydalaning yoki yordam uchun ishlab chiquvchiga murojaat qiling."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Favqulodda chaqiruv qilindi"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Chaqiruvlar boshqa telefon raqamiga uzatilsinmi?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Xavfsizlik va maxfiylik"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Chaqiruvlarni uzatsangiz, kiruvchi chaqiruvlar boshqa telefon raqamiga avtomatik uzatiladi"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Kimdir sizdan bu raqamni terishni soʻrasa, bu tovlamachilik boʻlishi mumkin"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Firibgarlar xavfsizlik kodlarini oʻgʻirlash va hisoblarni egallab olish uchun chaqiruvni uzatishdan foydalanadi"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Chaqiruvlarni uzatish"</string>
 </resources>

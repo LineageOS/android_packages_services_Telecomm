@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Bæta númeri við"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Taka <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> af bannlista?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Opna á"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Taka <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> af bannlista"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Loka fyrir símtöl og skilaboð frá"</string>
     <string name="block_button" msgid="2455086271060345610">"Loka á"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Aðeins eigandi tækisins getur skoðað og stjórnað númerum á bannlista."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Ef þú hringir mun símtalinu í <xliff:g id="OTHER_APP">%1$s</xliff:g> ljúka."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Ekki er hægt að hringja símtal með <xliff:g id="OTHER_APP">%1$s</xliff:g>. Prófaðu að nota annað símtalaforrit eða hafðu samband við þróunaraðila til að fá aðstoð."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Neyðarsímtal var hringt"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Viltu framsenda símtöl í annað símanúmer?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Öryggi og persónuvernd"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ef þú framsendir símtöl eru móttekin símtöl sjálfkrafa send áfram í annað símanúmer"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Ef einhver bað þig um að hringja í þetta númer er líklegt að um svindl sé að ræða"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Svindlarar nota símtalsflutning til að stela öryggiskóðum og taka yfir reikninga"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Framsenda símtöl"</string>
 </resources>

@@ -83,6 +83,7 @@ import android.permission.PermissionManager;
 import android.provider.BlockedNumbersManager;
 import android.telecom.ConnectionService;
 import android.telecom.InCallService;
+import android.telecom.LocalVoicemailService;
 import android.telecom.Log;
 import android.telecom.TelecomManager;
 import android.telephony.CarrierConfigManager;
@@ -95,6 +96,7 @@ import android.view.accessibility.AccessibilityManager;
 
 import com.android.internal.telecom.IConnectionService;
 import com.android.internal.telecom.IInCallService;
+import com.android.internal.telecom.ILocalVoicemailService;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import com.google.common.collect.ArrayListMultimap;
@@ -129,6 +131,10 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
     public PowerExemptionManager getPowerExemptionManager() {
         return mPowerExemptionManager;
+    }
+
+    public Context getUnspywrappedApplicationContext() {
+        return mApplicationContext;
     }
 
     public class FakeApplicationContext extends MockContext {
@@ -547,12 +553,18 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
         @Override
         public void enforceCallingOrSelfPermission(String permission, String message) {
-            // Don't bother enforcing anything in mock.
+            RuntimeException exception = mPermissionExceptions.get(permission);
+            if (exception != null) {
+                throw exception;
+            }
         }
 
         @Override
         public void enforcePermission(String permission, int pid, int uid, String message) {
-            // By default, don't enforce anything in mock.
+            RuntimeException exception = mPermissionExceptions.get(permission);
+            if (exception != null) {
+                throw exception;
+            }
         }
 
         @Override
@@ -591,6 +603,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
             when(info.getType()).thenReturn(type);
             when(info.getAddress()).thenReturn(address);
             when(info.isSink()).thenReturn(true);
+            when(info.toString()).thenReturn(
+                    String.format("AudioDeviceInfo: type: %d, address: %s", type, address));
             return info;
         }
 
@@ -707,6 +721,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
     private final Map<ComponentName, ActivityInfo> mActivityInfoByComponentName = new HashMap<>();
     private final Map<IInterface, ComponentName> mComponentNameByService = new HashMap<>();
     private final Map<ServiceConnection, IInterface> mServiceByServiceConnection = new HashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, RuntimeException>
+            mPermissionExceptions = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final Context mContext =
             new MockContext() {
@@ -788,6 +804,8 @@ public class ComponentContextFixture implements TestFixture<Context> {
                 (int) (mDisplayMetrics.density * DisplayMetrics.DENSITY_DEFAULT);
         mResourceConfiguration.setLocale(Locale.TAIWAN);
 
+        doReturn(mSubscriptionManager).when(mSubscriptionManager).createForAllUserProfiles();
+
         // TODO: Move into actual tests
         doReturn(false).when(mAudioManager).isWiredHeadsetOn();
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
@@ -797,6 +815,9 @@ public class ComponentContextFixture implements TestFixture<Context> {
                 .when(mAudioManager)
                 .abandonAudioFocusRequest(any());
         doReturn(mAudioModeSession).when(mAudioManager).createAudioModeSession(any(), any(), any());
+        doReturn(true).when(mAudioManager).isScoManagedByAudio();
+
+
 
         doAnswer(
                         new Answer<List<ResolveInfo>>() {
@@ -900,6 +921,9 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
         when(mUserManager.getSerialNumberForUser(any(UserHandle.class))).thenReturn(-1L);
         when(mUserManager.isAdminUser()).thenReturn(true);
+        when(mUserManager.getUserHandles(anyBoolean())).thenReturn(new ArrayList<>());
+        when(mUserManager.isUserRunning(any(UserHandle.class))).thenReturn(true);
+        when(mUserManager.isUserUnlocked(any(UserHandle.class))).thenReturn(true);
 
         doReturn(null)
                 .when(mApplicationContextSpy)
@@ -933,6 +957,15 @@ public class ComponentContextFixture implements TestFixture<Context> {
         addService(ConnectionService.SERVICE_INTERFACE, componentName, service);
         ServiceInfo serviceInfo = new ServiceInfo();
         serviceInfo.permission = android.Manifest.permission.BIND_CONNECTION_SERVICE;
+        serviceInfo.packageName = componentName.getPackageName();
+        serviceInfo.name = componentName.getClassName();
+        mServiceInfoByComponentName.put(componentName, serviceInfo);
+    }
+
+    public void addLocalVoicemailService(ComponentName componentName,
+            ILocalVoicemailService service) {
+        addService(LocalVoicemailService.SERVICE_INTERFACE, componentName, service);
+        ServiceInfo serviceInfo = new ServiceInfo();
         serviceInfo.packageName = componentName.getPackageName();
         serviceInfo.name = componentName.getClassName();
         mServiceInfoByComponentName.put(componentName, serviceInfo);
@@ -1006,6 +1039,10 @@ public class ComponentContextFixture implements TestFixture<Context> {
         when(mResources.getFloat(eq(id))).thenReturn(value);
     }
 
+    public void putIntegerResource(int id, int value) {
+        when(mResources.getInteger(eq(id))).thenReturn(value);
+    }
+
     public void putBooleanResource(int id, boolean value) {
         when(mResources.getBoolean(eq(id))).thenReturn(value);
     }
@@ -1065,6 +1102,18 @@ public class ComponentContextFixture implements TestFixture<Context> {
 
     public TelephonyRegistryManager getTelephonyRegistryManager() {
         return mTelephonyRegistryManager;
+    }
+
+    public void setPermissionException(String permission, RuntimeException exception) {
+        mPermissionExceptions.put(permission, exception);
+    }
+
+    public void removePermissionException(String permission) {
+        mPermissionExceptions.remove(permission);
+    }
+
+    public void resetDynamicBehaviors() {
+        mPermissionExceptions.clear();
     }
 
     /**

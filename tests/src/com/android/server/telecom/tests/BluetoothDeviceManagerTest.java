@@ -23,6 +23,7 @@ import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_BASELINE_R
 import static com.android.server.telecom.CallAudioRouteController.INCLUDE_BLUETOOTH_IN_BASELINE;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -115,6 +116,8 @@ public class BluetoothDeviceManagerTest extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.ashaRingerVibrateFix())
+                .thenReturn(false);
 
         device1 = makeBluetoothDevice("00:00:00:00:00:01");
         // hearing aid
@@ -137,6 +140,7 @@ public class BluetoothDeviceManagerTest extends TelecomTestCase {
         when(mCallAudioState.getRoute()).thenReturn(CallAudioState.ROUTE_EARPIECE);
 
         mockAudioManager = mContext.getSystemService(AudioManager.class);
+        when(mockAudioManager.isScoManagedByAudio()).thenReturn(true);
         mExecutor = mContext.getMainExecutor();
 
         ArgumentCaptor<BluetoothProfile.ServiceListener> serviceCaptor =
@@ -772,11 +776,47 @@ public class BluetoothDeviceManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testInBandRingingEnabledForAshaDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.ashaRingerVibrateFix())
+                .thenReturn(true);
+        receiverUnderTest.onReceive(mContext,
+                buildConnectionActionIntent(BluetoothHearingAid.STATE_CONNECTED, device2,
+                        BluetoothDeviceManager.DEVICE_TYPE_HEARING_AID));
+        assertEquals(1, mBluetoothDeviceManager.getNumConnectedDevices());
+        assertTrue(mBluetoothDeviceManager.isInbandRingEnabled(
+                AudioRoute.TYPE_BLUETOOTH_HA, device2));
+    }
+
+    @SmallTest
+    @Test
+    public void testInBandRingingDisabledForAshaDevice_whenFlagOff() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.ashaRingerVibrateFix())
+                .thenReturn(false);
+        receiverUnderTest.onReceive(mContext,
+                buildConnectionActionIntent(BluetoothHearingAid.STATE_CONNECTED, device2,
+                        BluetoothDeviceManager.DEVICE_TYPE_HEARING_AID));
+        assertEquals(1, mBluetoothDeviceManager.getNumConnectedDevices());
+        assertFalse(mBluetoothDeviceManager.isInbandRingEnabled(
+                AudioRoute.TYPE_BLUETOOTH_HA, device2));
+    }
+
+    @SmallTest
+    @Test
     public void testRegisterLeAudioCallbackWithPostpone() {
         reset(mBluetoothLeAudio);
         serviceListenerUnderTest.onServiceConnected(BluetoothProfile.LE_AUDIO,
                         (BluetoothProfile) mBluetoothLeAudio);
         verify(mExecutor, times(1)).execute(any());
+    }
+
+    @SmallTest
+    @Test
+    public void testIsBluetoothAvailableUsingCallAudioRouteController() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.checkHfpForBtAvailable())
+                .thenReturn(true);
+        when(mCallAudioRouteController.isHfpDeviceAvailable()).thenReturn(true);
+        BluetoothRouteManager routeManager = new BluetoothRouteManager(mBluetoothDeviceManager);
+        assertTrue(routeManager.isBluetoothAvailable());
     }
 
     private AudioDeviceInfo createMockAudioDeviceInfo(String address, int audioType) {

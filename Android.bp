@@ -3,12 +3,18 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-genrule {
-    name: "statslog-telecom-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module telecom" +
-        " --javaPackage com.android.server.telecom --javaClass TelecomStatsLog",
-    out: ["com/android/server/telecom/TelecomStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-telecom",
+    module_name: "telecom",
+    package_name: "com.android.server.telecom",
+    class_name: "TelecomStatsLog",
+    libs: ["framework-statsd.stubs.module_lib"],
+    sdk_version: "system_server_current",
+    min_sdk_version: "36",
+    apex_available: [
+        "com.android.telephonycore",
+        "//apex_available:platform",
+    ],
 }
 
 filegroup {
@@ -204,8 +210,10 @@ java_library {
 
 java_library {
     name: "telecom-proto",
+    static_libs: [
+        "statslog-telecom",
+    ],
     srcs: [
-        ":statslog-telecom-java-gen",
         "proto/**/*.proto",
     ],
     libs: [
@@ -251,7 +259,6 @@ android_library {
     srcs: [
         "src/**/*.java",
         "legacy-src/com/android/server/telecom/components/TelecomService.java", // This is needed for the platform path.
-        ":statslog-telecom-java-gen",
         "proto/**/*.proto",
         ":framework-telecom-aidl-internal-sources",
         ":framework-telecom-aidl-export-sources",
@@ -273,6 +280,7 @@ android_library {
         "modules-utils-handlerexecutor",
         "modules-utils-list-slice",
         "telecom_module_bugfix_flags-java",
+        "statslog-telecom",
     ],
     libs: [
         "framework-telecom.impl",
@@ -300,6 +308,12 @@ android_app {
         "shim/src/com/android/server/telecom/components/UserCallActivity.java",
         "src/com/android/server/telecom/components/TelecomService.java",
         ":telecom-service-init-sources",
+        "src/com/android/server/telecom/LegacyQuickResponseProvider.java",
+        "src/com/android/server/telecom/QuickResponseUtils.java",
+    ],
+    static_libs: [
+        "telecom_module_bugfix_flags-java",
+        "telecom-resource-id-lib",
     ],
     libs: [
         "framework-annotations-lib",
@@ -352,6 +366,9 @@ android_app {
         "androidx.core_core",
         "shared-telecom-lib",
         "telecom-strings", // All strings and translations
+        "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
+        "SettingsLibSettingsTheme",
     ],
     libs: [
         "framework-telecom.stubs.module_lib",
@@ -409,6 +426,7 @@ android_library {
     static_libs: [
         "telecom-resource-id-lib",
         "telecom_flags_core_java_lib",
+        "telecom_module_bugfix_flags-java",
     ],
     libs: [
         "framework-annotations-lib",
@@ -483,6 +501,7 @@ android_test {
     defaults: ["telecom_ut_mainline_jarjar_default"],
     static_libs: [
         "TelecomLib",
+        "telecom_flags_core_java_lib",
         "android-ex-camera2",
         "flag-junit",
         "guava",

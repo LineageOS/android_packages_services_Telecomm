@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"ເພີ່ມເບີ"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"ຍົກເລີກການບລັອກ <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> ບໍ?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"ຍົກເລີກການບລັອກ"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"ປົດບລັອກ <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"ບລັອກການໂທ ແລະ ຂໍ້ຄວາມຈາກ"</string>
     <string name="block_button" msgid="2455086271060345610">"ບລັອກ"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"ມີພຽງເຈົ້າຂອງອຸປະກອນເທົ່ານັ້ນທີ່ສາມາດເບິ່ງ ແລະ ຈັດການເບີທີ່ຖືກບລັອກ."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"ການໂທອອກນີ້ຈະວາງສາຍຂອງທ່ານໃນ <xliff:g id="OTHER_APP">%1$s</xliff:g>."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ຈະບໍ່ຮອງຮັບການໂທອອກ. ລອງໃຊ້ແອັບການປ່ຽນເສັ້ນທາງການໂທອື່ນ ຫຼື ຕິດຕໍ່ນັກພັດທະນາເພື່ອຂໍຄວາມຊ່ວຍເຫຼືອ."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ໂທສຸກເສີນແລ້ວ"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ໂອນສາຍຂອງທ່ານໄປຫາເບີໂທລະສັບອື່ນບໍ?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ຄວາມປອດໄພ ແລະ ຄວາມເປັນສ່ວນຕົວ"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ຫາກທ່ານໂອນສາຍຂອງທ່ານ, ລະບົບຈະປ່ຽນເສັ້ນທາງສາຍໂທເຂົ້າໄປຫາເບີໂທລະສັບອື່ນໂດຍອັດຕະໂນມັດ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"ຫາກມີຄົນຂໍໃຫ້ທ່ານໂທຫາເບີນີ້, ກໍອາດເປັນສະແກມ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"ສະແກມເມີໃຊ້ການໂອນສາຍເພື່ອລັກລະຫັດຄວາມປອດໄພ ແລະ ເຂົ້າຄວບຄຸມບັນຊີ"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"ໂອນສາຍ"</string>
 </resources>

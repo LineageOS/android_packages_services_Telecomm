@@ -17,25 +17,22 @@
 package com.android.server.telecom.tests;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNotNull;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -50,10 +47,10 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
 import android.telephony.DisconnectCause;
-import android.telephony.TelephonyManager;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.DefaultDialerCache;
@@ -69,14 +66,21 @@ import com.android.server.telecom.flags.FeatureFlags;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+
 @RunWith(JUnit4.class)
 public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
+
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final Uri TEST_URI = Uri.parse("tel:16505551212");
 
     @Mock private CallsManager mCallsManager;
@@ -89,7 +93,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
     @Mock private DefaultDialerCache mDefaultDialerCache;
     @Mock private FeatureFlags mFeatureFlags;
 
-    @Mock private MmiUtils mMmiUtils;
+    private MmiUtils mMmiUtils;
     private PhoneNumberUtilsAdapter mPhoneNumberUtilsAdapter;
 
     @Override
@@ -108,6 +112,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
             any(PhoneAccountHandle.class))).thenReturn(mPhoneAccount);
         when(mPhoneAccount.isSelfManaged()).thenReturn(true);
         when(mSystemStateHelper.isCarModeOrProjectionActive()).thenReturn(false);
+        mMmiUtils = new MmiUtils();
         mPhoneNumberUtilsAdapter = new PhoneNumberUtilsAdapterImpl(mContext);
     }
 
@@ -248,8 +253,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testDangerousMmiCodeWithNonDefaultDialer() {
-        Uri handle = Uri.parse("tel:*21*1234567#");
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         String ui_package_string = "sample_string_1";
@@ -282,8 +286,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testDangerousMmiCodeWithLeadingSpacesAndNonDefaultDialer() {
-        Uri handleWithSpace = Uri.parse("tel: *21*1234567#");
-        doReturn(true).when(mMmiUtils).isDangerousMmiOrVerticalCode(any());
+        Uri handleWithSpace = Uri.fromParts("tel", " *21*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handleWithSpace);
 
         String ui_package_string = "sample_string_1";
@@ -316,8 +319,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
     @Test
     public void testNonDangerousMmiCodeWithNonDefaultDialer() {
-        Uri handle = Uri.parse("tel:*12*1234567#");
-        doReturn(false).when(mMmiUtils).isDangerousMmiOrVerticalCode(handle);
+        Uri handle = Uri.fromParts("tel", "*12*1234567#", null);
         Intent intent = new Intent(Intent.ACTION_CALL, handle);
 
         String ui_package_string = "sample_string_1";
@@ -334,6 +336,61 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
 
         int result = processIntent(intent, false).disconnectCause;
         assertEquals(DisconnectCause.NOT_DISCONNECTED, result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testDangerousMmiCodeWithDefaultDialer_showCallForwardingConfirmationDialog() {
+        Uri handle = Uri.fromParts("tel", "*21*1234567#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertTrue(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testDangerousVerticalCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.parse("tel:*77");
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testDeactivateMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "#21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testInterrogateMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "*#21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CALL_FORWARDING_CONFIRMATION_DIALOG_ENABLED)
+    public void testErasureMmiCodeWithDefaultDialer_noDialogShown() {
+        Uri handle = Uri.fromParts("tel", "##21#", null);
+        Intent intent = new Intent(Intent.ACTION_CALL, handle);
+
+        boolean result = processIntent(intent, true).showCallForwardingConfirmationDialog;
+
+        assertFalse(result);
     }
 
     @SmallTest
@@ -408,7 +465,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         if (expectedAdditionalExtras != null) {
             expectedExtras.putAll(expectedAdditionalExtras);
         }
-        verifyBroadcastSent(handle.getSchemeSpecificPart(), expectedExtras);
+        verifyBroadcastSent(expectedExtras);
     }
 
     /**
@@ -453,26 +510,6 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         assertEquals(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND, capturedIntent.getFlags());
     }
 
-    private void regularCallTestHelper(Intent intent,
-            Bundle expectedAdditionalExtras) {
-        Uri handle = intent.getData();
-        int videoState = VideoProfile.STATE_BIDIRECTIONAL;
-        boolean isSpeakerphoneOn = true;
-        intent.putExtra(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, isSpeakerphoneOn);
-        intent.putExtra(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, videoState);
-
-        NewOutgoingCallIntentBroadcaster.CallDisposition callDisposition = processIntent(
-            intent, true);
-        assertEquals(true, callDisposition.requestRedirection);
-        assertEquals(DisconnectCause.NOT_DISCONNECTED, callDisposition.disconnectCause);
-
-        Bundle expectedExtras = createNumberExtras(handle.getSchemeSpecificPart());
-        if (expectedAdditionalExtras != null) {
-            expectedExtras.putAll(expectedAdditionalExtras);
-        }
-        verifyBroadcastSent(handle.getSchemeSpecificPart(), expectedExtras);
-    }
-
     private Intent buildIntent(Uri handle, String action, Bundle extras) {
         Intent i = new Intent(action, handle);
         if (extras != null) {
@@ -493,7 +530,7 @@ public class NewOutgoingCallIntentBroadcasterTest extends TelecomTestCase {
         return cd;
     }
 
-    private void verifyBroadcastSent(String number, Bundle expectedExtras) {
+    private void verifyBroadcastSent(Bundle expectedExtras) {
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
 
         verify(mContext).sendBroadcastAsUser(

@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Szám hozzáadása"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Feloldja a következő szám letiltását: <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Letiltás feloldása"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> feloldása"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"A következő számról érkező hívások és SMS-ek letiltása:"</string>
     <string name="block_button" msgid="2455086271060345610">"Letiltás"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Csak az eszköz tulajdonosa nézheti meg és kezelheti a letiltott számokat."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Ha hívást indít, azzal megszakítja a(z) <xliff:g id="OTHER_APP">%1$s</xliff:g>-hívást."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"A(z) <xliff:g id="OTHER_APP">%1$s</xliff:g> nem tudja elindítani a hívást. Használjon másik hívásátirányítási alkalmazást, vagy forduljon az alkalmazás fejlesztőjéhez."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Segélyhívás indítva"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Átirányítja a hívásait másik telefonszámra?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Biztonság és adatvédelem"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Ha beállítja a hívásai átirányítását, a bejövő hívásokat a rendszer automatikusan átirányítja egy másik telefonszámra"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Ha valaki arra kérte, hogy tárcsázza ezt a számot, valószínűleg átverésről van szó"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"A csalók a hívásátirányítást használják a biztonsági kódok ellopására és a fiókok átvételére"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Hívások átirányítása"</string>
 </resources>

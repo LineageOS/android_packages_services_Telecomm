@@ -172,7 +172,8 @@ public class ConnectionServiceFocusManager {
 
     public static final Set<Integer> PRIORITY_FOCUS_CALL_STATE
             = Set.of(CallState.ACTIVE, CallState.CONNECTING, CallState.DIALING,
-            CallState.AUDIO_PROCESSING, CallState.RINGING);
+            CallState.AUDIO_PROCESSING, CallState.RINGING, CallState.ANSWERED,
+            CallState.SIMULATED_RINGING, CallState.PULLING);
 
     private static final int MSG_REQUEST_FOCUS = 1;
     private static final int MSG_RELEASE_CONNECTION_FOCUS = 2;
@@ -459,17 +460,7 @@ public class ConnectionServiceFocusManager {
         // The ConnectionService can call onConnectionServiceFocusReleased even if it's not the
         // current focus connection service, nothing will be changed in this case.
         if (Objects.equals(mCurrentFocus, connectionServiceFocus)) {
-            mEventHandler.removeMessages(MSG_RELEASE_FOCUS_TIMEOUT);
-            ConnectionServiceFocus newCSF = null;
-            if (mCurrentFocusRequest != null) {
-                newCSF = mCurrentFocusRequest.call.getConnectionServiceWrapper();
-            }
-            updateConnectionServiceFocus(newCSF);
-            updateCurrentFocusCall();
-            if (mCurrentFocusRequest != null) {
-                onRequestFocusDone(mCurrentFocusRequest);
-                mCurrentFocusRequest = null;
-            }
+            processReleasedFocusTransition();
         }
     }
 
@@ -485,8 +476,26 @@ public class ConnectionServiceFocusManager {
     private void handleConnectionServiceDeath(ConnectionServiceFocus connectionServiceFocus) {
         Log.d(this, "handleConnectionServiceDeath %s", connectionServiceFocus);
         if (Objects.equals(connectionServiceFocus, mCurrentFocus)) {
-            updateConnectionServiceFocus(null);
-            updateCurrentFocusCall();
+            if (com.android.internal.telecom.flags.Flags.transitionFocusOnDeath()) {
+                processReleasedFocusTransition();
+            } else {
+                updateConnectionServiceFocus(null);
+                updateCurrentFocusCall();
+            }
+        }
+    }
+
+    private void processReleasedFocusTransition() {
+        mEventHandler.removeMessages(MSG_RELEASE_FOCUS_TIMEOUT);
+        ConnectionServiceFocus newCSF = null;
+        if (mCurrentFocusRequest != null) {
+            newCSF = mCurrentFocusRequest.call.getConnectionServiceWrapper();
+        }
+        updateConnectionServiceFocus(newCSF);
+        updateCurrentFocusCall();
+        if (mCurrentFocusRequest != null) {
+            onRequestFocusDone(mCurrentFocusRequest);
+            mCurrentFocusRequest = null;
         }
     }
 

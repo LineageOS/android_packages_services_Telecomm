@@ -45,7 +45,9 @@ final class TtyManager implements WiredHeadsetManager.Listener {
 
         TelephonyManager tm = (TelephonyManager)
                 mContext.getSystemService(Context.TELEPHONY_SERVICE);
-        mPreferredTtyMode =  tm.getCurrentTtyMode();
+        if (isTtySupported()) {
+          mPreferredTtyMode =  tm.getCurrentTtyMode();
+        }
 
         IntentFilter intentFilter = new IntentFilter(
                 TelecomManager.ACTION_TTY_PREFERRED_MODE_CHANGED);

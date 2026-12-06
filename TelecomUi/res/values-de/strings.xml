@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Nummer hinzufügen"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Blockierung von <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> aufheben?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Blockierung aufheben"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Blockierung von <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> aufheben"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Anrufe und SMS blockieren von"</string>
     <string name="block_button" msgid="2455086271060345610">"Blockieren"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Nur der Geräteeigentümer kann blockierte Nummern sehen und verwalten."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Durch diesen Anruf wird der Anruf in <xliff:g id="OTHER_APP">%1$s</xliff:g> beendet."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Anruf kann nicht mit <xliff:g id="OTHER_APP">%1$s</xliff:g> getätigt werden. Bitte verwende eine andere App zur Anrufweiterleitung oder wende dich an den Entwickler, um Hilfe zu erhalten."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Notruf abgesetzt"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Anrufe an eine andere Telefonnummer weiterleiten?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sicherheit &amp; Datenschutz"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Wenn du deine Anrufe weiterleitest, werden eingehende Anrufe automatisch an eine andere Telefonnummer umgeleitet"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Wenn dich jemand gebeten hat, diese Nummer einzugeben, handelt es sich wahrscheinlich um Betrug"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Betrüger verwenden die Anrufweiterleitung, um Sicherheitscodes zu stehlen und Konten zu übernehmen"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Anrufe weiterleiten"</string>
 </resources>

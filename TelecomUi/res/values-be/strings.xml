@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Дадаць нумар"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Разблакіраваць нумар <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Разблакіраваць"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Разблакіраваць <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Блакіраваць выклікі і SMS ад"</string>
     <string name="block_button" msgid="2455086271060345610">"Заблакіраваць"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Толькі ўладальнік прылады можа праглядаць блакіраваныя нумары і кіраваць імі."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Калі зрабіць гэты выклік, ваш выклік праз праграму <xliff:g id="OTHER_APP">%1$s</xliff:g> скончыцца."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Не ўдалося зрабіць выклік праз праграму <xliff:g id="OTHER_APP">%1$s</xliff:g>. Скарыстайце іншую праграму для перанакіравання выклікаў або звярніцеся да распрацоўшчыка па дапамогу."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Зроблены экстранны выклік"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Пераадрасоўваць выклікі на іншы нумар тэлефона?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Бяспека і прыватнасць"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Калі вы пераадрасуеце выклікі, уваходныя выклікі будуць аўтаматычна перанакіроўвацца на іншы нумар тэлефона"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Калі вас папрасілі набраць гэты нумар, хутчэй за ўсё, гэта махлярства"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Махляры выкарыстоўваюць пераадрасацыю выкліку, каб скрасці коды бяспекі і захапіць кантроль над уліковымі запісамі"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Пераадрасаваць выклікі"</string>
 </resources>

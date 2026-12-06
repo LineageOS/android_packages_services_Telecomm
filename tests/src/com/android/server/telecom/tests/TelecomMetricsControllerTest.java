@@ -81,7 +81,8 @@ public class TelecomMetricsControllerTest extends TelecomTestCase {
         super.setUp();
         mHandlerThread = new HandlerThread("TelecomMetricsControllerTest");
         mHandlerThread.start();
-        mTelecomMetricsController = TelecomMetricsController.make(mContext, mHandlerThread);
+        mTelecomMetricsController = TelecomMetricsController.make(
+                mContext, mHandlerThread, "com.google.android.telecom");
         assertThat(mTelecomMetricsController).isNotNull();
         setUpStats();
     }
@@ -227,6 +228,22 @@ public class TelecomMetricsControllerTest extends TelecomTestCase {
         mTelecomMetricsController.setTestMode(false);
 
         assertThat(mTelecomMetricsController.getStats()).isEmpty();
+    }
+
+    @Test
+    public void testMakeWithGooglePackage() {
+        TelecomMetricsController controller = TelecomMetricsController.make(
+                mContext, mHandlerThread, "com.google.android.telecom");
+        assertThat(controller).isNotNull();
+        assertThat(controller.isGoogleModule()).isTrue();
+    }
+
+    @Test
+    public void testMakeWithNonGooglePackage() {
+        TelecomMetricsController controller = TelecomMetricsController.make(
+                mContext, mHandlerThread, "com.android.server.telecom");
+        assertThat(controller).isNotNull();
+        assertThat(controller.isGoogleModule()).isFalse();
     }
 
     private void setUpStats() {

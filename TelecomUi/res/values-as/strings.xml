@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"নম্বৰ যোগ কৰক"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>ক অৱৰোধৰ পৰা আঁতৰাবনে?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"অৱৰোধৰ পৰা আঁতৰাওক"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>ক অৱৰোধৰ পৰা আঁতৰাওক"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"এই নম্বৰৰ পৰা কল আৰু পাঠ বাৰ্তা অৱৰোধ কৰক"</string>
     <string name="block_button" msgid="2455086271060345610">"অৱৰোধ কৰক"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"কেৱল ডিভাইচটোৰ গৰাকীয়েহে অৱৰোধ কৰা নম্বৰসমূহ চাব আৰু পৰিচালনা কৰিব পাৰে।"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"এই কলটো কৰিলে আপোনাৰ <xliff:g id="OTHER_APP">%1$s</xliff:g>ৰ কলটোৰ অন্ত পৰিব।"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>এ কলটো কৰিব পৰা নাই। বেলেগ এটা কল ৰিডাইৰেক্ট কৰা এপ্ ব্যৱহাৰ কৰি চাওক বা বিকাশকৰ্তাৰ সৈতে যোগাযোগ কৰক।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"জৰুৰীকালীন কল ম\'ড"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"আপোনাৰ কলসমূহ অন্য এটা ফ’ন নম্বৰলৈ ফৰৱাৰ্ড কৰিবনে?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"সুৰক্ষা আৰু গোপনীয়তা"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"যদি আপুনি আপোনাৰ কলসমূহ ফৰৱাৰ্ড কৰে, অন্তৰ্গামী কলসমূহ স্বয়ংক্ৰিয়ভাৱে অন্য এটা ফ’ন নম্বৰলৈ ৰিডাইৰেক্ট কৰা হ’ব"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"যদি কোনোবাই আপোনাক এই নম্বৰটো ডায়েল কৰিবলৈ কৈছে, তেন্তে সম্ভৱতঃ সেয়া এটা স্কেম"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"স্কেমাৰসকলে সুৰক্ষা ক’ড চুৰি কৰিবলৈ আৰু একাউণ্টৰ নিয়ন্ত্ৰণ নিজৰ অধীনলৈ আনিবলৈ কল ফৰৱাৰ্ড কৰাৰ সুবিধাটো ব্যৱহাৰ কৰে"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"কল ফৰৱাৰ্ড কৰক"</string>
 </resources>

@@ -43,6 +43,7 @@ public final class PhoneStateBroadcaster extends CallsManagerListenerBase {
     private final CallsManager mCallsManager;
     private final TelephonyRegistryManager mRegistry;
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
+    private final com.android.internal.telephony.flags.FeatureFlags mTelephonyFeatureFlags;
     private int mCurrentState = TelephonyManager.CALL_STATE_IDLE;
     // TODO(b/469251875): This constant is hidden in SubscriptionManager.
     // Redefined locally to remove hidden API dependency.
@@ -52,8 +53,10 @@ public final class PhoneStateBroadcaster extends CallsManagerListenerBase {
      * And update the SDK check to the final version number.
      */
     @SuppressLint("NewApi")
-    public PhoneStateBroadcaster(CallsManager callsManager) {
+    public PhoneStateBroadcaster(CallsManager callsManager,
+            com.android.internal.telephony.flags.FeatureFlags telephonyFlags) {
         mCallsManager = callsManager;
+        mTelephonyFeatureFlags = telephonyFlags;
         mRegistry = callsManager.getContext().getSystemService(TelephonyRegistryManager.class);
         if (mRegistry == null) {
             Log.w(this, "TelephonyRegistry is null");
@@ -182,6 +185,10 @@ public final class PhoneStateBroadcaster extends CallsManagerListenerBase {
                 subscriptionId = tm.getSubscriptionId(call.getTargetPhoneAccount());
                 SubscriptionManager subscriptionManager =
                         mCallsManager.getContext().getSystemService(SubscriptionManager.class);
+                if (mTelephonyFeatureFlags.workProfileApiSplit()
+                        && mTelephonyFeatureFlags.enforceSubscriptionUserFilter()) {
+                    subscriptionManager = subscriptionManager.createForAllUserProfiles();
+                }
                 simSlotIndex = DEFAULT_PHONE_INDEX;
                 if (subscriptionManager != null) {
                     SubscriptionInfo subInfo =

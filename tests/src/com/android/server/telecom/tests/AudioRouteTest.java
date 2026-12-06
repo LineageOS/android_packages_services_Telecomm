@@ -56,6 +56,7 @@ public class AudioRouteTest extends TelecomTestCase {
         expectedMappings.put(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioRoute.TYPE_SPEAKER);
         expectedMappings.put(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioRoute.TYPE_WIRED);
         expectedMappings.put(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioRoute.TYPE_WIRED);
+        expectedMappings.put(AudioDeviceInfo.TYPE_AUX_LINE, AudioRoute.TYPE_WIRED);
         expectedMappings.put(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioRoute.TYPE_BLUETOOTH_SCO);
         expectedMappings.put(AudioDeviceInfo.TYPE_USB_DEVICE, AudioRoute.TYPE_WIRED);
         expectedMappings.put(AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioRoute.TYPE_WIRED);

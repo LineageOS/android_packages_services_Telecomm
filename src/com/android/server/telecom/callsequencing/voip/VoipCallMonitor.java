@@ -135,10 +135,7 @@ public class VoipCallMonitor extends CallsManagerListenerBase {
 
         int callingPid = getCallingPackagePid(call);
         int callingUid = getCallingPackageUid(call);
-        if (Flags.voipBackgroundActivityLaunchFix()
-                && (isTransactional(call)
-                || (com.android.internal.telecom.flags.Flags.connectionServiceBal()
-                && call.isSelfManaged()))) {
+        if (isTransactional(call) || call.isSelfManaged()) {
             // Both SM and transactional calls use a voipapp listener because both need the BAL
             // workaround.
             call.addInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
@@ -163,9 +160,7 @@ public class VoipCallMonitor extends CallsManagerListenerBase {
         if (!isTransactional(call) || handle == null) {
             return;
         }
-        if (Flags.voipBackgroundActivityLaunchFix()) {
-            call.removeInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
-        }
+        call.removeInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
         Set<Call> ongoingCalls = mAccountHandleToCallMap
                 .computeIfAbsent(handle, k -> new HashSet<>());
         ongoingCalls.remove(call);

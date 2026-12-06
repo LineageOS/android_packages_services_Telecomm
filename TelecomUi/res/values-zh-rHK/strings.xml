@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"新增電話號碼"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"要解除封鎖 <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> 嗎？"</string>
     <string name="unblock_button" msgid="2085988753097438725">"解除封鎖"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"將 <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> 解除封鎖"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"封鎖下列號碼的來電和短訊："</string>
     <string name="block_button" msgid="2455086271060345610">"封鎖"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"只有裝置擁有者可查看和管理已封鎖的號碼。"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"如果撥打此電話，您的 <xliff:g id="OTHER_APP">%1$s</xliff:g> 通話將會結束。"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g>無法撥打電話。建議您使用其他通話轉駁應用程式，或向開發人員求助。"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"已撥緊急電話"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"要將來電轉駁至其他電話號碼嗎？"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"安全性和私隱權"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"如果你轉駁來電，來電將自動轉駁至其他電話號碼"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"如果有人要求你撥打此號碼，很可能是詐騙"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"騙徒會使用來電轉駁功能盜取安全碼並接管帳戶"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"轉駁來電"</string>
 </resources>

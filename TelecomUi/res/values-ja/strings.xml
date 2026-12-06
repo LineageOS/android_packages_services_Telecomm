@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"番号を追加"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> のブロックを解除しますか？"</string>
     <string name="unblock_button" msgid="2085988753097438725">"ブロックを解除"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> のブロックを解除"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"次の発信元からの通話とテキスト メッセージをブロック"</string>
     <string name="block_button" msgid="2455086271060345610">"ブロック"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"ブロックした番号を表示、管理できるのはデバイスの所有者のみです。"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"この通話を発信すると、<xliff:g id="OTHER_APP">%1$s</xliff:g> の通話が終了します。"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> から通話を発信することができません。別の通話転送アプリを使用するか、デベロッパーに問い合わせてみてください。"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"緊急通報"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"通話を別の電話番号に転送しますか？"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"セキュリティとプライバシー"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"通話を転送すると、着信が別の電話番号に自動的にリダイレクトされます"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"誰かにこの番号に電話するよう求められた場合は、詐欺の可能性があります"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"詐欺師は電話の転送を使用してセキュリティ コードを盗み、アカウントを乗っ取ります"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"通話の転送"</string>
 </resources>

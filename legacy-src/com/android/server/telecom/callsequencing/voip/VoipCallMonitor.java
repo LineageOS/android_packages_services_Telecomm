@@ -122,9 +122,7 @@ public class VoipCallMonitor extends CallsManagerListenerBase {
         }
         int callingPid = getCallingPackagePid(call);
         int callingUid = getCallingPackageUid(call);
-        if (Flags.voipBackgroundActivityLaunchFix()) {
-            call.addInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
-        }
+        call.addInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
         Set<Call> ongoingCalls = mAccountHandleToCallMap
                 .computeIfAbsent(handle, k -> new HashSet<>());
         if (ongoingCalls.isEmpty()) {
@@ -140,9 +138,7 @@ public class VoipCallMonitor extends CallsManagerListenerBase {
         if (!isTransactional(call) || handle == null) {
             return;
         }
-        if (Flags.voipBackgroundActivityLaunchFix()) {
-            call.removeInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
-        }
+        call.removeInCallServiceToVoipAppListener(mInCallServiceActionListenerImpl);
         Set<Call> ongoingCalls = mAccountHandleToCallMap
                 .computeIfAbsent(handle, k -> new HashSet<>());
         ongoingCalls.remove(call);

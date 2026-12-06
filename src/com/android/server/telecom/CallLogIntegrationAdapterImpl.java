@@ -37,13 +37,13 @@ import androidx.annotation.VisibleForTesting;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -76,15 +76,15 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter 
     // added or removed) for apps registering the ACTION_CALL_BACK intent. We use this caching
     // mechanism to lazily update the SharedPreferences for each user only when Settings queries
     // for the list via the overridden getter method.
-    private final Map<UserHandle, Set<String>> mPackagesToAdd = new HashMap<>();
-    private final Map<UserHandle, Set<String>> mPackagesToRemove = new HashMap<>();
+    private final Map<UserHandle, Set<String>> mPackagesToAdd = new ConcurrentHashMap<>();
+    private final Map<UserHandle, Set<String>> mPackagesToRemove = new ConcurrentHashMap<>();
     // Needed to synchronize access to the above maps. Note that using a concurrent DS like
     // ConcurrentHashMap does not guarantee the atomicity of the operations being performed in
     // getSupportedVoipCallLogIntegrationPackages and setVoipPackageCallLogIntegrationEnabled. We
     // also don't need to use a concurrent DS on top of a lock as it adds unnecessary overhead and
     // adds confusion as to why both practices are being implemented.
     private final Object mLock = new Object();
-    private final Executor mExecutor = Executors.newSingleThreadExecutor();
+    private final Executor mExecutor;
     private final FeatureFlags mFeatureFlags;
 
     /**
@@ -110,31 +110,59 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter 
             }
             final UserHandle userHandle = UserHandle.getUserHandleForUid(uid);
 
-            // Check that the package received supports the callback intent before adding it to
-            // corresponding maps to signal that an update is needed. We may also need to see if the
-            // package is stored in our internal cache in the case that the application was
-            // uninstalled.
-            boolean containsCachedPackage = mEnabledPackageStates.containsKey(userHandle)
-                    && mEnabledPackageStates.get(userHandle).containsKey(packageName);
-            if (doesPackageSupportCallback(packageName, userHandle) || containsCachedPackage) {
-                synchronized (mLock) {
-                    Log.i(TAG, "VoIP package %s changed for user %s with intent %s", packageName,
-                            userHandle, intent.getAction());
-                    if (Intent.ACTION_PACKAGE_ADDED.equals(intent.getAction())) {
-                        mPackagesToAdd.putIfAbsent(userHandle, new HashSet<>());
-                        mPackagesToAdd.get(userHandle).add(packageName);
-                    } else if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())) {
-                        mPackagesToRemove.putIfAbsent(userHandle, new HashSet<>());
-                        mPackagesToRemove.get(userHandle).add(packageName);
-                        removeLogEntries(mContext, packageName, userHandle, mExecutor);
+            mExecutor.execute(() -> {
+                    boolean isPackageRelevant =
+                            doesPackageSupportCallback(packageName, userHandle);
+                    synchronized (mLock) {
+                        // Check that the package received supports the callback intent
+                        // before adding it
+                        // to corresponding maps to signal that an update is needed. We
+                        // may also need to
+                        // see if the package is stored in our internal cache in the
+                        // case that the
+                        // application was uninstalled.
+                        boolean containsCachedPackage =
+                                mEnabledPackageStates.containsKey(userHandle)
+                                        && mEnabledPackageStates.get(userHandle)
+                                                .containsKey(packageName);
+
+                        if (isPackageRelevant || containsCachedPackage) {
+                            Log.i(TAG, "VoIP package %s changed for user %s with intent %s",
+                                    packageName, userHandle, action);
+                            if (Intent.ACTION_PACKAGE_ADDED.equals(action)) {
+                                mPackagesToAdd.putIfAbsent(userHandle, new HashSet<>());
+                                mPackagesToAdd.get(userHandle).add(packageName);
+                            } else if (Intent.ACTION_PACKAGE_REMOVED.equals(action)) {
+                                boolean isReplacing = intent.getBooleanExtra(
+                                        Intent.EXTRA_REPLACING, false);
+                                boolean isUserInitiated = intent.getBooleanExtra(
+                                        Intent.EXTRA_USER_INITIATED, false);
+                                boolean isDataRemoved = intent.getBooleanExtra(
+                                        Intent.EXTRA_DATA_REMOVED, false);
+                                if (!isReplacing && (isUserInitiated || isDataRemoved)) {
+                                    mPackagesToRemove.putIfAbsent(
+                                            userHandle, new HashSet<>());
+                                    mPackagesToRemove.get(userHandle).add(packageName);
+                                    removeLogEntries(
+                                            mContext, packageName, userHandle, mExecutor);
+                                } else {
+                                    Log.i(TAG, "VoIP package %s removal ignored (isReplacing=%b,"
+                                            + " isUserInitiated=%b, isDataRemoved=%b)",
+                                            packageName, isReplacing, isUserInitiated,
+                                            isDataRemoved);
+                                }
+                            }
+                        }
+                        // Log outside the if block to ensure it's always logged if not
+                        // relevant.
+                        if (!isPackageRelevant && !containsCachedPackage) {
+                            Log.d(TAG, "Ignoring package change for %s as it is not a"
+                                    + " relevant VoIP app.", packageName);
+                        }
                     }
+                });
                 }
-            } else {
-                Log.d(TAG, "Ignoring package change for %s as it is not a relevant VoIP app.",
-                        packageName);
-            }
-        }
-    };
+            };
 
     /**
      * Checks if a given package has registered a broadcast receiver for
@@ -176,16 +204,31 @@ public class CallLogIntegrationAdapterImpl implements CallLogIntegrationAdapter 
     }
 
     public CallLogIntegrationAdapterImpl(Context context, FeatureFlags featureFlags) {
+        this(context, featureFlags, Executors.newSingleThreadExecutor());
+    }
+
+    @VisibleForTesting
+    public CallLogIntegrationAdapterImpl(
+            Context context, FeatureFlags featureFlags, Executor executor) {
         mContext = context;
         mFeatureFlags = featureFlags;
+        mExecutor = executor;
         registerPackageChangeReceiver();
-        initCallLogPreferencesForRunningUsers();
+        mExecutor.execute(() -> {
+            initCallLogPreferencesForRunningUsers();
+        });
     }
 
     public void initCallLogPreferencesForRunningUsers() {
         // Populate the initial cache with all the running users
         UserManager userManager = mContext.getSystemService(UserManager.class);
+        if (userManager == null) {
+            return;
+        }
         List<UserHandle> runningUsers = userManager.getUserHandles(true /* excludeDying */);
+        if (runningUsers == null) {
+            return;
+        }
         for (UserHandle user: runningUsers) {
             // This will create the internal map from the SharedPreferences for the user and also
             // notify apps, upon init, for disabled prefs.

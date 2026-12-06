@@ -19,6 +19,7 @@ package com.android.server.telecom;
 import android.content.Context;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -37,6 +38,17 @@ import com.android.server.telecom.flags.FeatureFlags;
  * changes.
  */
 public class DtmfLocalTonePlayer {
+    /**
+     * Call extra used to suppress local DTMF audio feedback so that the user does not hear
+     * audible tone beeps when an automated in-call service transmits DTMF tones.
+     *
+     * Note: This is a temporary workaround for the 26Q4 release and should be removed in 27Q2
+     * when a formal platform API is introduced.
+     */
+    @VisibleForTesting
+    public static final String EXTRA_SILENCE_LOCAL_DTMF_TONES =
+            "android.telecom.extra.SILENCE_LOCAL_DTMF_TONES";
+
     @VisibleForTesting
     public static final int DEFAULT_VOLUME = 80;
     public static class ToneGeneratorProxy {
@@ -178,8 +190,20 @@ public class DtmfLocalTonePlayer {
             return;
         }
 
+        if (isLocalDtmfSilenced(call)) {
+            Log.i(this, "playTone: local DTMF tone suppressed via extra for call %s",
+                    call.getId());
+            return;
+        }
+
+        Log.d(this, "playTone: playing local DTMF tone for call %s", call.getId());
         getHandler().sendMessage(
                 getHandler().obtainMessage(EVENT_PLAY_TONE, (int) c, 0, Log.createSubsession()));
+    }
+
+    private boolean isLocalDtmfSilenced(Call call) {
+        Bundle extras = call.getExtras();
+        return extras != null && extras.getBoolean(EXTRA_SILENCE_LOCAL_DTMF_TONES, false);
     }
 
     /**

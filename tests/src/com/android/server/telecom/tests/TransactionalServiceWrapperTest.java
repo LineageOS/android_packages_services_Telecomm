@@ -49,7 +49,6 @@ import android.telecom.VideoProfile;
 
 import com.android.internal.telecom.ICallControl;
 import com.android.internal.telecom.ICallEventCallback;
-import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallStreamingController;
 import com.android.server.telecom.CallsManager;
@@ -106,7 +105,6 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
     @Mock private TransactionalServiceRepository mRepository;
     @Mock private ConnectionServiceFocusManager.ConnectionServiceFocusListener
             mConnSvrFocusListener;
-    @Mock private AnomalyReporterAdapter mAnomalyReporterAdapter;
     @Mock private IBinder mIBinder;
     @Mock private ResultReceiver mMockResultReceiver;
     @Mock private CallStreamingController mCallStreamingController;
@@ -125,6 +123,8 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
                 .thenReturn(mCallsManagerCallSequencingAdapter);
         Mockito.when(mCallsManager.getCallStreamingController())
                 .thenReturn(mCallStreamingController);
+        Mockito.when(mTransactionManager.addTransaction(any(), any()))
+                .thenReturn(CompletableFuture.completedFuture(true));
 
         Mockito.doAnswer(invocation -> {
             Object[] args = invocation.getArguments();
@@ -137,7 +137,7 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
 
         mTransactionalServiceWrapper = new TransactionalServiceWrapper(mCallEventCallback,
                 mCallsManager, SERVICE_HANDLE, mMockCall1, mRepository, mTransactionManager,
-                mFeatureFlags, mAnomalyReporterAdapter);
+                mFeatureFlags);
     }
 
     @Override
@@ -151,7 +151,7 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
         TransactionalServiceWrapper service =
                 new TransactionalServiceWrapper(mCallEventCallback,
                         mCallsManager, SERVICE_HANDLE, mMockCall1, mRepository,
-                        mTransactionManager, mFeatureFlags, mAnomalyReporterAdapter);
+                        mTransactionManager, mFeatureFlags);
 
         assertEquals(SERVICE_HANDLE, service.getPhoneAccountHandle());
         assertEquals(1, service.getNumberOfTrackedCalls());
@@ -162,7 +162,7 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
         TransactionalServiceWrapper service =
                 new TransactionalServiceWrapper(mCallEventCallback,
                         mCallsManager, SERVICE_HANDLE, mMockCall1, mRepository,
-                        mTransactionManager, mFeatureFlags, mAnomalyReporterAdapter);
+                        mTransactionManager, mFeatureFlags);
 
         assertEquals(1, service.getNumberOfTrackedCalls());
         service.trackCall(mMockCall2);
@@ -463,9 +463,5 @@ public class TransactionalServiceWrapperTest extends TelecomTestCase {
         verify(mTransactionManager, never()).addTransaction(any(), any());
         // Verify the callback receives an error
         verify(mMockResultReceiver).send(eq(CODE_CALL_IS_NOT_BEING_TRACKED), any(Bundle.class));
-        // Verify an anomaly is reported
-        verify(mAnomalyReporterAdapter).reportAnomaly(
-                eq(TransactionalServiceWrapper.CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_UUID),
-                eq(TransactionalServiceWrapper.CALL_IS_NO_LONGER_BEING_TRACKED_ERROR_MSG));
     }
 }

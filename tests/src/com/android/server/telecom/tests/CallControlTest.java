@@ -18,20 +18,28 @@ package com.android.server.telecom.tests;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.content.ComponentName;
 import android.os.OutcomeReceiver;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.CallControl;
 import android.telecom.CallException;
+import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 
 import com.android.internal.telecom.ClientTransactionalServiceRepository;
 import com.android.internal.telecom.ICallControl;
+import com.android.internal.telecom.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -39,6 +47,7 @@ import org.mockito.MockitoAnnotations;
 import java.util.UUID;
 
 public class CallControlTest extends TelecomTestCase {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Mock private ICallControl mICallControl;
     private static final String CALL_ID_1 = UUID.randomUUID().toString();
 
@@ -59,5 +68,25 @@ public class CallControlTest extends TelecomTestCase {
     public void testGetCallId() {
         CallControl control = new CallControl(CALL_ID_1, mICallControl);
         assertEquals(CALL_ID_1, control.getCallId().toString());
+    }
+
+    @Mock private OutcomeReceiver<Void, CallException> mOutcomeReceiver;
+
+    @Test
+    @DisableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testDisconnectWithError_flagDisabled_throwsException() {
+        CallControl control = new CallControl(CALL_ID_1, mICallControl);
+        assertThrows(IllegalArgumentException.class,
+                () -> control.disconnect(new DisconnectCause(DisconnectCause.ERROR),
+                        Runnable::run, mOutcomeReceiver));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testDisconnectWithError_flagEnabled_success() throws Exception {
+        CallControl control = new CallControl(CALL_ID_1, mICallControl);
+        DisconnectCause cause = new DisconnectCause(DisconnectCause.ERROR);
+        control.disconnect(cause, Runnable::run, mOutcomeReceiver);
+        verify(mICallControl, times(1)).disconnect(eq(CALL_ID_1), eq(cause), any());
     }
 }

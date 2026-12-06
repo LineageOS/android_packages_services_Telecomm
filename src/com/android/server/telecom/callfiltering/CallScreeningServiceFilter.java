@@ -28,10 +28,12 @@ import android.provider.CallLog;
 import android.telecom.Log;
 import android.telecom.ParcelableCallResponse;
 import android.telecom.TelecomManager;
+import android.telecom.flags.Flags;
 
 import com.android.internal.telecom.ICallScreeningAdapter;
 import com.android.internal.telecom.ICallScreeningService;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.AppLabelProxy;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallScreeningServiceHelper;
@@ -45,6 +47,7 @@ public class CallScreeningServiceFilter extends CallFilter {
     public static final int PACKAGE_TYPE_CARRIER = 0;
     public static final int PACKAGE_TYPE_DEFAULT_DIALER = 1;
     public static final int PACKAGE_TYPE_USER_CHOSEN = 2;
+    public static final int PACKAGE_TYPE_OEM = 3;
     public static final long CALL_SCREENING_FILTER_TIMEOUT = 5000;
 
     private final Call mCall;
@@ -92,6 +95,10 @@ public class CallScreeningServiceFilter extends CallFilter {
                 if (mCall == null || (!mCall.getId().equals(callId))) {
                     Log.w(this, "allowCall, unknown call id: %s", callId);
                 }
+                if (mCall != null && mCall.getCallSessionMetrics() != null) {
+                    mCall.getCallSessionMetrics().setCallFilteringResult(
+                            CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
+                }
                 CallFilteringResult result = new CallFilteringResult.Builder()
                         .setShouldAllowCall(true)
                         .setShouldReject(false)
@@ -112,12 +119,30 @@ public class CallScreeningServiceFilter extends CallFilter {
             }
         }
 
+        private void recordDisallowCallFilteringResult(ParcelableCallResponse response) {
+            if (mCall != null && mCall.getCallSessionMetrics() != null) {
+                int filteringResult;
+                if (mPackageType == PACKAGE_TYPE_CARRIER) {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER;
+                } else if (Flags.rejectAsMissedApi() && response.shouldRejectAsMissed()) {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_REJECTED_AS_MISSED;
+                } else {
+                    filteringResult = CallSessionMetrics
+                            .CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP;
+                }
+                mCall.getCallSessionMetrics().setCallFilteringResult(filteringResult);
+            }
+        }
+
         public void disallowCall(String callId, ComponentName componentName,
                 ParcelableCallResponse response) {
             long token = Binder.clearCallingIdentity();
             Log.startSession("NCSSF.dC");
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    recordDisallowCallFilteringResult(response);
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(false)
                             .setShouldReject(response.shouldRejectCall())
@@ -125,6 +150,8 @@ public class CallScreeningServiceFilter extends CallFilter {
                             .setShouldAddToCallLog(!response.shouldSkipCallLog()
                                     || packageTypeShouldAdd(mPackageType))
                             .setShouldShowNotification(!response.shouldSkipNotification())
+                            .setShouldRejectAsMissed(Flags.rejectAsMissedApi()
+                                    && response.shouldRejectAsMissed())
                             .setCallBlockReason(CallLog.Calls.BLOCK_REASON_CALL_SCREENING_SERVICE)
                             .setCallScreeningAppName(mAppName)
                             .setCallScreeningComponentName(componentName.flattenToString())
@@ -150,6 +177,12 @@ public class CallScreeningServiceFilter extends CallFilter {
             Log.startSession("NCSSF.sC");
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    if (mCall.getCallSessionMetrics() != null) {
+                        mCall.getCallSessionMetrics().setCallFilteringResult(
+                                CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED);
+                        mCall.getCallSessionMetrics().setMissedCallReason(
+                                CallLog.Calls.USER_MISSED_CALL_SCREENING_SERVICE_SILENCED);
+                    }
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(true)
                             .setShouldReject(false)
@@ -180,12 +213,19 @@ public class CallScreeningServiceFilter extends CallFilter {
                 throw new SecurityException("Only the default/system dialer may request screen via"
                     + "background call audio");
             }
-            // TODO: add permission check for the additional role-based permission
+            // Enforce CAPTURE_AUDIO_OUTPUT permission before initiating further screening
+            mContext.enforceCallingPermission(
+                    Manifest.permission.CAPTURE_AUDIO_OUTPUT,
+                    "screenCallFurther - requires CAPTURE_AUDIO_OUTPUT");
             long token = Binder.clearCallingIdentity();
             Log.startSession("NCSSF.sCF");
 
             try {
                 if (mCall != null && mCall.getId().equals(callId)) {
+                    if (mCall.getCallSessionMetrics() != null) {
+                        mCall.getCallSessionMetrics().setCallFilteringResult(
+                                CallSessionMetrics.CALL_FILTERING_RESULT_SCREEN_VIA_AUDIO);
+                    }
                     CallFilteringResult result = new CallFilteringResult.Builder()
                             .setShouldAllowCall(true)
                             .setShouldReject(false)
@@ -297,11 +337,7 @@ public class CallScreeningServiceFilter extends CallFilter {
 
         CompletableFuture<CallFilteringResult> resultFuture = new CompletableFuture<>();
 
-        if (mFeatureFlags.synchronizeConnState()) {
-            synchronized (mLock) {
-                bindCallScreeningService(resultFuture);
-            }
-        } else {
+        synchronized (mLock) {
             bindCallScreeningService(resultFuture);
         }
         return resultFuture;
@@ -314,7 +350,8 @@ public class CallScreeningServiceFilter extends CallFilter {
 
     private boolean hasReadContactsPermission() {
         int permission = PackageManager.PERMISSION_DENIED;
-        if (mPackageType == PACKAGE_TYPE_CARRIER || mPackageType == PACKAGE_TYPE_DEFAULT_DIALER) {
+        if (mPackageType == PACKAGE_TYPE_CARRIER || mPackageType == PACKAGE_TYPE_DEFAULT_DIALER
+                || mPackageType == PACKAGE_TYPE_OEM) {
             permission = PackageManager.PERMISSION_GRANTED;
         } else if (mPackageManager != null) {
             permission = mPackageManager.checkPermission(Manifest.permission.READ_CONTACTS,
@@ -343,25 +380,19 @@ public class CallScreeningServiceFilter extends CallFilter {
     }
 
     public void unbindCallScreeningService() {
-        if (mFeatureFlags.synchronizeConnState()) {
-            synchronized (mLock) {
-                try {
-                    if (mConnection != null) mContext.unbindService(mConnection);
-                } catch (IllegalArgumentException e) {
-                    Log.i(this, "Exception when unbind service %s : %s", mConnection,
-                        e.getMessage());
-                }
-                mConnection = null;
-            }
-        } else {
+        synchronized (mLock) {
             try {
                 if (mConnection != null) mContext.unbindService(mConnection);
             } catch (IllegalArgumentException e) {
-                Log.i(this, "Exception when unbind service %s : %s", mConnection,
-                        e.getMessage());
+                Log.i(this, "Exception when unbind service %s : %s", mConnection, e.getMessage());
             }
             mConnection = null;
         }
+    }
+
+    @Override
+    public void cleanup() {
+        unbindCallScreeningService();
     }
 
     private boolean isSystemDialer() {
@@ -374,6 +405,6 @@ public class CallScreeningServiceFilter extends CallFilter {
     }
 
     private boolean packageTypeShouldAdd(int packageType) {
-        return packageType != PACKAGE_TYPE_CARRIER;
+        return packageType != PACKAGE_TYPE_CARRIER && packageType != PACKAGE_TYPE_OEM;
     }
 }

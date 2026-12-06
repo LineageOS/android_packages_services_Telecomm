@@ -24,6 +24,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -38,11 +40,11 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.UserInfo;
 import android.net.Uri;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CallLog;
 import android.telecom.TelecomManager;
@@ -94,15 +96,19 @@ public class CallLogIntegrationTests extends TelecomTestCase {
         super.setUp();
         when(mContext.createContextAsUser(any(UserHandle.class), anyInt()))
                 .thenReturn(mUserContext);
-        when(mContext.getSystemService(eq(UserManager.class))).thenReturn(mUserManager);
+        when(mContext.getSystemService(eq(Context.USER_SERVICE))).thenReturn(mUserManager);
+        when(mContext.getSystemServiceName(eq(UserManager.class))).thenReturn(Context.USER_SERVICE);
+        UserInfo mCurrentUserInfo = mock(UserInfo.class);
         when(mUserManager.getUserHandles(eq(true))).thenReturn(List.of(UserHandle.CURRENT));
+        when(mUserManager.getUsers(eq(true))).thenReturn(List.of(mCurrentUserInfo));
         when(mUserContext.getContentResolver()).thenReturn(mUserContentResolver);
         when(mUserContext.getPackageManager()).thenReturn(mPackageManager);
         when(mUserContext.getSharedPreferences(anyString(), anyInt()))
                 .thenReturn(mSharedPreferences);
         when(mSharedPreferences.edit()).thenReturn(mEditor);
         when(mEditor.putString(anyString(), anyString())).thenReturn(mEditor);
-        mAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags);
+        mAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags, Runnable::run);
+        clearInvocations(mEditor);
     }
 
     @After
@@ -291,6 +297,8 @@ public class CallLogIntegrationTests extends TelecomTestCase {
         intent.setData(Uri.parse("package:" + PKG_1));
         // Set a UID that corresponds to the test user.
         intent.putExtra(Intent.EXTRA_UID, mUserHandle.getIdentifier() * UserHandle.PER_USER_RANGE);
+        intent.putExtra(Intent.EXTRA_USER_INITIATED, true);
+        intent.putExtra(Intent.EXTRA_DATA_REMOVED, true);
         mAdapter.getPackageChangedReceiver().onReceive(mContext, intent);
 
         // Verify that we deleted the call log entries for the package.
@@ -300,6 +308,98 @@ public class CallLogIntegrationTests extends TelecomTestCase {
                 + PKG_1 + "%'";
         verify(mUserContentResolver, timeout(TIMEOUT)).delete(eq(expectedUri),
                 eq(expectedSelection), eq(null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2)
+    public void testPackageRemoved_isReplacing_doesNotDeleteCallLogEntries() {
+        // Initialize state with one available package.
+        when(mPackageManager.queryIntentActivities(any(), anyInt()))
+                .thenReturn(Collections.singletonList(createResolveInfo(PKG_1)));
+        mAdapter.getSupportedVoipCallLogIntegrationPackages(mUserHandle);
+
+        // Simulate package being updated (replacing).
+        Intent intent = new Intent(Intent.ACTION_PACKAGE_REMOVED);
+        intent.setData(Uri.parse("package:" + PKG_1));
+        intent.putExtra(Intent.EXTRA_UID, mUserHandle.getIdentifier() * UserHandle.PER_USER_RANGE);
+        intent.putExtra(Intent.EXTRA_REPLACING, true);
+        intent.putExtra(Intent.EXTRA_USER_INITIATED, true);
+        mAdapter.getPackageChangedReceiver().onReceive(mContext, intent);
+
+        // Verify that we did NOT delete call log entries or mark package for removal.
+        verify(mUserContentResolver, never()).delete(any(Uri.class), anyString(), any());
+        assertTrue(mAdapter.getPackagesToRemove().isEmpty());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2)
+    public void testPackageRemoved_userInitiated_deletesCallLogEntries() {
+        // Initialize state with one available package.
+        when(mPackageManager.queryIntentActivities(any(), anyInt()))
+                .thenReturn(Collections.singletonList(createResolveInfo(PKG_1)));
+        mAdapter.getSupportedVoipCallLogIntegrationPackages(mUserHandle);
+
+        // Simulate package being removed with user initiated = true.
+        Intent intent = new Intent(Intent.ACTION_PACKAGE_REMOVED);
+        intent.setData(Uri.parse("package:" + PKG_1));
+        intent.putExtra(Intent.EXTRA_UID, mUserHandle.getIdentifier() * UserHandle.PER_USER_RANGE);
+        intent.putExtra(Intent.EXTRA_USER_INITIATED, true);
+        intent.putExtra(Intent.EXTRA_DATA_REMOVED, false);
+        mAdapter.getPackageChangedReceiver().onReceive(mContext, intent);
+
+        // Verify that we deleted the call log entries for the package.
+        Uri expectedUri = ContentProvider.createContentUriForUser(
+                CallLog.Calls.CONTENT_URI_WITH_VOIP_CALLS, mUserHandle);
+        String expectedSelection = CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME + " LIKE '"
+                + PKG_1 + "%'";
+        verify(mUserContentResolver, timeout(TIMEOUT)).delete(eq(expectedUri),
+                eq(expectedSelection), eq(null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2)
+    public void testPackageRemoved_dataRemoved_deletesCallLogEntries() {
+        // Initialize state with one available package.
+        when(mPackageManager.queryIntentActivities(any(), anyInt()))
+                .thenReturn(Collections.singletonList(createResolveInfo(PKG_1)));
+        mAdapter.getSupportedVoipCallLogIntegrationPackages(mUserHandle);
+
+        // Simulate package being removed with data removed = true.
+        Intent intent = new Intent(Intent.ACTION_PACKAGE_REMOVED);
+        intent.setData(Uri.parse("package:" + PKG_1));
+        intent.putExtra(Intent.EXTRA_UID, mUserHandle.getIdentifier() * UserHandle.PER_USER_RANGE);
+        intent.putExtra(Intent.EXTRA_USER_INITIATED, false);
+        intent.putExtra(Intent.EXTRA_DATA_REMOVED, true);
+        mAdapter.getPackageChangedReceiver().onReceive(mContext, intent);
+
+        // Verify that we deleted the call log entries for the package.
+        Uri expectedUri = ContentProvider.createContentUriForUser(
+                CallLog.Calls.CONTENT_URI_WITH_VOIP_CALLS, mUserHandle);
+        String expectedSelection = CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME + " LIKE '"
+                + PKG_1 + "%'";
+        verify(mUserContentResolver, timeout(TIMEOUT)).delete(eq(expectedUri),
+                eq(expectedSelection), eq(null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2)
+    public void testPackageRemoved_notUserInitiatedNorDataRemoved_doesNotDeleteCallLogEntries() {
+        // Initialize state with one available package.
+        when(mPackageManager.queryIntentActivities(any(), anyInt()))
+                .thenReturn(Collections.singletonList(createResolveInfo(PKG_1)));
+        mAdapter.getSupportedVoipCallLogIntegrationPackages(mUserHandle);
+
+        // Simulate package removal intent without user initiated or data removed extras.
+        Intent intent = new Intent(Intent.ACTION_PACKAGE_REMOVED);
+        intent.setData(Uri.parse("package:" + PKG_1));
+        intent.putExtra(Intent.EXTRA_UID, mUserHandle.getIdentifier() * UserHandle.PER_USER_RANGE);
+        intent.putExtra(Intent.EXTRA_USER_INITIATED, false);
+        intent.putExtra(Intent.EXTRA_DATA_REMOVED, false);
+        mAdapter.getPackageChangedReceiver().onReceive(mContext, intent);
+
+        // Verify that we did NOT delete call log entries or mark package for removal.
+        verify(mUserContentResolver, never()).delete(any(Uri.class), anyString(), any());
+        assertTrue(mAdapter.getPackagesToRemove().isEmpty());
     }
 
     @Test

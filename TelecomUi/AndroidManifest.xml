@@ -19,6 +19,14 @@
     package="com.android.server.telecomui"
     coreApp="true">
 
+    <!-- Declare package visibility for TelecomShim's LegacyQuickResponseProvider authority.
+         Required on Android 11+ package visibility rules to allow TelecomUi to query
+         legacy user Quick Responses from the system process during FOTA migration
+         (b/524080046). -->
+    <queries>
+        <provider android:authorities="com.android.server.telecom.legacy.responses" />
+    </queries>
+
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.CALL_PRIVILEGED" />
@@ -120,13 +128,20 @@
         </activity>
 
         <activity android:name=".components.UserCallActivity"
-            android:theme="@style/Theme.Telecomm.Transparent"
+            android:theme="@android:style/Theme.NoDisplay"
             android:permission="android.permission.CALL_PHONE"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.android.internal.telecom.action.CALL_TRAMPOLINE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
+        </activity>
+
+        <activity android:name=".components.CallForwardingConfirmationDialogActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.Telecomm.Transparent">
         </activity>
 
     </application>

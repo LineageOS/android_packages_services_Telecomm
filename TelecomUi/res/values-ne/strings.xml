@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"नम्बर हाल्नुहोस्"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> अनब्लक गर्ने हो?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"अनब्लक गर्नुहोस्"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> अनब्लक गर्नुहोस्"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"यो नम्बरबाट आउने कल र टेक्स्ट म्यासेजहरू ब्लक गर्नुहोस्"</string>
     <string name="block_button" msgid="2455086271060345610">"ब्लक गर्नुहोस्"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"डिभाइसका मालिक मात्र ब्लक गरिएका नम्बरहरू हेर्न र व्यवस्थापन गर्न सक्नुहुन्छ।"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"तपाईंले यो कल गर्नुभयो भने तपाईंको <xliff:g id="OTHER_APP">%1$s</xliff:g> कल काटिने छ।"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> प्रयोग गरेर कल गर्न सकिएन। कल रिडिरेक्ट गर्ने अर्कै एप प्रयोग गरी हेर्नुहोस् वा मद्दतका लागि एपका विकासकर्तालाई सम्पर्क गरी हेर्नुहोस्।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आपत्‌कालीन कल गरियो"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"आफ्ना कलहरू अर्को फोन नम्बरमा फर्वार्ड गर्ने हो?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"सुरक्षा तथा गोपनीयता"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"तपाईंले आफ्ना कलहरू फर्वार्ड गर्नुभयो भने आगमन कलहरू स्वतः अर्को फोन नम्बरमा रिडिरेक्ट गरिने छन्"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"कसैले तपाईंलाई यो नम्बर डायल गर्न लगाएका छन् भने यो स्क्याम हुन सक्छ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"स्क्यामरहरू सुरक्षा कोडहरू चोर्न र खाताहरू नियन्त्रण गर्न कल फर्वार्ड गर्ने सुविधा प्रयोग गर्छन्"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कलहरू फर्वार्ड गर्नुहोस्"</string>
 </resources>

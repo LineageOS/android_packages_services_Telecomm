@@ -106,6 +106,7 @@
                          contacts provider entries. Any data not fitting the schema described is ignored. -->
         <activity android:name=".components.UserCallActivity"
             android:label="Phone"
+            android:theme="@android:style/Theme.NoDisplay"
             android:permission="android.permission.CALL_PHONE"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|fontScale|keyboard|layoutDirection|locale|navigation|smallestScreenSize|touchscreen|uiMode"
@@ -210,6 +211,17 @@
                 <action android:name="android.telecom.TelecomService"/>
             </intent-filter>
         </service>
+
+        <!-- ContentProvider exposed by TelecomShim (system UID) to allow TelecomUi
+             (unprivileged) to query legacy pre-A17 user-configured Quick Responses
+             stored in system SharedPreferences. Protected by signature|privileged permission
+             TELECOM_UI_ACCESS to prevent unauthorized access. Required for FOTA upgrade
+             migration from Android 16 to 17+ (b/524080046). -->
+        <provider
+            android:name=".LegacyQuickResponseProvider"
+            android:authorities="com.android.server.telecom.legacy.responses"
+            android:exported="true"
+            android:permission="com.android.telephonycore.permission.TELECOM_UI_ACCESS" />
 
     </application>
 </manifest>

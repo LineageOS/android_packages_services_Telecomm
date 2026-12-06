@@ -184,6 +184,7 @@ public class AudioRoute {
                 TYPE_SPEAKER);
         DEVICE_INFO_TYPE_TO_AUDIO_ROUTE_TYPE.put(AudioDeviceInfo.TYPE_WIRED_HEADSET, TYPE_WIRED);
         DEVICE_INFO_TYPE_TO_AUDIO_ROUTE_TYPE.put(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, TYPE_WIRED);
+        DEVICE_INFO_TYPE_TO_AUDIO_ROUTE_TYPE.put(AudioDeviceInfo.TYPE_AUX_LINE, TYPE_WIRED);
         DEVICE_INFO_TYPE_TO_AUDIO_ROUTE_TYPE.put(AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
                 TYPE_BLUETOOTH_SCO);
         DEVICE_INFO_TYPE_TO_AUDIO_ROUTE_TYPE.put(AudioDeviceInfo.TYPE_USB_DEVICE, TYPE_WIRED);
@@ -216,6 +217,7 @@ public class AudioRoute {
         wiredDeviceInfoTypes.add(AudioDeviceInfo.TYPE_USB_DEVICE);
         wiredDeviceInfoTypes.add(AudioDeviceInfo.TYPE_USB_ACCESSORY);
         wiredDeviceInfoTypes.add(AudioDeviceInfo.TYPE_USB_HEADSET);
+        wiredDeviceInfoTypes.add(AudioDeviceInfo.TYPE_AUX_LINE);
         AUDIO_ROUTE_TYPE_TO_DEVICE_INFO_TYPE.put(TYPE_WIRED, wiredDeviceInfoTypes);
 
         List<Integer> speakerDeviceInfoTypes = new ArrayList<>();
@@ -342,7 +344,7 @@ public class AudioRoute {
                     mInfo = deviceInfo;
                 }
                 if (deviceInfo.equals(mInfo)) {
-                    if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+                    if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                         result = audioManager.setCommunicationDevice(mInfo);
                         Log.i(this, "onDestRouteAsPendingRoute: route=%s, "
                                 + "AudioManager#setCommunicationDevice(%s)=%b", this,
@@ -488,7 +490,7 @@ public class AudioRoute {
         // Only clear communication device if the destination route will be inactive; route to
         // route transitions do not require clearing the communication device.
         if (!pendingAudioRoute.isActive()) {
-            if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
                 Log.i(this, "clearCommunicationDevice: AudioManager#clearCommunicationDevice,"
                         + " type=" + DEVICE_TYPE_STRINGS.get(
                                 pendingAudioRoute.getCommunicationDeviceType()));
@@ -547,6 +549,7 @@ public class AudioRoute {
             case AudioDeviceInfo.TYPE_HEARING_AID -> "bt hearing aid";
             case AudioDeviceInfo.TYPE_USB_HEADSET -> "usb headset";
             case AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired headset";
+            case AudioDeviceInfo.TYPE_AUX_LINE -> "aux line";
             default -> Integer.toString(type);
         };
     }

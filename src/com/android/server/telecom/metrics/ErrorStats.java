@@ -130,10 +130,12 @@ public class ErrorStats extends TelecomPulledAtom {
             .TELECOM_ERROR_STATS__ERROR__ERROR_OPERATION_TIMED_OUT;
     private static final String TAG = ErrorStats.class.getSimpleName();
     private static final String FILE_NAME = "error_stats";
-    private Map<ErrorEvent, Integer> mErrorStatsMap;
+    private Map<ErrorEvent, Integer> mErrorStatsMap = new HashMap<>();
 
-    public ErrorStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public ErrorStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -150,7 +152,7 @@ public class ErrorStats extends TelecomPulledAtom {
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Override
     public synchronized int onPull(final List<StatsEvent> data) {
-        if (mPulledAtoms.telecomErrorStats.length != 0) {
+        if (mPulledAtoms.telecomErrorStats != null && mPulledAtoms.telecomErrorStats.length != 0) {
             Arrays.stream(mPulledAtoms.telecomErrorStats).forEach(v -> data.add(
                     TelecomStatsLog.buildStatsEvent(getTag(),
                             v.getSubmodule(), v.getError(), v.getCount())));
@@ -163,13 +165,12 @@ public class ErrorStats extends TelecomPulledAtom {
     @Override
     protected synchronized void onLoad() {
         if (mPulledAtoms.telecomErrorStats != null) {
-            mErrorStatsMap = new HashMap<>();
             for (PulledAtomsClass.TelecomErrorStats v : mPulledAtoms.telecomErrorStats) {
                 mErrorStatsMap.put(new ErrorEvent(v.getSubmodule(), v.getError()),
                         v.getCount());
             }
-            mLastPulledTimestamps = mPulledAtoms.getTelecomErrorStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getTelecomErrorStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -189,6 +190,7 @@ public class ErrorStats extends TelecomPulledAtom {
             mPulledAtoms.telecomErrorStats[index[0]].setSubmodule(k.mModuleId);
             mPulledAtoms.telecomErrorStats[index[0]].setError(k.mErrorId);
             mPulledAtoms.telecomErrorStats[index[0]].setCount(v);
+            mPulledAtoms.telecomErrorStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);

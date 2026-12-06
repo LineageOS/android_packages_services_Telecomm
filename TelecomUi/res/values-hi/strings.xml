@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"नंबर जोड़ें"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"क्या आपको <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> को अनब्लॉक करना है?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"अनब्लॉक करें"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> को अनब्लॉक करें"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"इसके कॉल और मैसेज ब्लॉक करें"</string>
     <string name="block_button" msgid="2455086271060345610">"ब्लॉक करें"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"सिर्फ़ डिवाइस के मालिक ब्लॉक किए गए नंबर देख सकते हैं और उन्हें मैनेज कर सकते हैं."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"इस कॉल को करने से <xliff:g id="OTHER_APP">%1$s</xliff:g> में चल रहा कॉल खत्म हो जाएगा."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> से कॉल नहीं किया जा सकता. कॉल को रीडायरेक्ट करने वाले किसी दूसरे ऐप्लिकेशन का इस्तेमाल करके देखें या मदद के लिए डेवलपर से संपर्क करें."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"आपातकालीन कॉल किया गया"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"क्या आपको अपने कॉल किसी दूसरे फ़ोन नंबर पर फ़ॉरवर्ड करने हैं?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"सुरक्षा और निजता"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"कॉल फ़ॉरवर्ड करने पर, इनकमिंग कॉल अपने-आप दूसरे फ़ोन नंबर पर रीडायरेक्ट हो जाएंगे"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"अगर किसी ने आपसे यह नंबर डायल करने के लिए कहा है, तो हो सकता है कि वह आपके साथ धोखाधड़ी कर रहा हो"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"धोखाधड़ी करने वाले लोग, सुरक्षा कोड चुराने और खातों का गलत इस्तेमाल करने के लिए, कॉल फ़ॉरवर्ड करने की सुविधा का इस्तेमाल करते हैं"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"कॉल फ़ॉरवर्ड करें"</string>
 </resources>

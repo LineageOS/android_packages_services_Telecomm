@@ -63,6 +63,7 @@ public interface CallAudioRouteAdapter {
 
     int VIDEO_STATE_CHANGED = 5003;
     int SET_AUDIO_MODE = 5004;
+    int DISCONNECT_TONE_STOPPED = 5005;
 
     // Used in testing to execute verifications. Not compatible with subsessions.
     int RUN_RUNNABLE = 9001;
@@ -128,6 +129,7 @@ public interface CallAudioRouteAdapter {
         put(ON_CALL_REMOVED, "ON_CALL_REMOVED");
         put(VIDEO_STATE_CHANGED, "VIDEO_STATE_CHANGED");
         put(SET_AUDIO_MODE, "SET_AUDIO_MODE");
+        put(DISCONNECT_TONE_STOPPED, "DISCONNECT_TONE_STOPPED");
 
         put(RUN_RUNNABLE, "RUN_RUNNABLE");
 
@@ -141,11 +143,14 @@ public interface CallAudioRouteAdapter {
     void sendMessageWithSessionInfo(int message, int arg, int data);
     void sendMessageWithSessionInfoAtFront(int message, int arg, int data);
     void sendMessageWithSessionInfo(int message, int arg, BluetoothDevice bluetoothDevice);
+    void sendMessageWithSessionInfo(int message, int arg, Call call);
     void sendMessage(int message, Runnable r);
     void setCallAudioManager(CallAudioManager callAudioManager);
     CallAudioState getCurrentCallAudioState();
     boolean isHfpDeviceAvailable();
     Handler getAdapterHandler();
     PendingAudioRoute getPendingAudioRoute();
+    boolean isCallAudioRouteRf();
+    default void onCallStateChanged(Call call, int oldState, int newState) {}
     void dump(IndentingPrintWriter pw);
 }

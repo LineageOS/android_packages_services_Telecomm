@@ -42,6 +42,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
@@ -74,6 +75,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Process;
+import android.os.DeadObjectException;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -95,6 +97,7 @@ import androidx.test.filters.SmallTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.internal.telecom.IInCallAdapter;
 import com.android.internal.telecom.IInCallService;
+import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
 import com.android.server.telecom.CallEndpointController;
@@ -102,6 +105,7 @@ import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.CarModeTracker;
 import com.android.server.telecom.ClockProxy;
+import com.android.server.telecom.Constants;
 import com.android.server.telecom.DefaultDialerCache;
 import com.android.server.telecom.EmergencyCallHelper;
 import com.android.server.telecom.InCallController;
@@ -166,7 +170,8 @@ public class InCallControllerTests extends TelecomTestCase {
     @Mock UserManager mMockCurrentUserManager;
     @Mock CallEndpointController mMockCallEndpointController;
     @Mock PermissionManager mPermissionManager;
-    @Mock CallAudioManager mMockCallAudioManager;
+    @Mock private CallAudioManager mMockCallAudioManager;
+    @Mock private AnomalyReporterAdapter mAnomalyReporter;
 
     @Rule
     public TestRule compatChangeRule = new PlatformCompatChangeRule();
@@ -211,8 +216,8 @@ public class InCallControllerTests extends TelecomTestCase {
     private BroadcastReceiver mRegisteredReceiver;
 
     private final int serviceBindingFlags = Context.BIND_AUTO_CREATE
-        | Context.BIND_FOREGROUND_SERVICE | Context.BIND_ALLOW_BACKGROUND_ACTIVITY_STARTS
-        | Context.BIND_SCHEDULE_LIKE_TOP_APP;
+            | Context.BIND_FOREGROUND_SERVICE | Context.BIND_ALLOW_BACKGROUND_ACTIVITY_STARTS
+            | Constants.BIND_SCHEDULE_LIKE_TOP_APP;
 
     private UserHandle mChildUserHandle = UserHandle.of(10);
     private @Mock Call mMockChildUserCall;
@@ -347,7 +352,6 @@ public class InCallControllerTests extends TelecomTestCase {
                 .thenReturn(new CallEndpoint("Earpiece", 1));
         when(mMockCallEndpointController.getAvailableEndpoints())
                 .thenReturn(new HashSet<>());
-        when(mFeatureFlags.notifyAvailableEndpointsOnIcsConnected()).thenReturn(true);
 
         when(mMockContext.getSystemService(eq(Context.USER_SERVICE))).thenReturn(mMockUserManager);
         when(mMockContext.getSystemService(eq(UserManager.class)))
@@ -525,6 +529,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Query for the different InCallServices
         ArgumentCaptor<Intent> queryIntentCaptor = verifyQueryIntentServicesWithCaptor(
@@ -585,6 +590,7 @@ public class InCallControllerTests extends TelecomTestCase {
         setupMockPackageManagerLocationPermission(SYS_PKG, false /* granted */);
 
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Query for the different InCallServices
         ArgumentCaptor<Intent> queryIntentCaptor = verifyQueryIntentServicesWithCaptor(
@@ -789,6 +795,7 @@ public class InCallControllerTests extends TelecomTestCase {
         setupMockPackageManagerLocationPermission(SYS_PKG, false /* granted */);
 
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Query for the different InCallServices
         ArgumentCaptor<Intent> queryIntentCaptor =
@@ -824,11 +831,13 @@ public class InCallControllerTests extends TelecomTestCase {
         // to InCallController that the dialer died.
         ServiceConnection serviceConnection = serviceConnectionCaptor.getValue();
         serviceConnection.onServiceConnected(bindIntent.getComponent(), mock(IBinder.class));
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         verify(mMockPackageManager).grantRuntimePermission(eq(SYS_PKG),
                 eq(Manifest.permission.ACCESS_FINE_LOCATION), eq(mUserHandle));
 
         serviceConnection.onServiceDisconnected(bindIntent.getComponent());
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         // We expect that the permission is revoked at this point.
         verify(mMockPackageManager).revokeRuntimePermission(eq(SYS_PKG),
@@ -873,6 +882,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Query for the different InCallServices
         ArgumentCaptor<Intent> queryIntentCaptor =
@@ -916,10 +926,12 @@ public class InCallControllerTests extends TelecomTestCase {
 
         // Start the connection with IInCallService
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
         verify(mockInCallService).setInCallAdapter(any(IInCallAdapter.class));
 
         // Now crash the damn thing!
         serviceConnection.onServiceDisconnected(defDialerComponentName);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         ArgumentCaptor<Intent> bindIntentCaptor2 = ArgumentCaptor.forClass(Intent.class);
         verify(mMockContext, times(2)).bindServiceAsUser(
@@ -953,6 +965,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
         ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
@@ -971,8 +984,10 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
 
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
         // verify(mockInCallService).setInCallAdapter(any(IInCallAdapter.class));
         serviceConnection.onNullBinding(defDialerComponentName);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         verify(mNotificationManager).notify(eq(NOTIFICATION_TAG),
                 eq(IN_CALL_SERVICE_NOTIFICATION_ID), any(Notification.class));
@@ -1014,6 +1029,7 @@ public class InCallControllerTests extends TelecomTestCase {
         // Emulate a crash in the CarModeUI
         ServiceConnection serviceConnection = serviceConnectionCaptor.getValue();
         serviceConnection.onServiceDisconnected(bindIntentCaptor.getValue().getComponent());
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         ArgumentCaptor<Intent> bindIntentCaptor2 = ArgumentCaptor.forClass(Intent.class);
         verify(mMockContext, times(2)).bindServiceAsUser(
@@ -1072,6 +1088,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         mInCallController.addCall(mMockCall);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // There will be 4 calls for the various types of ICS.
         verifyQueryIntentServices(times(4), CURRENT_USER_ID);
@@ -1101,6 +1118,7 @@ public class InCallControllerTests extends TelecomTestCase {
                 new String[] {NONUI_CLASS});
         packageUpdated.putExtra(Intent.EXTRA_UID, NONUI_UID);
         mRegisteredReceiver.onReceive(mMockContext, packageUpdated);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Now, we expect to auto-rebind to the system dialer (verify 2 times since this is the
         // second binding).
@@ -1169,6 +1187,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         // Add the call.
         mInCallController.onCallAdded(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // There will be 4 calls for the various types of ICS; this is normal.
         verifyQueryIntentServices(atLeastOnce(), CURRENT_USER_ID);
@@ -1194,6 +1213,7 @@ public class InCallControllerTests extends TelecomTestCase {
                 new String[] {NONUI_CLASS});
         packageUpdated.putExtra(Intent.EXTRA_UID, NONUI_UID);
         mRegisteredReceiver.onReceive(mMockContext, packageUpdated);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Make sure we bound to it.
         verify(mMockContext, times(1)).bindServiceAsUser(
@@ -1213,6 +1233,7 @@ public class InCallControllerTests extends TelecomTestCase {
         setupMocks(true /* isExternalCall */);
         setupMockPackageManager(true /* default */, true /* system */, true /* external calls */);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Query for the different InCallServices
         ArgumentCaptor<Intent> queryIntentCaptor = verifyQueryIntentServicesWithCaptor(
@@ -1285,6 +1306,7 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
 
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
         verify(mockInCallService).setInCallAdapter(nullable(IInCallAdapter.class));
         verify(mMockContext, never()).unbindService(serviceConnection);
         verify(mockInCallService).addCall(any(ParcelableCall.class));
@@ -1343,6 +1365,7 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
 
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         // Verify that we still send the call to the InCallService even though it's disconnected.
         verify(mockInCallService).addCall(any(ParcelableCall.class));
@@ -1435,6 +1458,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
             // Now bind; we should bind to the system dialer and app op non ui app.
             mInCallController.bindToServices(mMockCall);
+            waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
             // Bind InCallServices
             ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
@@ -1480,6 +1504,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         // we should bind to only the non ui app.
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Bind InCallServices
         ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
@@ -1530,6 +1555,7 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockInCallServiceStub.queryLocalInterface(anyString())).thenReturn(mockInCallService);
         serviceConnectionCaptor.getValue().onServiceConnected(new ComponentName(DEF_PKG, DEF_CLASS),
                 mockInCallServiceStub);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         mInCallController.onCallAdded(mMockCall);
         ArgumentCaptor<ParcelableCall> parcelableCallCaptor =
@@ -1635,13 +1661,14 @@ public class InCallControllerTests extends TelecomTestCase {
                 nullable(ServiceConnection.class), anyInt(), nullable(UserHandle.class)))
                 .thenReturn(true);
         when(mTimeoutsAdapter.getCallRemoveUnbindInCallServicesDelay(
-                nullable(Context.class), any(FeatureFlags.class))).thenReturn(500L);
+                nullable(Context.class), any(FeatureFlags.class))).thenReturn(5000L);
 
         when(mMockCallsManager.getCalls()).thenReturn(Collections.singletonList(mMockCall));
         setupMockPackageManager(true /* default */, true /* nonui */, false /* appop_nonui */ ,
                 true /* system */, false /* external calls */,
                 false /* self mgd in default*/, false /* self mgd in car*/);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
         ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
@@ -1674,6 +1701,7 @@ public class InCallControllerTests extends TelecomTestCase {
             IInCallService mockInCallService = mock(IInCallService.class);
             when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
             serviceConnections.get(nonUiIdx).onServiceConnected(nonUiComponentName, mockBinder);
+            waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
             // Make sure the non-ui binding didn't trigger the future.
             assertFalse(bindTimeout.isDone());
@@ -1691,6 +1719,7 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
 
         serviceConnections.get(defDialerIdx).onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
         verify(mockInCallService).setInCallAdapter(nullable(IInCallAdapter.class));
 
         // Make sure that the future completed without timing out.
@@ -1783,6 +1812,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         // Emulate successful connection.
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
         verify(mockInCallService).setInCallAdapter(any(IInCallAdapter.class));
 
         // We should not have gotten informed about any calls
@@ -1994,7 +2024,6 @@ public class InCallControllerTests extends TelecomTestCase {
      */
     @Test
     public void testSendCallToInCallServiceWithNullService() {
-        when(mFeatureFlags.doNotSendCallToNullIcs()).thenReturn(true);
         //Setup up parent and child/work profile relation
         when(mMockChildUserCall.getAssociatedUser()).thenReturn(mChildUserHandle);
         when(mMockCallsManager.getCurrentUserHandle()).thenReturn(mParentUserHandle);
@@ -2019,6 +2048,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         //pass in call by child/profile user
         mInCallController.bindToServices(mMockChildUserCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
         // Verify that queryIntentServicesAsUser is also called with parent handle
         // Query for the different InCallServices
         ArgumentCaptor<Integer> userIdCaptor = ArgumentCaptor.forClass(Integer.class);
@@ -2058,6 +2088,7 @@ public class InCallControllerTests extends TelecomTestCase {
         setupMocks(false /* isExternalCall */);
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Bind InCallServices
         ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
@@ -2079,6 +2110,7 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockInCallService.asBinder()).thenReturn(mockBinder);
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
         serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
 
         mInCallController.onCallAdded(mMockCall);
         ArgumentCaptor<ParcelableCall> parcelableCallCaptor =
@@ -2122,6 +2154,7 @@ public class InCallControllerTests extends TelecomTestCase {
 
         // We should bind to only the non ui app.
         mInCallController.bindToServices(mMockCall);
+        waitForHandlerActionDelayed(mInCallController.getHandler(), TEST_TIMEOUT, 400);
 
         // Verify binding
         ArgumentCaptor<Intent> bindIntentCaptor = ArgumentCaptor.forClass(Intent.class);
@@ -2145,14 +2178,12 @@ public class InCallControllerTests extends TelecomTestCase {
     }
 
     /**
-      * Ensure updateCall is NOT invoked when Bulk Update is enabled and
-      * Bulk Update is in Progress
+      * Ensure updateCall is NOT invoked when Bulk Update is in Progress
       */
     @Test
     public void testUpdateCall_bulkUpdateInProgress_updateSuppressed() throws Exception {
         setupMocks(false /* isExternalCall */);
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
-        when(mFeatureFlags.bulkStateUpdateCall()).thenReturn(true);
         when(mMockCall.isBulkStateUpdateInProgress()).thenReturn(true);
 
         ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
@@ -2183,16 +2214,12 @@ public class InCallControllerTests extends TelecomTestCase {
         verify(mockInCallService, never()).updateCall(any(ParcelableCall.class));
     }
 
-    /**
-      * Ensure updateCall is Invoked when Bulk Update is enabled and
-      * Bulk Update is not in progress
-      */
+    /** Ensure updateCall is Invoked when Bulk Update is not in progress */
     @Test
     public void testUpdateCall_bulkUpdateComplete_updateSent() throws RemoteException {
 
         setupMocks(false /* isExternalCall */);
         setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
-        when(mFeatureFlags.bulkStateUpdateCall()).thenReturn(true);
         when(mMockCall.isBulkStateUpdateInProgress()).thenReturn(false);
 
         ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
@@ -2209,49 +2236,6 @@ public class InCallControllerTests extends TelecomTestCase {
         when(mockInCallService.asBinder()).thenReturn(mockBinder);
 
         when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
-        serviceConnectionCaptor.getValue().onServiceConnected(
-                new ComponentName(DEF_PKG, DEF_CLASS), mockBinder);
-
-        // Add the call to the InCallController to register the listener
-        mInCallController.onCallAdded(mMockCall);
-
-        // Retrieve call listener
-        ArgumentCaptor<Call.Listener> callListenerCaptor =
-                ArgumentCaptor.forClass(Call.Listener.class);
-        verify(mMockCall, atLeastOnce()).addListener(callListenerCaptor.capture());
-        Call.Listener callListener = callListenerCaptor.getValue();
-
-        callListener.onCallerInfoChanged(mMockCall);
-
-        verify(mockInCallService, times(1)).updateCall(any(ParcelableCall.class));
-    }
-
-    /**
-      * Ensure updateCall is always Invoked irrespective of Bulk Update being
-      * In Progress
-      */
-    @Test
-    public void testUpdateCall_bulkUpdateFlagDisabled_updateSent() throws RemoteException {
-
-        setupMocks(false /* isExternalCall */);
-        setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
-        when(mFeatureFlags.bulkStateUpdateCall()).thenReturn(false);
-        when(mMockCall.isBulkStateUpdateInProgress()).thenReturn(true);
-
-        ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
-                ArgumentCaptor.forClass(ServiceConnection.class);
-        mInCallController.bindToServices(mMockCall);
-        verify(mMockContext).bindServiceAsUser(any(Intent.class),
-                                               serviceConnectionCaptor.capture(),
-                                               anyInt(),
-                                               any(UserHandle.class));
-
-        IBinder mockBinder = mock(IBinder.class);
-        IInCallService mockInCallService = mock(IInCallService.class);
-
-        when(mockInCallService.asBinder()).thenReturn(mockBinder);
-        when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
-
         serviceConnectionCaptor.getValue().onServiceConnected(
                 new ComponentName(DEF_PKG, DEF_CLASS), mockBinder);
 
@@ -2676,5 +2660,102 @@ public class InCallControllerTests extends TelecomTestCase {
         public boolean matches(@NonNull AttributionSourceState attributionSource) {
             return Objects.equals(mPackgeName, attributionSource.packageName);
         }
+    }
+
+    @MediumTest
+    @Test
+    public void testOnServiceConnected_RemoteException_TriggersAnomaly() throws Exception {
+        mInCallController.setAnomalyReporterAdapter(mAnomalyReporter);
+
+        when(mMockCallsManager.getCurrentUserHandle()).thenReturn(mUserHandle);
+        when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+        when(mMockCallsManager.isInEmergencyCall()).thenReturn(false);
+        when(mMockCall.isIncoming()).thenReturn(true);
+        when(mMockCall.isExternalCall()).thenReturn(false);
+        when(mMockCall.getTargetPhoneAccount()).thenReturn(PA_HANDLE);
+        when(mDefaultDialerCache.getDefaultDialerApplication(new UserHandle(CURRENT_USER_ID)))
+                .thenReturn(DEF_PKG);
+        when(mMockContext.bindServiceAsUser(nullable(Intent.class),
+                nullable(ServiceConnection.class), anyInt(), nullable(UserHandle.class)))
+                .thenReturn(true);
+        when(mTimeoutsAdapter.getCallRemoveUnbindInCallServicesDelay(
+                nullable(Context.class), any(FeatureFlags.class))).thenReturn(500L);
+
+        when(mMockCallsManager.getCalls()).thenReturn(Collections.singletonList(mMockCall));
+        setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
+        mInCallController.bindToServices(mMockCall);
+
+        ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
+                ArgumentCaptor.forClass(ServiceConnection.class);
+        verify(mMockContext).bindServiceAsUser(
+                any(Intent.class),
+                serviceConnectionCaptor.capture(),
+                eq(serviceBindingFlags),
+                eq(mUserHandle));
+
+        ServiceConnection serviceConnection = serviceConnectionCaptor.getValue();
+        ComponentName defDialerComponentName = new ComponentName(DEF_PKG, DEF_CLASS);
+        IBinder mockBinder = mock(IBinder.class);
+        IInCallService mockInCallService = mock(IInCallService.class);
+        when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
+
+        // Throw RemoteException when setInCallAdapter is called
+        doThrow(new RemoteException("Mock RemoteException"))
+                .when(mockInCallService).setInCallAdapter(any());
+
+        serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+        waitForHandlerAction(mInCallController.getHandler(), TEST_TIMEOUT);
+
+        // Verify anomaly is reported
+        verify(mAnomalyReporter).reportAnomaly(
+                eq(InCallController.SET_IN_CALL_ADAPTER_ERROR_UUID),
+                eq(InCallController.SET_IN_CALL_ADAPTER_ERROR_MSG));
+    }
+
+    @MediumTest
+    @Test
+    public void testOnServiceConnected_DeadObjectException_NoAnomaly() throws Exception {
+        mInCallController.setAnomalyReporterAdapter(mAnomalyReporter);
+
+        when(mMockCallsManager.getCurrentUserHandle()).thenReturn(mUserHandle);
+        when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+        when(mMockCallsManager.isInEmergencyCall()).thenReturn(false);
+        when(mMockCall.isIncoming()).thenReturn(true);
+        when(mMockCall.isExternalCall()).thenReturn(false);
+        when(mMockCall.getTargetPhoneAccount()).thenReturn(PA_HANDLE);
+        when(mDefaultDialerCache.getDefaultDialerApplication(new UserHandle(CURRENT_USER_ID)))
+                .thenReturn(DEF_PKG);
+        when(mMockContext.bindServiceAsUser(nullable(Intent.class),
+                nullable(ServiceConnection.class), anyInt(), nullable(UserHandle.class)))
+                .thenReturn(true);
+        when(mTimeoutsAdapter.getCallRemoveUnbindInCallServicesDelay(
+                nullable(Context.class), any(FeatureFlags.class))).thenReturn(500L);
+
+        when(mMockCallsManager.getCalls()).thenReturn(Collections.singletonList(mMockCall));
+        setupMockPackageManager(true /* default */, true /* system */, false /* external calls */);
+        mInCallController.bindToServices(mMockCall);
+
+        ArgumentCaptor<ServiceConnection> serviceConnectionCaptor =
+                ArgumentCaptor.forClass(ServiceConnection.class);
+        verify(mMockContext).bindServiceAsUser(
+                any(Intent.class),
+                serviceConnectionCaptor.capture(),
+                eq(serviceBindingFlags),
+                eq(mUserHandle));
+
+        ServiceConnection serviceConnection = serviceConnectionCaptor.getValue();
+        ComponentName defDialerComponentName = new ComponentName(DEF_PKG, DEF_CLASS);
+        IBinder mockBinder = mock(IBinder.class);
+        IInCallService mockInCallService = mock(IInCallService.class);
+        when(mockBinder.queryLocalInterface(anyString())).thenReturn(mockInCallService);
+
+        // Throw DeadObjectException when setInCallAdapter is called
+        doThrow(new DeadObjectException())
+                .when(mockInCallService).setInCallAdapter(any());
+
+        serviceConnection.onServiceConnected(defDialerComponentName, mockBinder);
+
+        // Verify anomaly is NOT reported
+        verify(mAnomalyReporter, never()).reportAnomaly(any(), any());
     }
 }

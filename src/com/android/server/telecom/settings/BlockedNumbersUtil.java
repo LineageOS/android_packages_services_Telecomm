@@ -40,7 +40,7 @@ import java.util.Locale;
 public final class BlockedNumbersUtil {
     private BlockedNumbersUtil() {}
 
-  private static final String CHANNEL_ID_CALL_BLOCKING = "telecom_call_blocking";
+  private static final String CHANNEL_ID_CALL_BLOCKING = "TelecomCallBlocking";
   private static final int EMERGENCY_CALL_NOTIFICATION = 150;
 
     /**
@@ -155,11 +155,8 @@ public final class BlockedNumbersUtil {
     // and update the SDK check to the final version number.
     @SuppressLint("NewApi")
     public static boolean getBlockedNumberSetting(Context context, String key) {
-        if (Flags.telecomMainlineBlockedNumbersManager()) {
-            return context.getSystemService(BlockedNumbersManager.class)
-                    .getBlockedNumberSetting(key);
-        }
-        return false;
+        return context.getSystemService(BlockedNumbersManager.class)
+                .getBlockedNumberSetting(key);
     }
 
     /**
@@ -173,9 +170,7 @@ public final class BlockedNumbersUtil {
     // and update the SDK check to the final version number.
     @SuppressLint("NewApi")
     public static void setBlockedNumberSetting(Context context, String key, boolean value) {
-        if (Flags.telecomMainlineBlockedNumbersManager()) {
-            context.getSystemService(BlockedNumbersManager.class)
-                    .setBlockedNumberSetting(key, value);
-        }
+        context.getSystemService(BlockedNumbersManager.class)
+                .setBlockedNumberSetting(key, value);
     }
 }

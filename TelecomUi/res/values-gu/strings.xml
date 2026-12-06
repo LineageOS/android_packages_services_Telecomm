@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"નંબર ઉમેરો"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> અનબ્લૉક કરીએ?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"અનબ્લૉક કરો"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>ને અનબ્લૉક કરો"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"આ નંબરથી આવતા કૉલ અને ટેક્સ્ટને બ્લૉક કરો"</string>
     <string name="block_button" msgid="2455086271060345610">"બ્લૉક કરો"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"માત્ર ડિવાઇસના માલિક જ બ્લૉક કરેલા નંબરને જોઈ અને મેનેજ કરી શકે છે."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"આ કૉલ કરવાથી તમારો <xliff:g id="OTHER_APP">%1$s</xliff:g> કૉલ સમાપ્ત થઈ જશે."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> દ્વારા કૉલ કરી શકાશે નહીં. મદદ માટે કૉલ રીડાયરેક્ટ કરતી કોઈ અલગ ઍપનો ઉપયોગ કરવાનો અથવા ડેવલપરનો સંપર્ક કરવાનો પ્રયાસ કરો."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ઇમર્જન્સી કૉલ કર્યો"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"તમારા કૉલ બીજા ફોન નંબર પર ફૉરવર્ડ કરીએ?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"સુરક્ષા અને પ્રાઇવસી"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"જો તમે તમારા કૉલ ફૉરવર્ડ કરો છો, તો ઇનકમિંગ કૉલ ઑટોમૅટિક રીતે બીજા ફોન નંબર પર રીડાયરેક્ટ કરવામાં આવશે"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"જો કોઈ વ્યક્તિએ તમને આ નંબર ડાયલ કરવાનું કહ્યું હોય, તો તે સ્કૅમ હોવાની સંભાવના છે"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"સ્કૅમર સિક્યુરિટી કોડ ચોરવા અને એકાઉન્ટ પર નિયંત્રણ મેળવવા માટે કૉલ ફૉરવર્ડિંગનો ઉપયોગ કરે છે"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"કૉલ ફોરવર્ડ કરો"</string>
 </resources>

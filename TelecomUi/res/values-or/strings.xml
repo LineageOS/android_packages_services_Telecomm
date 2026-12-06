@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"ନମ୍ବର ଯୋଗ କରନ୍ତୁ"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>ରୁ ବ୍ଲକ ହଟାଇବେ?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"ଅନବ୍ଲକ କରନ୍ତୁ"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>ଙ୍କୁ ଅନବ୍ଲକ କରନ୍ତୁ"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"ଏହାର କଲ ଓ ଟେକ୍ସଟକୁ ବ୍ଲକ କରନ୍ତୁ"</string>
     <string name="block_button" msgid="2455086271060345610">"ବ୍ଲକ କରନ୍ତୁ"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"କେବଳ ଡିଭାଇସର ମାଲିକ ଅବରୋଧ କରାଯାଇଥିବା ନମ୍ବରକୁ ଦେଖିପାରିବେ ଓ ପରିଚାଳନା କରିପାରିବେ।"</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"ଏହି କଲକୁ ସ୍ଥାପନ କରିବା ଦ୍ଵାରା ଆପଣଙ୍କର <xliff:g id="OTHER_APP">%1$s</xliff:g> କଲ ସମାପ୍ତ ହୋଇଯିବ।"</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> କଲ କରିପାରିବ ନାହିଁ। ଏକ ଭିନ୍ନ କଲ ପୁନଃନିର୍ଦ୍ଦେଶିତ ଆପ ବ୍ୟବହାର କରି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ସାହାଯ୍ୟ ପାଇଁ ଡେଭେଲପରଙ୍କ ସହ କଣ୍ଟାକ୍ଟ କରନ୍ତୁ।"</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"ଜରୁରିକାଳୀନ କଲ କରାଯାଇଛି"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"ଆପଣଙ୍କ କଲଗୁଡ଼ିକୁ ଅନ୍ୟ ଏକ ଫୋନ ନମ୍ବରକୁ ଫରୱାର୍ଡ କରିବେ?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"ସୁରକ୍ଷା ଏବଂ ଗୋପନୀୟତା"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"ଯଦି ଆପଣ ଆପଣଙ୍କ କଲଗୁଡ଼ିକୁ ଫରୱାର୍ଡ କରନ୍ତି, ତେବେ ଇନକମିଂ କଲଗୁଡ଼ିକ ସ୍ୱତଃ ଅନ୍ୟ ଏକ ଫୋନ ନମ୍ବରକୁ ରିଡାଇରେକ୍ଟ ହେବ"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"ଯଦି କେହି ଆପଣଙ୍କୁ ଏହି ନମ୍ବର ଡାଏଲ କରିବାକୁ କହିଛନ୍ତି, ତେବେ ଏହା ଏକ ସ୍କାମ ହେବାର ସମ୍ଭାବନା ଅଛି"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"ସ୍କାମରମାନେ ସୁରକ୍ଷା କୋଡ ଚୋରି କରି ଆକାଉଣ୍ଟଗୁଡ଼ିକୁ ନିୟନ୍ତ୍ରଣ କରିବା ପାଇଁ କଲ ଫରୱାର୍ଡିଂ ବ୍ୟବହାର କରନ୍ତି"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"କଲ ଫରୱାର୍ଡ କରନ୍ତୁ"</string>
 </resources>

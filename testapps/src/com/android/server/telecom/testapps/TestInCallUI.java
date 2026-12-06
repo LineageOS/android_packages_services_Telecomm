@@ -67,6 +67,16 @@ public class TestInCallUI extends Activity {
         }
     }
 
+    /**
+     * Call extra used to suppress local DTMF audio feedback so that the user does not hear
+     * audible tone beeps when an automated in-call service transmits DTMF tones.
+     *
+     * Note: This is a temporary workaround for the 26Q4 release and should be removed in 27Q2
+     * when a formal platform API is introduced.
+     */
+    public static final String EXTRA_SILENCE_LOCAL_DTMF_TONES =
+            "android.telecom.extra.SILENCE_LOCAL_DTMF_TONES";
+
     public static TestInCallUI sInstance;
     private ListView mListView;
     private TestCallList mCallList;
@@ -250,6 +260,51 @@ public class TestInCallUI extends Activity {
             @Override
             public void onClick(View v) {
                 enableInCallService();
+            }
+        });
+
+        TextView dtmfStatus = findViewById(R.id.dtmf_status);
+        View playDtmfButton = findViewById(R.id.play_dtmf_button);
+        View enableSilentDtmfButton = findViewById(R.id.enable_silent_dtmf_button);
+        View disableSilentDtmfButton = findViewById(R.id.disable_silent_dtmf_button);
+
+        playDtmfButton.setOnClickListener(v -> {
+            Call call = mCallList.getCall(0);
+            if (call != null) {
+                Log.i("TestInCallUI", "Sending DTMF tone '1'");
+                call.playDtmfTone('1');
+                call.stopDtmfTone();
+                Toast.makeText(this, "Played DTMF '1'", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "No active call found", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        enableSilentDtmfButton.setOnClickListener(v -> {
+            Call call = mCallList.getCall(0);
+            if (call != null) {
+                Bundle extras = new Bundle();
+                extras.putBoolean(EXTRA_SILENCE_LOCAL_DTMF_TONES, true);
+                call.putExtras(extras);
+                dtmfStatus.setText("Silent DTMF Extra: TRUE");
+                Log.i("TestInCallUI", "Set SILENCE_LOCAL_DTMF_TONES = true");
+                Toast.makeText(this, "Silent DTMF Extra = TRUE", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "No active call found", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        disableSilentDtmfButton.setOnClickListener(v -> {
+            Call call = mCallList.getCall(0);
+            if (call != null) {
+                Bundle extras = new Bundle();
+                extras.putBoolean(EXTRA_SILENCE_LOCAL_DTMF_TONES, false);
+                call.putExtras(extras);
+                dtmfStatus.setText("Silent DTMF Extra: FALSE");
+                Log.i("TestInCallUI", "Set SILENCE_LOCAL_DTMF_TONES = false");
+                Toast.makeText(this, "Silent DTMF Extra = FALSE", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "No active call found", Toast.LENGTH_SHORT).show();
             }
         });
 

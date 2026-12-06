@@ -26,17 +26,6 @@ flag {
   bug: "409455144"
 }
 
-# OWNER=tjstuart TARGET=25Q3
-flag {
-  name: "cleanup_verify_call_state"
-  namespace: "telecom"
-  description: "When a call disconnects, finish the VerifyCallStateChangeTransaction if the target state is not reached"
-  bug: "404957140"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-    }
-}
-
 # OWNER=tgunn TARGET=25Q3
 flag {
   name: "voip_dnd_focus"
@@ -57,14 +46,3 @@ flag {
   bug: "428238530"
 }
 
-# OWNER=stevestatia TARGET=26Q2
-flag {
-  name: "conference_modify_merge_fail"
-  is_exported: true
-  namespace: "telecom"
-  description: "Reactivates the merge button after a failed merge attempt."
-  bug: "436906079"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-  }
-}

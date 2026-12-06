@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Adicionar número"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Desbloquear <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Desbloquear"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Desbloquear <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Bloqueie chamadas e mensagens de texto de"</string>
     <string name="block_button" msgid="2455086271060345610">"Bloquear"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Apenas o proprietário do dispositivo pode ver e gerir os números bloqueados."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Ao fazer esta chamada, irá terminar a chamada na app <xliff:g id="OTHER_APP">%1$s</xliff:g>."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Não é possível fazer a chamada através da app <xliff:g id="OTHER_APP">%1$s</xliff:g>. Experimente usar uma app de redirecionamento de chamadas diferente ou contactar o programador para obter ajuda."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Chamada de emergência feita"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Encaminhar as suas chamadas para outro número de telefone?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Segurança e privacidade"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Se encaminhar as suas chamadas, as chamadas recebidas são automaticamente redirecionadas para outro número de telefone"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Se alguém lhe pediu para marcar este número, é provável que se trate de uma fraude"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Os autores de fraudes usam o encaminhamento de chamadas para roubar códigos de segurança e assumir o controlo de contas"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Encaminhar chamadas"</string>
 </resources>

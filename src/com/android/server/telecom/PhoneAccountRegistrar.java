@@ -200,10 +200,6 @@ public class PhoneAccountRegistrar {
     private final FeatureFlags mTelephonyFeatureFlags;
     private final com.android.server.telecom.flags.FeatureFlags mTelecomFeatureFlags;
     private final AnomalyReporterAdapter mAnomalyReporter;
-    public static final UUID EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_UUID =
-            UUID.fromString("8a23a3b0-7513-4475-9e61-a5e2b02e47e8");
-    public static final String EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_MSG =
-            "Telecom could not resolve a component for a specific user";
     @VisibleForTesting
     public PhoneAccountRegistrar(Context context, TelecomSystem.SyncRoot lock,
             DefaultDialerCache defaultDialerCache, AppLabelProxy appLabelProxy,
@@ -229,19 +225,24 @@ public class PhoneAccountRegistrar {
         mAnomalyReporter = anomalyReporter;
         mUserManager = context.getSystemService(UserManager.class);
         mDefaultDialerCache = defaultDialerCache;
-        mSubscriptionManager = mContext.getSystemService(SubscriptionManager.class);
-        mTelephonyManager = (TelephonyManager) mContext.getSystemService(Context.TELEPHONY_SERVICE);
-        mAppLabelProxy = appLabelProxy;
-        mCurrentUserHandle = Process.myUserHandle();
-        mTelecomFeatureFlags = telecomFeatureFlags;
-        mTestPhoneAccountPackageNameFilters = new HashSet<>();
-
         if (telephonyFeatureFlags != null) {
             mTelephonyFeatureFlags = telephonyFeatureFlags;
         } else {
             mTelephonyFeatureFlags =
                     new com.android.internal.telephony.flags.FeatureFlagsImpl();
         }
+        SubscriptionManager subscriptionManager =
+                mContext.getSystemService(SubscriptionManager.class);
+        if (mTelephonyFeatureFlags.workProfileApiSplit()
+                && mTelephonyFeatureFlags.enforceSubscriptionUserFilter()) {
+            subscriptionManager = subscriptionManager.createForAllUserProfiles();
+        }
+        mSubscriptionManager = subscriptionManager;
+        mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
+        mAppLabelProxy = appLabelProxy;
+        mCurrentUserHandle = Process.myUserHandle();
+        mTelecomFeatureFlags = telecomFeatureFlags;
+        mTestPhoneAccountPackageNameFilters = new HashSet<>();
 
         // register context based receiver to clean up orphan phone accounts
         IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_REMOVED);
@@ -591,8 +592,8 @@ public class PhoneAccountRegistrar {
     public ComponentName getSystemSimCallManagerComponent(int subId) {
         String defaultSimCallManager = null;
         try {
-            CarrierConfigManager configManager = (CarrierConfigManager) mContext.getSystemService(
-                    Context.CARRIER_CONFIG_SERVICE);
+            CarrierConfigManager configManager =
+                    mContext.getSystemService(CarrierConfigManager.class);
             if (configManager == null) return null;
             PersistableBundle configBundle = configManager.getConfigForSubId(subId);
             if (configBundle != null) {
@@ -603,8 +604,33 @@ public class PhoneAccountRegistrar {
             Log.w(this, "getSystemSimCallManagerComponent: no telephony");
             // Fall through to empty below.
         }
-        return TextUtils.isEmpty(defaultSimCallManager)
-                ?  null : ComponentName.unflattenFromString(defaultSimCallManager);
+        if (TextUtils.isEmpty(defaultSimCallManager)) {
+            return null;
+        }
+        ComponentName cn = ComponentName.unflattenFromString(defaultSimCallManager);
+        if (cn != null) {
+            if (mTelephonyManager == null) {
+                Log.w(this, "getSystemSimCallManagerComponent: mTelephonyManager is null; cannot "
+                        + "perform carrier privilege check.");
+                return null;
+            }
+            try {
+                TelephonyManager tm = mTelephonyManager.createForSubscriptionId(subId);
+                if (tm.checkCarrierPrivilegesForPackage(cn.getPackageName())
+                        != TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS) {
+                    Log.w(this, "getSystemSimCallManagerComponent: SIM call manager %s named by CC"
+                                + " for sub %d lacks carrier priv; ignoring",
+                            cn, subId);
+                    return null;
+                }
+            } catch (UnsupportedOperationException ignored) {
+                Log.w(this,
+                        "getSystemSimCallManagerComponent: no telephony when checking carrier"
+                                + " privilege");
+                return null;
+            }
+        }
+        return cn;
     }
 
     public PhoneAccountHandle getSimCallManagerOfCurrentUser() {
@@ -855,6 +881,10 @@ public class PhoneAccountRegistrar {
             return false;
         }
 
+        if (account.hasCapabilities(PhoneAccount.CAPABILITY_MULTI_USER)) {
+            return true;
+        }
+
         UserHandle phoneAccountUserHandle = account.getAccountHandle().getUserHandle();
         if (phoneAccountUserHandle == null) {
             return false;
@@ -915,12 +945,9 @@ public class PhoneAccountRegistrar {
                     info = UserUtil.getPackageManagerFromUserHandler(mContext, userHandle)
                             .queryIntentServices(intent, 0);
                 } catch (Exception e) {
-                    Log.e(this, e, "encountered an exception while" +
+                    Log.e(this, e, "encountered an exception while " +
                                     "resolving the component=[%s] under userHandle=[%s]",
                             componentName, userHandle);
-                    mAnomalyReporter.reportAnomaly(
-                            EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_UUID,
-                            EXCEPTION_COMPONENT_IS_NOT_VISIBLE_FOR_USER_MSG);
                     return Collections.EMPTY_LIST;
                 }
                 return info;
@@ -1284,6 +1311,21 @@ public class PhoneAccountRegistrar {
             }
         }
 
+        if (account.getAddress() != null &&
+                account.getAddress().toString().trim().isEmpty()) {
+            EventLog.writeEvent(0x534e4554, "517376977", Binder.getCallingUid(),
+                    "enforceCharacterLimit");
+            throw new IllegalArgumentException("The PhoneAccount address cannot be empty.");
+        }
+
+        if (account.getSubscriptionAddress() != null &&
+                account.getSubscriptionAddress().toString().trim().isEmpty()) {
+            EventLog.writeEvent(0x534e4554, "517376977", Binder.getCallingUid(),
+                    "enforceCharacterLimit");
+            throw new IllegalArgumentException(
+                    "The PhoneAccount subscription address cannot be empty.");
+        }
+
         // Enforce limits on the URI Schemes provided
         enforceLimitsOnSchemes(account);
 
@@ -1395,17 +1437,14 @@ public class PhoneAccountRegistrar {
         Log.d(this, "addOrReplacePhoneAccount(%s -> %s)",
                 account.getAccountHandle(), account);
 
-        // Start _enabled_ property as false.
-        // !!! IMPORTANT !!! It is important that we do not read the enabled state that the
-        // source app provides or else an third party app could enable itself.
-        boolean isEnabled = false;
-        boolean isNewAccount;
+        PhoneAccount oldAccount = getPhoneAccountUnchecked(account.getAccountHandle());
+        PhoneAccount candidateAccount = account;
 
         // add self-managed capability for transactional accounts that are missing it
-        if (hasTransactionalCallCapabilities(account)
-                && !account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
-            account = account.toBuilder()
-                    .setCapabilities(account.getCapabilities()
+        if (hasTransactionalCallCapabilities(candidateAccount)
+                && !candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+            candidateAccount = candidateAccount.toBuilder()
+                    .setCapabilities(candidateAccount.getCapabilities()
                             | PhoneAccount.CAPABILITY_SELF_MANAGED)
                     .build();
             // Note: below we will automatically remove CAPABILITY_CONNECTION_MANAGER,
@@ -1413,67 +1452,80 @@ public class PhoneAccountRegistrar {
             // a self-managed phone account here.
         }
 
-        PhoneAccount oldAccount = getPhoneAccountUnchecked(account.getAccountHandle());
-        if (oldAccount != null) {
-            enforceSelfManagedAccountUnmodified(account, oldAccount);
-            mState.accounts.remove(oldAccount);
-            isEnabled = oldAccount.isEnabled();
-            Log.i(this, "Modify account: %s", getAccountDiffString(account, oldAccount));
-            isNewAccount = false;
-        } else {
-            Log.i(this, "New phone account registered: " + account);
-            isNewAccount = true;
-        }
-
         // When registering a self-managed PhoneAccount we enforce the rule that the label that the
         // app uses is also its phone account label.  Also ensure it does not attempt to declare
         // itself as a sim acct, call manager or call provider.
-        if (account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+        if (candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
             // Turn off bits we don't want to be able to set (TelecomServiceImpl protects against
             // this but we'll also prevent it from happening here, just to be safe).
-            if ((account.getCapabilities() & (PhoneAccount.CAPABILITY_CALL_PROVIDER
+            if ((candidateAccount.getCapabilities() & (PhoneAccount.CAPABILITY_CALL_PROVIDER
                     | PhoneAccount.CAPABILITY_CONNECTION_MANAGER
                     | PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) > 0) {
                 Log.w(this, "addOrReplacePhoneAccount: attempt to register a "
                         + "VoIP phone account with call provider/cm/sim sub capabilities.");
             }
-            int newCapabilities = account.getCapabilities() &
+            int newCapabilities = candidateAccount.getCapabilities() &
                     ~(PhoneAccount.CAPABILITY_CALL_PROVIDER |
                         PhoneAccount.CAPABILITY_CONNECTION_MANAGER |
                         PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION);
 
             // Ensure name is correct.
             CharSequence newLabel = mAppLabelProxy.getAppLabel(
-                    account.getAccountHandle().getComponentName().getPackageName(),
+                    candidateAccount.getAccountHandle().getComponentName().getPackageName(),
                     UserUtil.getAssociatedUserForCall(this, UserHandle.CURRENT,
-                            account.getAccountHandle()));
+                            candidateAccount.getAccountHandle()));
 
-            account = account.toBuilder()
+            candidateAccount = candidateAccount.toBuilder()
                     .setLabel(newLabel)
                     .setCapabilities(newCapabilities)
                     .build();
         }
 
-        mState.accounts.add(account);
-        // Set defaults and replace based on the group Id.
-        maybeReplaceOldAccount(account);
+        // Start _enabled_ property as false.
+        // !!! IMPORTANT !!! It is important that we do not read the enabled state that the
+        // source app provides or else a third party app could enable itself.
+        boolean isNewAccount = (oldAccount == null);
+        boolean isEnabled = !isNewAccount && oldAccount.isEnabled();
+
         // Reset enabled state to whatever the value was if the account was already registered,
         // or _true_ if this is a SIM-based account.  All SIM-based accounts are always enabled,
         // as are all self-managed phone accounts.
-        account.setIsEnabled(
-                isEnabled || account.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
-                || account.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED));
+        candidateAccount.setIsEnabled(
+                isEnabled
+                || candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
+                || candidateAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED));
+
+        // Optimize: Check if the account has actually changed before proceeding.
+        if (android.telecom.flags.Flags.phoneAccountChangedBroadcast()
+                && oldAccount != null && candidateAccount.equals(oldAccount)) {
+            Log.i(this, "addOrReplacePhoneAccount: No changes detected for %s",
+                    candidateAccount.getAccountHandle());
+            return;
+        }
+
+        // Proceed with modifying state if there are changes.
+        if (oldAccount != null) {
+            enforceSelfManagedAccountUnmodified(candidateAccount, oldAccount);
+            mState.accounts.remove(oldAccount);
+            Log.i(this, "Modify account: %s", getAccountDiffString(candidateAccount, oldAccount));
+        } else {
+            Log.i(this, "New phone account registered: " + candidateAccount);
+        }
+
+        mState.accounts.add(candidateAccount);
+        // Set defaults and replace based on the group Id.
+        maybeReplaceOldAccount(candidateAccount);
 
         write();
         fireAccountsChanged();
         if (isNewAccount) {
-            fireAccountRegistered(account.getAccountHandle());
+            fireAccountRegistered(candidateAccount.getAccountHandle());
         } else {
-            fireAccountChanged(account);
+            fireAccountChanged(candidateAccount);
         }
         // If this is the SIM call manager, tell telephony when the voice ServiceState override
         // needs to be updated.
-        maybeNotifyTelephonyForVoiceServiceState(account, /* registered= */ true);
+        maybeNotifyTelephonyForVoiceServiceState(candidateAccount, /* registered= */ true);
     }
 
     public void unregisterPhoneAccount(PhoneAccountHandle accountHandle) {
@@ -2238,7 +2290,7 @@ public class PhoneAccountRegistrar {
             migratePhoneAccountHandle(mState);
             versionChanged = mState.versionNumber < EXPECTED_STATE_VERSION;
 
-        } catch (IOException | XmlPullParserException e) {
+        } catch (Exception e) {
             Log.e(this, e, "Reading state from XML file");
             mState = new State();
         } finally {
@@ -2564,6 +2616,13 @@ public class PhoneAccountRegistrar {
         public static ByteArrayOutputStream iconToStream(Context context, Icon icon) {
             if (icon == null) {
                 Log.w(TAG_VALUE, "Icon cannot be null.");
+                return null;
+            }
+
+            // Never resolve caller-supplied URIs inside system_server. loadDrawable()
+            // for TYPE_URI opens the URI as uid 1000 — confused-deputy.
+            if (icon.getType() == Icon.TYPE_URI
+                    || icon.getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP) {
                 return null;
             }
 
@@ -3125,7 +3184,8 @@ public class PhoneAccountRegistrar {
                                 context, telephonyFeatureFlags, telecomFeatureFlags);
                     } else if (parser.getName().equals(ADDRESS)) {
                         parser.next();
-                        address = Uri.parse(parser.getText());
+                        String nextText = parser.getText();
+                        address = nextText == null ? null : Uri.parse(nextText);
                     } else if (parser.getName().equals(SUBSCRIPTION_ADDRESS)) {
                         parser.next();
                         String nextText = parser.getText();

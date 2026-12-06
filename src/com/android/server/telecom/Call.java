@@ -28,6 +28,7 @@ import static com.android.server.telecom.callsequencing.voip.VideoStateTranslati
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -80,6 +81,7 @@ import com.android.internal.telecom.IVideoProvider;
 import com.android.internal.util.Preconditions;
 import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.stats.CallFailureCause;
 import com.android.server.telecom.stats.CallStateChangedAtomWriter;
 import com.android.server.telecom.ui.ToastFactory;
@@ -716,6 +718,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     private final TelecomSystem.SyncRoot mLock;
     private final String mId;
     private String mConnectionId;
+    private int mTelemetryId = -1;
+    private CallSessionMetrics mCallSessionMetrics;
     private CallStateChangedAtomWriter mCallStateChangedAtomWriter =
             new CallStateChangedAtomWriter();
     private char mPlayingDtmfTone;
@@ -1104,11 +1108,12 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             boolean isConference,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         this(callId, context, callsManager, lock, repository, phoneNumberUtilsAdapter,
                handle, null, gatewayInfo, connectionManagerPhoneAccountHandle,
                targetPhoneAccountHandle, callDirection, shouldAttachToExistingConnection,
-               isConference, clockProxy, toastFactory, featureFlags);
+               isConference, clockProxy, toastFactory, featureFlags, telemetryId);
 
     }
 
@@ -1129,7 +1134,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             boolean isConference,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         mFlags = featureFlags;
         mId = callId;
         mConnectionId = callId;
@@ -1139,6 +1145,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         mAudioProcessingUseCase = android.telecom.Call.AUDIO_PROCESSING_USE_CASE_UNKNOWN;
         mContext = context;
         mCallsManager = callsManager;
+        mTelemetryId = telemetryId;
+        mCallSessionMetrics = new CallSessionMetrics();
+        mCallSessionMetrics.setTelemetryId(mTelemetryId);
+        mCallSessionMetrics.setLastAppConnectionEvent(
+                CallSessionMetrics.APP_CONNECTION_EVENT_NEW_CALL_CREATED);
         mLock = lock;
         mRepository = repository;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
@@ -1203,12 +1214,13 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             long connectElapsedTimeMillis,
             ClockProxy clockProxy,
             ToastFactory toastFactory,
-            FeatureFlags featureFlags) {
+            FeatureFlags featureFlags,
+            int telemetryId) {
         this(callId, context, callsManager, lock, repository,
                 phoneNumberUtilsAdapter, handle, gatewayInfo,
                 connectionManagerPhoneAccountHandle, targetPhoneAccountHandle, callDirection,
                 shouldAttachToExistingConnection, isConference, clockProxy, toastFactory,
-                featureFlags);
+                featureFlags, telemetryId);
 
         mConnectTimeMillis = connectTimeMillis;
         mConnectElapsedTimeMillis = connectElapsedTimeMillis;
@@ -1276,18 +1288,26 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return String.format(Locale.US, "[Call id=%s, state=%s, tpac=%s, cmgr=%s, handle=%s, "
-                        + "vidst=%s, childs(%d), has_parent(%b), cap=%s, prop=%s], voip=%b",
+        if (mId == null) {
+            return "[Call (mock)]";
+        }
+        int state = mState;
+        if (mIsLocallyDisconnecting && (mState != android.telecom.Call.STATE_DISCONNECTED)) {
+            state = CallState.DISCONNECTING;
+        }
+        return String.format(Locale.US, "[Call id=%s, tId=%d, state=%s, tpac=%s, cmgr=%s, " +
+                "handle=%s, vidst=%s, childs(%d), has_parent(%b), cap=%s, prop=%s], voip=%b",
                 mId,
-                CallState.toString(getParcelableCallState()),
-                getTargetPhoneAccount(),
-                getConnectionManagerPhoneAccount(),
+                mTelemetryId,
+                CallState.toString(state),
+                mTargetPhoneAccountHandle,
+                mConnectionManagerPhoneAccountHandle,
                 Log.piiHandle(mHandle),
-                getVideoStateDescription(getVideoState()),
-                getChildCalls().size(),
-                getParentCall() != null,
-                Connection.capabilitiesToStringShort(getConnectionCapabilities()),
-                Connection.propertiesToStringShort(getConnectionProperties()),
+                getVideoStateDescription(mVideoState),
+                mChildCalls == null ? 0 : mChildCalls.size(),
+                mParentCall != null,
+                Connection.capabilitiesToStringShort(mConnectionCapabilities),
+                Connection.propertiesToStringShort(mConnectionProperties),
                 mIsVoipAudioMode);
     }
 
@@ -1302,6 +1322,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             s.append("Call");
         }
         s.append(getId());
+        s.append("/");
+        s.append(getTelemetryId());
         s.append(" [");
         s.append(SimpleDateFormat.getDateTimeInstance().format(new Date(getCreationTimeMillis())));
         s.append("]");
@@ -1399,7 +1421,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
      * @param videoState The video state.
      * @return A string indicating which bits are set in the video state.
      */
-    private String getVideoStateDescription(int videoState) {
+    private static String getVideoStateDescription(int videoState) {
         StringBuilder sb = new StringBuilder();
         sb.append("A");
 
@@ -1490,6 +1512,24 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
      */
     public String getId() {
         return mId;
+    }
+
+    /**
+     * Returns the telemetry ID associated with the call. This is not a globally unique
+     * identifier, but is used to associate calls in telemetry between the Telephony and Telecom
+     * stacks.
+     *
+     * @return The telemetry ID.
+     */
+    public int getTelemetryId() {
+        return mTelemetryId;
+    }
+
+    /**
+     * Returns the companion CallSessionMetrics object for tracking session metrics.
+     */
+    public CallSessionMetrics getCallSessionMetrics() {
+        return mCallSessionMetrics;
     }
 
     /**
@@ -1969,6 +2009,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // TODO: Consider combining this method with a setDisconnected() method that is totally
         // separate from setState.
 
+        if (cause == null) {
+            cause = new DisconnectCause(DisconnectCause.UNKNOWN);
+        }
+
         if (mOverrideDisconnectCause.getCode() != DisconnectCause.UNKNOWN) {
             cause = new DisconnectCause(mOverrideDisconnectCause.getCode(),
                     TextUtils.isEmpty(mOverrideDisconnectCause.getLabel()) ?
@@ -1981,6 +2025,19 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                             cause.getTone() : mOverrideDisconnectCause.getTone());
         }
         mDisconnectCause = cause;
+        if (mCallSessionMetrics != null) {
+            mCallSessionMetrics.setDisconnectCause(cause);
+        }
+    }
+
+    private volatile boolean mIsDisconnectedByApp = false;
+
+    public boolean isDisconnectedByApp() {
+        return mIsDisconnectedByApp;
+    }
+
+    public void setDisconnectedByApp(boolean isDisconnectedByApp) {
+        mIsDisconnectedByApp = isDisconnectedByApp;
     }
 
     public void setOverrideDisconnectCauseCode(DisconnectCause overrideDisconnectCause) {
@@ -2289,6 +2346,16 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     public boolean isExternalCall() {
         return (getConnectionProperties() & Connection.PROPERTY_IS_EXTERNAL_CALL) ==
                 Connection.PROPERTY_IS_EXTERNAL_CALL;
+    }
+
+    @SuppressLint("NewApi")
+    public boolean isTetheredCall() {
+        return (getConnectionProperties() & Connection.PROPERTY_IS_TETHERED_CALL) ==
+                Connection.PROPERTY_IS_TETHERED_CALL;
+    }
+
+    public boolean isExternalTetheredCall() {
+        return isExternalCall() && isTetheredCall();
     }
 
     public boolean isWorkCall() {
@@ -2694,6 +2761,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // Ensure the ConnectionService can't change the state of the self-managed property.
         if (isSelfManaged()) {
             connectionProperties |= Connection.PROPERTY_SELF_MANAGED;
+            connectionProperties &= ~Connection.PROPERTY_IS_TETHERED_CALL;
         } else {
             connectionProperties &= ~Connection.PROPERTY_SELF_MANAGED;
         }
@@ -2736,11 +2804,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             mWasHighDefAudio = (connectionProperties & Connection.PROPERTY_HIGH_DEF_AUDIO) ==
                     Connection.PROPERTY_HIGH_DEF_AUDIO;
             mWasWifi = (connectionProperties & Connection.PROPERTY_WIFI) > 0;
-            // We may need to add the extra for the ringing WiFi call if there's an ongoing VoLTE
-            // call.
-            if ((isNew() || isRinging("setConnectionProperties")) && mWasWifi) {
-                mCallsManager.maybeAddAnsweringCallDropsFg(this);
-            }
             for (Listener l : mListeners) {
                 l.onConnectionPropertiesChanged(this, didRttChange);
             }
@@ -2830,6 +2893,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         return mConnectionService;
     }
 
+    public ConnectionServiceWrapper getRemoteConnectionService() {
+        return mRemoteConnectionService;
+    }
+
     /**
      * Retrieves the {@link Context} for the call.
      *
@@ -2859,6 +2926,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         if (remoteService != null) {
             remoteService.incrementAssociatedCallCount();
             mRemoteConnectionService = remoteService;
+            // Open up the ability to talk back directly to the remote by tracking it.
+            if (com.android.internal.telecom.flags.Flags
+                    .useRemoteConnectionServiceForFilteringResults()) {
+                mRemoteConnectionService.addCall(this);
+            }
         }
         mConnectionService = service;
         mConnectionService.addCall(this);
@@ -2907,6 +2979,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             mRemoteConnectionService = null;
             mConnectionService = null;
             serviceTemp.removeCall(this);
+            if (com.android.internal.telecom.flags.Flags
+                    .useRemoteConnectionServiceForFilteringResults()
+                    && remoteServiceTemp != null) {
+                remoteServiceTemp.removeCall(this);
+            }
 
             // Decrementing the count can cause the service to unbind, which itself can trigger the
             // service-death code.  Since the service death code tries to clean up any associated
@@ -3008,17 +3085,11 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         for (String id : connection.getConferenceableConnectionIds()) {
             mConferenceableCalls.add(idMapper.getCall(id));
         }
-        if(mFlags.bulkStateUpdateCall()) {
-            setCallerNumberVerificationStatus(connection.getCallerNumberVerificationStatus());
-        }
+        setCallerNumberVerificationStatus(connection.getCallerNumberVerificationStatus());
         mIsBulkStateUpdateInProgress = false;
 
         switch (mCallDirection) {
             case CALL_DIRECTION_INCOMING:
-                if(!mFlags.bulkStateUpdateCall()) {
-                    setCallerNumberVerificationStatus(
-                            connection.getCallerNumberVerificationStatus());
-                }
                 // Listeners (just CallsManager for now) will be responsible for checking whether
                 // the call should be blocked.
                 for (Listener l : mListeners) {
@@ -3180,8 +3251,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             Log.i(this, "disconnect: Aborting call %s", getId());
             abort(disconnectionTimeout);
             disconnectFutureHandler = awaitCallStateChangeAndMaybeDisconnectCall(
-                    com.android.internal.telecom.flags.Flags.disconnectOnTimeoutWhileDisconnecting()
-                            && isSelfManaged(), "disconnect", CallState.DISCONNECTED,
+                    isSelfManaged(), "disconnect", CallState.DISCONNECTED,
                     CallState.ABORTED);
         } else if (mState != CallState.ABORTED && mState != CallState.DISCONNECTED) {
             if (mState == CallState.AUDIO_PROCESSING && !hasGoneActiveBefore()) {
@@ -3204,6 +3274,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             } else if (mConnectionService == null) {
                 Log.e(this, new Exception(), "disconnect() request on a call without a"
                         + " connection service.");
+                setDisconnectCause(new DisconnectCause(DisconnectCause.ERROR,
+                        "disconnect() request on a call without a connection service."));
+                mCallsManager.markCallAsDisconnected(this, getDisconnectCause());
+                mCallsManager.markCallAsRemoved(this);
             } else {
                 Log.i(this, "Send disconnect to connection service for call: %s", this);
                 // The call isn't officially disconnected until the connection service
@@ -3211,9 +3285,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 // association between call and connection service severed, see
                 // {@link CallsManager#markCallAsDisconnected}.
                 disconnectFutureHandler = awaitCallStateChangeAndMaybeDisconnectCall(
-                        com.android.internal.telecom.flags.Flags
-                                .disconnectOnTimeoutWhileDisconnecting() && isSelfManaged()
-                                /* shouldDisconnectUponTimeout */, "disconnect",
+                        isSelfManaged() /* shouldDisconnectUponTimeout */, "disconnect",
                         CallState.DISCONNECTED);
                 mConnectionService.disconnect(this);
             }
@@ -3222,6 +3294,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     }
 
     void abort(long disconnectionTimeout) {
+        setIsCreateConnectionComplete(true);
         if (mCreateConnectionProcessor != null &&
                 !mCreateConnectionProcessor.isProcessingComplete()) {
             mCreateConnectionProcessor.abort();
@@ -3293,10 +3366,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                 // not going to allow it to launch an activity to bind up its full screen UX.
                 // Similar to what we do with transactional apps, we bind to the app's CS and grant
                 // it the background activity launch flag so that it can do so in this one case.
-                if (com.android.internal.telecom.flags.Flags.connectionServiceBal()
-                        && com.android.internal.telecom.flags.Flags
-                            .voipBackgroundActivityLaunchFix()
-                        && isSelfManaged()) {
+                if (isSelfManaged()) {
                     bindFuture = waitForConnectionServiceBind(videoState)
                             // If binding takes > 5s, we stop waiting and pass 'null' down the chain
                             .completeOnTimeout(null, CORE_TELECOM_CS_BIND_TIMEOUT,
@@ -3319,9 +3389,6 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                     mConnectionService.answer(this, videoState);
                 }
             } else if (mTransactionalService != null) {
-                if(!com.android.internal.telecom.flags.Flags.voipBackgroundActivityLaunchFix()){
-                    return mTransactionalService.onAnswer(this, videoState);
-                }
                 final int finalVideoState = videoState;
                 return waitForConnectionServiceBind(videoState)
                         // If binding takes > 5s, we stop waiting and pass 'null' down the chain
@@ -3741,7 +3808,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
     }
 
     public boolean isActiveFocus() {
-        return isActive() || mState == CallState.DIALING || mState == CallState.PULLING;
+        return isActive() || mState == CallState.DIALING || mState == CallState.PULLING
+                || mState == CallState.CONNECTING;
     }
 
     @VisibleForTesting
@@ -3884,7 +3952,7 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         // we have some visibility into how a call was actually placed.
         if (mExtras.containsKey(Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE)) {
             setRemotePhoneAccountHandle(extras.getParcelable(
-                    Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE));
+                    Connection.EXTRA_REMOTE_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class));
         }
 
         if (mExtras.containsKey(TelecomManager.EXTRA_DO_NOT_LOG_CALL)) {
@@ -4151,7 +4219,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
                     && extras.containsKey(
                     BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT)) {
                 notifyBluetoothCallQualityReport(extras.getParcelable(
-                        BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT
+                        BluetoothCallQualityReport.EXTRA_BLUETOOTH_CALL_QUALITY_REPORT,
+                        BluetoothCallQualityReport.class
                 ));
             }
             Log.addEvent(this, LogUtils.Events.CALL_EVENT, event);
@@ -4262,6 +4331,10 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
 
     @VisibleForTesting
     public void setConferenceableCalls(List<Call> conferenceableCalls) {
+        if (com.android.internal.telecom.flags.Flags.checkForConferenceableCallDelta()
+                && mConferenceableCalls.equals(conferenceableCalls)) {
+            return;
+        }
         mConferenceableCalls.clear();
         mConferenceableCalls.addAll(conferenceableCalls);
         String confCallIds = "";
@@ -4809,6 +4882,9 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
 
         if (VideoProfile.isVideo(videoState)) {
             mHasVideoCall = true;
+            if (mCallSessionMetrics != null) {
+                mCallSessionMetrics.setIsVideo(true);
+            }
         }
     }
 
@@ -5037,7 +5113,8 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
             }
         } else if (Connection.EVENT_CALL_QUALITY_REPORT.equals(event)
                 && extras != null && extras.containsKey(Connection.EXTRA_CALL_QUALITY_REPORT)) {
-            CallQuality callQuality = extras.getParcelable(Connection.EXTRA_CALL_QUALITY_REPORT);
+            CallQuality callQuality = extras.getParcelable(
+                    Connection.EXTRA_CALL_QUALITY_REPORT, CallQuality.class);
             for (Listener l : mListeners) {
                 l.onReceivedCallQualityReport(this, callQuality);
             }
@@ -5174,16 +5251,21 @@ public class Call implements CreateConnectionResponse, EventManager.Loggable,
         }
     }
 
+    public int getCallDirection() {
+        return mCallDirection;
+    }
+
     /**
      * Sets the video history based on the state and state transitions of the call. Always add the
      * current video state to the video state history during a call transition except for the
-     * transitions DIALING->ACTIVE and RINGING->ANSWERED. In these cases, clear the history. If a
-     * call starts dialing/ringing as a VT call and gets downgraded to audio, we need to record
-     * the history as an audio call.
+     * transitions DIALING->ACTIVE, RINGING->ANSWERED, and ANSWERED->ACTIVE. In these cases,
+     * clear the history. If a call starts dialing/ringing as a VT call and gets downgraded to
+     * audio, we need to record the history as an audio call.
      */
     private void updateVideoHistoryViaState(int oldState, int newState) {
         if ((oldState == CallState.DIALING && newState == CallState.ACTIVE)
-                || (oldState == CallState.RINGING && newState == CallState.ANSWERED)) {
+                || (oldState == CallState.RINGING && newState == CallState.ANSWERED)
+                || (oldState == CallState.ANSWERED && newState == CallState.ACTIVE)) {
             mVideoStateHistory = mVideoState;
         }
 

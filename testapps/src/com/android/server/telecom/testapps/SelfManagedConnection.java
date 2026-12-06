@@ -21,6 +21,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
@@ -247,8 +248,26 @@ public class SelfManagedConnection extends Connection {
 
     private MediaPlayer createMediaPlayer(Context context) {
         int audioToPlay = (Math.random() > 0.5f) ? R.raw.sample_audio : R.raw.sample_audio2;
-        MediaPlayer mediaPlayer = MediaPlayer.create(context, audioToPlay);
-        mediaPlayer.setLooping(true);
+        MediaPlayer mediaPlayer = new MediaPlayer();
+        mediaPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build());
+        try (AssetFileDescriptor afd = context.getResources().openRawResourceFd(audioToPlay)) {
+            if (afd != null) {
+                mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(),
+                        afd.getLength());
+                mediaPlayer.prepare();
+                mediaPlayer.setLooping(true);
+            } else {
+                mediaPlayer.release();
+                return null;
+            }
+        } catch (Exception e) {
+            android.util.Log.e("SelfManagedConnection", "Error preparing media player", e);
+            mediaPlayer.release();
+            return null;
+        }
         return mediaPlayer;
     }
 }

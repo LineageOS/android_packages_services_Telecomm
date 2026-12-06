@@ -43,12 +43,17 @@
             <item type="dimen" name="blocked_numbers_secondary_line_spacing" />
             <item type="dimen" name="blocked_numbers_divider_stroke" />
 
+            <!-- drawable -->
+            <item type="drawable" name="ic_android_security_privacy_alert" />
+            <item type="drawable" name="ic_phone_disabled" />
+            <item type="drawable" name="ic_safety_center_shield" />
+
             <!-- styles -->
             <item type="style" name="Theme.Telecom.BlockedNumbers" />
+            <item type="style" name="Theme.Telecom.CallForwardingConfirmationDialogActivity" />
             <item type="style" name="Theme.Telecom.DialerSettings" />
             <item type="style" name="Theme.Telecom.EnableAccount" />
             <item type="style" name="TelecomDialerSettingsActionBarStyle" />
-            <item type="style" name="TelecomDialerSettingsTextHead1" />
             <item type="style" name="TelecomDialerSettingsActionOverflowButtonStyle" />
             <item type="style" name="CallSettingsWithoutDividerTheme" />
             <item type="style" name="BlockedNumbersTextHead1" />
@@ -56,6 +61,13 @@
             <item type="style" name="BlockedNumbersTextPrimary2" />
             <item type="style" name="BlockedNumbersTextSecondary" />
             <item type="style" name="Theme.Telecomm.Transparent" />
+            <item type="style" name="CallForwardingConfirmationDialog" />
+            <item type="style" name="CallForwardingConfirmationDialogBody" />
+            <item type="style" name="CallForwardingConfirmationDialogDescription" />
+            <item type="style" name="CallForwardingConfirmationDialogGuideline" />
+            <item type="style" name="CallForwardingConfirmationDialogHeader" />
+            <item type="style" name="CallForwardingConfirmationDialogHeaderIcon" />
+            <item type="style" name="CallForwardingConfirmationDialogSubheader" />
 
             <!-- strings -->
             <item type="string" name="no_vm_number" />
@@ -73,6 +85,12 @@
             <item type="string" name="alert_outgoing_call" />
             <item type="string" name="alert_redirect_outgoing_call_timeout" />
             <item type="string" name="phone_strings_emergency_call_made_dialog_title_txt" />
+            <item type="string" name="call_forwarding_confirmation_dialog_description" />
+            <item type="string" name="call_forwarding_confirmation_dialog_guideline_1_text" />
+            <item type="string" name="call_forwarding_confirmation_dialog_guideline_2_text" />
+            <item type="string" name="call_forwarding_confirmation_dialog_header" />
+            <item type="string" name="call_forwarding_confirmation_dialog_proceed_button" />
+            <item type="string" name="call_forwarding_confirmation_dialog_subheader" />
         </policy>
     </overlayable>
 </resources>

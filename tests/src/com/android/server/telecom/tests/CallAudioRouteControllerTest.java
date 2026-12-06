@@ -30,10 +30,13 @@ import static com.android.server.telecom.CallAudioRouteAdapter.CONNECT_DOCK;
 import static com.android.server.telecom.CallAudioRouteAdapter.CONNECT_WIRED_HEADSET;
 import static com.android.server.telecom.CallAudioRouteAdapter.DISCONNECT_DOCK;
 import static com.android.server.telecom.CallAudioRouteAdapter.DISCONNECT_WIRED_HEADSET;
+import static com.android.server.telecom.CallAudioRouteAdapter.EXIT_PENDING_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_EXTERNALLY_CHANGED;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_OFF;
 import static com.android.server.telecom.CallAudioRouteAdapter.MUTE_ON;
 import static com.android.server.telecom.CallAudioRouteAdapter.NO_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_ADDED;
+import static com.android.server.telecom.CallAudioRouteAdapter.ON_CALL_REMOVED;
 import static com.android.server.telecom.CallAudioRouteAdapter.RINGING_FOCUS;
 import static com.android.server.telecom.CallAudioRouteAdapter.SPEAKER_OFF;
 import static com.android.server.telecom.CallAudioRouteAdapter.SPEAKER_ON;
@@ -41,7 +44,9 @@ import static com.android.server.telecom.CallAudioRouteAdapter.STREAMING_FORCE_D
 import static com.android.server.telecom.CallAudioRouteAdapter.STREAMING_FORCE_ENABLED;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_BASELINE_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_BLUETOOTH;
+import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_EARPIECE;
 import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_FOCUS;
+import static com.android.server.telecom.CallAudioRouteAdapter.SWITCH_SPEAKER;
 import static com.android.server.telecom.CallAudioRouteAdapter.TOGGLE_MUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.UPDATE_SYSTEM_AUDIO_ROUTE;
 import static com.android.server.telecom.CallAudioRouteAdapter.USER_SWITCH_BASELINE_ROUTE;
@@ -62,6 +67,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -76,7 +82,9 @@ import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHearingAid;
 import android.bluetooth.BluetoothLeAudio;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -149,6 +157,8 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(Parameterized.class)
 public class CallAudioRouteControllerTest extends TelecomTestCase {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     private static final String BT_ADDRESS_1 = "00:00:00:00:00:01";
     private static final BluetoothDevice BLUETOOTH_DEVICE_1 =
             makeBluetoothDevice("00:00:00:00:00:01");
@@ -158,8 +168,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     private static final Set<BluetoothDevice> BLUETOOTH_DEVICES = new HashSet<>();
     private static final int TEST_TIMEOUT = 1000;
 
-    @Rule
-    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Mock
     WiredHeadsetManager mWiredHeadsetManager;
     @Mock
@@ -184,6 +192,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     AudioDeviceInfo mAudioDeviceInfo;
     @Mock
     BluetoothLeAudio mBluetoothLeAudio;
+    @Mock
+    BluetoothHearingAid mBluetoothHearingAid;
     @Mock
     CallAudioManager mCallAudioManager;
     @Mock
@@ -240,6 +250,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .startMocking();
         ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioRouteRf())
                 .thenReturn(false);
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
 
         when(mWiredHeadsetManager.isPluggedIn()).thenReturn(false);
         when(mEarpieceDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE);
@@ -255,11 +267,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         when(mAudioManager.setCommunicationDevice(any(AudioDeviceInfo.class)))
                 .thenReturn(true);
         when(mContext.getAttributionTag()).thenReturn("");
-        doNothing().when(mCallsManager).onCallAudioStateChanged(any(CallAudioState.class),
-                any(CallAudioState.class));
-        when(mCallsManager.getCurrentUserHandle()).thenReturn(mCurrentUser);
-        when(mCallsManager.getLock()).thenReturn(mLock);
-        when(mCallsManager.getForegroundCall()).thenReturn(mCall);
+
+        doReturn(mCurrentUser).when(mCallsManager).getCurrentUserHandle();
+        doReturn(mLock).when(mCallsManager).getLock();
+        doReturn(mCall).when(mCallsManager).getForegroundCall();
         when(mContext.createContextAsUser(mCurrentUser, 0)).thenReturn(mUserContext);
         when(mUserContext.getSystemService(AudioManager.class)).thenReturn(mUserAudioManager);
         when(mBluetoothRouteManager.getDeviceManager()).thenReturn(mBluetoothDeviceManager);
@@ -268,6 +279,9 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 .thenReturn(true);
         when(mBluetoothDeviceManager.getBluetoothAdapter()).thenReturn(mBluetoothAdapter);
         when(mBluetoothAdapter.getActiveDevices(anyInt())).thenReturn(List.of(BLUETOOTH_DEVICE_1));
+        when(mBluetoothDeviceManager.getBluetoothHearingAid()).thenReturn(mBluetoothHearingAid);
+        when(mBluetoothHearingAid.getHiSyncId(eq(BLUETOOTH_DEVICE_1))).thenReturn(12345L);
+        when(mBluetoothHearingAid.getHiSyncId(eq(HEARING_AID_PAIR_DEVICE))).thenReturn(12345L);
         when(mBluetoothDeviceManager.getLeAudioService()).thenReturn(mBluetoothLeAudio);
         when(mBluetoothLeAudio.getGroupId(any(BluetoothDevice.class))).thenReturn(1);
         when(mBluetoothLeAudio.getConnectedGroupLeadDevice(anyInt()))
@@ -294,10 +308,12 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mSpeakerRoute = new AudioRoute(AudioRoute.TYPE_SPEAKER, null, null,
                 mIsScoManagedByAudio);
         mOverrideSpeakerToBus = false;
+        doReturn(mCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(mCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(mCall).getSupportedAudioRoutes();
+        doReturn(new HashSet<>()).when(mCallsManager).getTrackedCalls();
         mController.setCallAudioManager(mCallAudioManager);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(mCall);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
-        when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
         BLUETOOTH_DEVICES.add(BLUETOOTH_DEVICE_1);
     }
 
@@ -504,8 +520,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallRouteToSpeaker() {
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         mController.initialize();
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -556,6 +572,96 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 AudioRoute.TYPE_BLUETOOTH_SCO);
         verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
                 any(CallAudioState.class), eq(expectedState));
+    }
+
+    @SmallTest
+    @Test
+    public void testUpdateActiveBluetoothDevice_duplicateRequestIgnored() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix())
+                .thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+
+            // Now update active device to BLUETOOTH_DEVICE_1
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1));
+
+            // Set current active route to BLUETOOTH_DEVICE_1
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_CONNECTED, 0, BLUETOOTH_DEVICE_1);
+            CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+
+            // When BT_ACTIVE_DEVICE_GONE is received without explicit address, it excludes the
+            // previously active BT device address (BLUETOOTH_DEVICE_1). Since duplicate updates
+            // were ignored, BLUETOOTH_DEVICE_1 is excluded and controller routes to scoDevice2.
+            expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, scoDevice2, BLUETOOTH_DEVICES);
+            // Now make scoDevice2 active (update the cache accordingly) so that
+            // BLUETOOTH_DEVICE_1 is stored as the previously active device now
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2.getAddress()));
+            // Set it again to verify that duplicate requests don't overwrite the cache
+            mController.updateActiveBluetoothDevice(
+                    new Pair<>(AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2.getAddress()));
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_GONE,
+                    AudioRoute.TYPE_BLUETOOTH_SCO);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_DISCONNECTED, 0, BLUETOOTH_DEVICE_1);
+            // Verify that audio falls back to scoDevice2 still
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
+    }
+
+    @SmallTest
+    @Test
+    public void testBtActiveDeviceGone_withExplicitDeviceAddressExcludesDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.btActiveDeviceCacheFix())
+                .thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+
+            // Connect to BLUETOOTH_DEVICE_1
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_CONNECTED, 0, BLUETOOTH_DEVICE_1);
+            CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+
+            // Now send BT_ACTIVE_DEVICE_GONE with explicit address BT_ADDRESS_1
+            expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                    CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                            | CallAudioState.ROUTE_SPEAKER, scoDevice2, BLUETOOTH_DEVICES);
+            mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_GONE,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+            mController.sendMessageWithSessionInfo(BT_AUDIO_DISCONNECTED, 0, BLUETOOTH_DEVICE_1);
+            verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                    any(CallAudioState.class), eq(expectedState));
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
     }
 
     @SmallTest
@@ -687,6 +793,45 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
                 new HashSet<>());
         verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
                 any(CallAudioState.class), eq(expectedState));
+    }
+
+    @SmallTest
+    @Test
+    public void testStuckSpeakerOffClearedOnSpeakerSwitch() {
+        mController.initialize();
+        mController.setActive(true);
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_SPEAKER,
+                CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_SPEAKER, null,
+                new HashSet<>());
+        verify(mCallsManager, timeout(TEST_TIMEOUT).atLeastOnce()).onCallAudioStateChanged(
+                any(CallAudioState.class), eq(expectedState));
+
+        mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        PendingAudioRoute pendingRoute = mController.getPendingAudioRoute();
+        boolean hasSpeakerOff = false;
+        for (Pair<Integer, String> msg : pendingRoute.getPendingMessages()) {
+            if (msg.first == SPEAKER_OFF) {
+                hasSpeakerOff = true;
+                break;
+            }
+        }
+        assertTrue(hasSpeakerOff);
+
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        hasSpeakerOff = false;
+        for (Pair<Integer, String> msg : pendingRoute.getPendingMessages()) {
+            if (msg.first == SPEAKER_OFF) {
+                hasSpeakerOff = true;
+                break;
+            }
+        }
+        assertFalse(hasSpeakerOff);
     }
 
     @SmallTest
@@ -968,9 +1113,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Mock that there is an external call active.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
+        doReturn(true).when(mCallsManager).hasExternalCalls();
 
         // Switch to NO_FOCUS. Mute should NOT be reset.
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, NO_FOCUS, 0);
@@ -992,6 +1138,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // 2. External call ends. Both hasAnyCalls and hasExternalCalls must be false.
         doReturn(false).when(mCallsManager).hasAnyCalls();
@@ -999,7 +1146,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.setActive(false);
         // Also stub isMicrophoneMute to return true so handleMuteChanged sees a change.
         when(mAudioManager.isMicrophoneMute()).thenReturn(true);
-        mController.onCallRemoved(mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify mute is finally reset.
@@ -1018,15 +1165,15 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         mController.sendMessageWithSessionInfo(MUTE_ON);
         verify(mUserAudioManager, timeout(TEST_TIMEOUT)).setMicrophoneMute(eq(true));
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Local call ends, multiple external calls remain.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
+        doReturn(true).when(mCallsManager).hasExternalCalls();
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, NO_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // One external call ends, but another one still remains.
-        when(mCallsManager.hasExternalCalls()).thenReturn(true);
-        mController.onCallRemoved(mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_REMOVED, 0, mCall);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
 
         // Verify mute is still NOT reset.
@@ -1272,7 +1419,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         // Ensure that supported routes is updated along with the current route to reflect the
         // foreground call's supported audio routes.
-        when(mCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_SPEAKER);
+        doReturn(CallAudioState.ROUTE_SPEAKER).when(mCall).getSupportedAudioRoutes();
         mController.sendMessageWithSessionInfo(
                 CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -1497,7 +1644,7 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.initialize();
         mController.setActive(true);
         // Set capabilities for video call.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
 
         // Turn on speaker
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -1924,9 +2071,11 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         mController.initialize();
         // Set up video call
         Call mockCall = mock(Call.class);
-        when(mockCall.isActiveFocus()).thenReturn(true);
-        when(mockCall.getVideoState()).thenReturn(1);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(mockCall);
+        doReturn(true).when(mockCall).isActiveFocus();
+        doReturn(1).when(mockCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(mockCall).getSupportedAudioRoutes();
+        doReturn(mockCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(mockCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
 
         // Verify audio routing defaulted to speaker
         mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
@@ -2056,8 +2205,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     public void testSkipClearAndSetCommunicationDevice() {
         // Setup call as video call to allow baseline routing to speaker
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_TX_ENABLED);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_TX_ENABLED).when(mCall).getVideoState();
         // Start routing on BT
         verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
         // Verify that we never cleared or set the communication device
@@ -2137,8 +2286,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     public void testRouteToEarpieceOnNewCallDuringVideoCall() {
         // Setup: Initialize controller and simulate an active video call.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         mController.initialize();
         mController.sendMessageWithSessionInfo(
                 CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
@@ -2155,9 +2304,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
         // Simulate new call: A new audio-only call becomes the foreground call.
         Call newAudioCall = mock(Call.class);
-        when(newAudioCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
-        when(newAudioCall.getSupportedAudioRoutes()).thenReturn(CallAudioState.ROUTE_ALL);
-        when(mCallAudioManager.getForegroundCall()).thenReturn(newAudioCall);
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(newAudioCall).getVideoState();
+        doReturn(CallAudioState.ROUTE_ALL).when(newAudioCall).getSupportedAudioRoutes();
+        doReturn(newAudioCall).when(mCallAudioManager).getForegroundCall();
+        doReturn(newAudioCall).when(mCallAudioManager).getPossiblyHeldForegroundCall();
 
         // Trigger route recalculation for the new foreground call.
         mController.sendMessageWithSessionInfo(
@@ -2293,6 +2443,95 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @Test
     @SmallTest
+    public void testCommunicationDeviceChangedWhileInactiveWithOngoingCall() {
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
+        AudioDeviceInfo mockBtDevice = mock(AudioDeviceInfo.class);
+        when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
+        when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);
+
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
+        // Initialize controller and add a BT device
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Route to BLUETOOTH_DEVICE_1, but keep it inactive
+        mController.setCurrentCommunicationDevice(mockBtDevice);
+        mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Add a pending message to clear
+        mController.getPendingAudioRoute().addMessage(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1);
+        assertTrue(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+
+        // Mock hasOngoingCalls to return true
+        doReturn(true).when(mCallsManager).hasOngoingCalls();
+
+        // Remove the device from tracking.
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Call handleCommunicationDeviceChanged: SCO -> earpiece
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
+                mEarpieceDeviceInfo, mockBtDevice);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify the message is cleared because we didn't skip (due to ongoing call)
+        assertFalse(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+    }
+
+    @Test
+    @SmallTest
+    public void testCommunicationDeviceChangedWhileInactiveWithNoOngoingCallButPendingRoute() {
+        // Mock hasOngoingCalls to return false
+        doReturn(false).when(mCallsManager).hasOngoingCalls();
+        AudioDeviceInfo mockBtDevice = mock(AudioDeviceInfo.class);
+        when(mockBtDevice.getType()).thenReturn(AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
+        when(mockBtDevice.getAddress()).thenReturn(BT_ADDRESS_1);
+
+        // Initialize controller and add a BT device
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Route to BLUETOOTH_DEVICE_1, but keep it inactive
+        mController.setCurrentCommunicationDevice(mockBtDevice);
+        mController.sendMessageWithSessionInfo(BT_ACTIVE_DEVICE_PRESENT,
+                AudioRoute.TYPE_BLUETOOTH_SCO, BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Add a pending message to clear
+        mController.getPendingAudioRoute().addMessage(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1);
+        assertTrue(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+
+        // Remove the device from tracking.
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Call handleCommunicationDeviceChanged: SCO -> earpiece
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE,
+                mEarpieceDeviceInfo, mockBtDevice);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify the message is cleared because we didn't skip (due to pending route transition)
+        assertFalse(mController.getPendingAudioRoute().getPendingMessages()
+                .contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+    }
+
+    @Test
+    @SmallTest
     public void testSwitchToBtOnCommunicationDeviceUpdate() {
         // This test verifies that when the audio framework reports a communication device change
         // to a Bluetooth device, the controller correctly queues a SWITCH_BLUETOOTH message
@@ -2342,8 +2581,8 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         // since the route is already correct.
 
         // Make the call a video call so it defaults to speaker.
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
-        when(mCall.isActiveFocus()).thenReturn(true);
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        doReturn(true).when(mCall).isActiveFocus();
         AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
         when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
 
@@ -2804,7 +3043,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresWiredHeadsetConnection() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         mController.sendMessageWithSessionInfo(CONNECT_WIRED_HEADSET);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
@@ -2814,7 +3052,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresBluetoothConnection() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
                 BLUETOOTH_DEVICE_1);
@@ -2825,7 +3062,6 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @Test
     public void testCrsCall_IgnoresUserSwitchToBluetooth() {
         turnOffShouldControlCrsWithParameters();
-        when(mCallAudioManager.isCrsInCallMode()).thenReturn(true);
         mController.initialize();
         // Add the device so that the switch would otherwise work
         mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
@@ -2842,10 +3078,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallRoutesToSpeakerOnActiveFocus() {
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
         mController.initialize();
-        mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         mController.sendMessageWithSessionInfo(SPEAKER_ON);
@@ -2862,10 +3098,10 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testAudioCallDoesNotRouteToSpeakerOnActiveFocus() {
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_AUDIO_ONLY).when(mCall).getVideoState();
         mController.initialize();
-        mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_AUDIO_ONLY);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
         waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
@@ -2876,10 +3112,12 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
     @SmallTest
     @Test
     public void testVideoCallDoesNotRouteToSpeakerIfAlreadyProcessedActiveFocus() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .vtActiveFocusAudioRoute()).thenReturn(false);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
         mController.initialize();
-        mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // First active focus switch - should route to speaker
         mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
@@ -2900,11 +3138,40 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    public void testVideoCallDoesNotRouteToSpeakerIfUserRequested() {
+    public void testVideoCallDoesRouteToSpeakerIfAlreadyProcessedActiveFocus() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .vtActiveFocusAudioRoute()).thenReturn(true);
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
         mController.initialize();
-        mController.onCallAdded(mCall);
-        when(mCall.isActiveFocus()).thenReturn(true);
-        when(mCall.getVideoState()).thenReturn(VideoProfile.STATE_BIDIRECTIONAL);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+
+        // First active focus switch - should route to speaker
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(AudioRoute.TYPE_SPEAKER, mController.getCurrentOrPendingRoute().getType());
+
+        // Switch back to earpiece manually
+        mController.sendMessageWithSessionInfo(SWITCH_EARPIECE);
+        mController.sendMessageWithSessionInfo(SPEAKER_OFF);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentOrPendingRoute().getType());
+
+        // Second active focus switch - should NOT route to speaker
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(AudioRoute.TYPE_SPEAKER, mController.getCurrentOrPendingRoute().getType());
+    }
+
+    @SmallTest
+    @Test
+    public void testVideoCallDoesNotRouteToSpeakerIfUserRequested() {
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
 
         // User requests earpiece BEFORE active focus
         mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
@@ -2917,9 +3184,503 @@ public class CallAudioRouteControllerTest extends TelecomTestCase {
         assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentOrPendingRoute().getType());
     }
 
+    @SmallTest
+    @Test
+    public void testVideoCallPreservesUserEarpieceRouteOnSystemUpdate() {
+        doReturn(true).when(mCall).isActiveFocus();
+        doReturn(VideoProfile.STATE_BIDIRECTIONAL).when(mCall).getVideoState();
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+
+        // User requests earpiece
+        mController.sendMessageWithSessionInfo(USER_SWITCH_EARPIECE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentOrPendingRoute().getType());
+
+        // System triggers audio route update (e.g., when a second call is disconnected)
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Should preserve user-selected earpiece route
+        assertEquals(AudioRoute.TYPE_EARPIECE, mController.getCurrentOrPendingRoute().getType());
+    }
+
+    @SmallTest
+    @Test
+    public void testRealityCheckSnapsToActualRoute() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now reality is Earpiece (e.g. external change or race)
+        mController.setCurrentCommunicationDevice(mEarpieceDeviceInfo);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE, mEarpieceDeviceInfo,
+                null);
+
+        // Verify it snapped back to Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+        // Verify notification sent for Earpiece
+        ArgumentCaptor<CallAudioState> stateCaptor = ArgumentCaptor.forClass(CallAudioState.class);
+        verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), stateCaptor.capture());
+        assertEquals(CallAudioState.ROUTE_EARPIECE, stateCaptor.getValue().getRoute());
+    }
+
+    @SmallTest
+    @Test
+    public void testExitPendingRouteIgnoredWhenMessagesNotEmpty() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .exitPendingRouteRace()).thenReturn(true);
+        mController.initialize();
+        mController.setActive(false);
+
+        // Add BT device
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Queue UPDATE_SYSTEM_AUDIO_ROUTE and SWITCH_FOCUS
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+
+        // Wait for handler to process all messages in queue
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // We should still be pending because we haven't sent BT_AUDIO_CONNECTED yet.
+        assertTrue(mController.isPending());
+        assertFalse(mController.getPendingAudioRoute().getPendingMessages().isEmpty());
+        assertTrue(mController.getPendingAudioRoute().getPendingMessages().stream()
+                .anyMatch(p -> p.first == BT_AUDIO_CONNECTED));
+
+        // Now connect BT audio and verify we exit pending route
+        setCommunicationDeviceToScoAndConnect(BLUETOOTH_DEVICE_1);
+        CallAudioState expectedState = new CallAudioState(false, CallAudioState.ROUTE_BLUETOOTH,
+                CallAudioState.ROUTE_EARPIECE | CallAudioState.ROUTE_BLUETOOTH
+                        | CallAudioState.ROUTE_SPEAKER, BLUETOOTH_DEVICE_1, BLUETOOTH_DEVICES);
+        verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
+                any(CallAudioState.class), eq(expectedState));
+
+        assertFalse(mController.isPending());
+    }
+
+    @SmallTest
+    @Test
+    public void testRealityCheckIgnoresNullCommunicationDevice() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now mock current communication device as null
+        mController.setCurrentCommunicationDevice(null);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_EARPIECE, null, null);
+
+        // Verify it remains on Speaker and doesn't snap to DUMMY_ROUTE / TYPE_INVALID
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+    }
+
+    @SmallTest
+    @Test
+    public void testRealityCheckIgnoresInvalidCommunicationDeviceType() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.callAudioActualRoute())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+        // Initially on Earpiece
+        assertEquals(mEarpieceRoute, mController.getCurrentRoute());
+
+        // Switch to Speaker
+        mController.sendMessageWithSessionInfo(SWITCH_SPEAKER);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioDeviceInfo mockSpeakerDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockSpeakerDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+        mController.setCurrentCommunicationDevice(mockSpeakerDeviceInfo);
+
+        // Exit pending route to Speaker
+        mController.getPendingAudioRoute().clearPendingMessages();
+        mController.sendMessageWithSessionInfo(EXIT_PENDING_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+
+        // Now mock current communication device with an invalid type
+        AudioDeviceInfo mockInvalidDeviceInfo = mock(AudioDeviceInfo.class);
+        when(mockInvalidDeviceInfo.getType()).thenReturn(AudioDeviceInfo.TYPE_UNKNOWN);
+        mController.setCurrentCommunicationDevice(mockInvalidDeviceInfo);
+
+        // Trigger reality check via handleCommunicationDeviceChanged when not pending
+        mController.handleCommunicationDeviceChanged(AudioRoute.TYPE_INVALID,
+                mockInvalidDeviceInfo, null);
+
+        // Verify it remains on Speaker and doesn't snap to DUMMY_ROUTE / TYPE_INVALID
+        assertEquals(mSpeakerRoute, mController.getCurrentRoute());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_FlagEnabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        mController.initialize();
+        mController.setActive(true);
+
+        // 1. Add first HA pair (BLUETOOTH_DEVICE_1 and HEARING_AID_PAIR_DEVICE)
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1.getBluetoothHaPairDevice().getAddress());
+
+        // 2. Add second HA pair (different hiSyncId)
+        BluetoothDevice hearingAidDevice3 = makeBluetoothDevice("00:00:00:00:00:03");
+        BluetoothDevice hearingAidDevice4 = makeBluetoothDevice("00:00:00:00:00:04");
+        when(mBluetoothHearingAid.getHiSyncId(eq(hearingAidDevice3))).thenReturn(67890L);
+        when(mBluetoothHearingAid.getHiSyncId(eq(hearingAidDevice4))).thenReturn(67890L);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                hearingAidDevice3);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                hearingAidDevice4);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that the first route is intact
+        AudioRoute route1After = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1After);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1After.getBluetoothHaPairDevice().getAddress());
+
+        // Verify that a separate second route is created for the second pair
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, "00:00:00:00:00:03");
+        assertNotNull(route2);
+        assertEquals("00:00:00:00:00:04", route2.getBluetoothHaPairDevice().getAddress());
+
+        // Check they are distinct
+        assertTrue(route1 != route2);
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_HearingAidServiceNull_CreatesSeparateRoutes() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        when(mBluetoothDeviceManager.getBluetoothHearingAid()).thenReturn(null);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Since service is null, it should not group them, so two separate routes should be created.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertNull(route1.getBluetoothHaPairDevice());
+
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, HEARING_AID_PAIR_ADDRESS);
+        assertNotNull(route2);
+        assertNull(route2.getBluetoothHaPairDevice());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_InvalidHiSyncId_CreatesSeparateRoutes() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(true);
+        when(mBluetoothHearingAid.getHiSyncId(any(BluetoothDevice.class)))
+                .thenReturn(BluetoothHearingAid.HI_SYNC_ID_INVALID);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Since sync ID is invalid, it should not group them, so two separate routes should be created.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertNull(route1.getBluetoothHaPairDevice());
+
+        AudioRoute route2 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, HEARING_AID_PAIR_ADDRESS);
+        assertNotNull(route2);
+        assertNull(route2.getBluetoothHaPairDevice());
+    }
+
+    @Test
+    @SmallTest
+    public void testMultiAshaRoutingFix_FlagDisabled_GroupsDevices() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.multiAshaRoutingFix())
+                .thenReturn(false);
+
+        mController.initialize();
+        mController.setActive(true);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_HA,
+                HEARING_AID_PAIR_DEVICE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // With the flag disabled, the old logic should still group them based on active devices.
+        AudioRoute route1 = mController.getBluetoothRoute(
+                AudioRoute.TYPE_BLUETOOTH_HA, BT_ADDRESS_1);
+        assertNotNull(route1);
+        assertEquals(HEARING_AID_PAIR_ADDRESS, route1.getBluetoothHaPairDevice().getAddress());
+    }
+
+    @Test
+    @SmallTest
+    public void testOverridePendingBtRoute_clearsDisconnectMessageForNonConnectedDevice() {
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(SWITCH_FOCUS, ACTIVE_FOCUS, 0);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+        assertTrue(mController.isActive());
+
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+
+        // Start routing to BLUETOOTH_DEVICE_1
+        mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, BT_ADDRESS_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify we are pending for BLUETOOTH_DEVICE_1
+        assertTrue(mController.isPending());
+        assertEquals(BLUETOOTH_DEVICE_1.getAddress(),
+                mController.getPendingAudioRoute().getDestRoute().getBluetoothAddress());
+
+        // Override pending route to scoDevice2
+        mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, scoDevice2.getAddress());
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify we are now pending for scoDevice2
+        assertTrue(mController.isPending());
+        assertEquals(scoDevice2.getAddress(),
+                mController.getPendingAudioRoute().getDestRoute().getBluetoothAddress());
+
+        // Verify that BT_AUDIO_DISCONNECTED for BLUETOOTH_DEVICE_1 is NOT in pending messages
+        // (because it was never connected, so we shouldn't wait for it)
+        Set<Pair<Integer, String>> pendingMessages = mController.getPendingAudioRoute()
+                .getPendingMessages();
+        assertFalse(pendingMessages.contains(new Pair<>(BT_AUDIO_DISCONNECTED, BT_ADDRESS_1)));
+
+        // Clean up
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
     private void turnOffShouldControlCrsWithParameters() {
         CrsAudioController mockCrsAudioController = mock(CrsAudioController.class);
-        when(mCallAudioManager.getCrsAudioController()).thenReturn(mockCrsAudioController);
-        when(mockCrsAudioController.shouldControlCrsWithParameters()).thenReturn(false);
+        doReturn(mockCrsAudioController).when(mCallAudioManager).getCrsAudioController();
+        doReturn(false).when(mockCrsAudioController).shouldControlCrsWithParameters();
+        doReturn(true).when(mCallAudioManager).isCrsInCallMode();
+    }
+
+    @Test
+    @SmallTest
+    public void testPreventMultiHfpDisconnect_RouteRemoved_FlagEnabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.preventMultiHfpDisconnect())
+                .thenReturn(true);
+
+        // Connect first BT SCO device.
+        verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
+
+        // Connect second BT SCO device.
+        String scoDeviceAddress2 = "00:00:00:00:00:03";
+        BluetoothDevice scoDevice2 = makeBluetoothDevice(scoDeviceAddress2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Remove origin BT SCO device (BLUETOOTH_DEVICE_1) from mBluetoothRoutes
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that BluetoothHeadset#disconnectAudio is not called for origin device because it
+        // was already removed
+        if (!mIsScoManagedByAudio) {
+            verify(mBluetoothDeviceManager, never()).disconnectSco();
+        }
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
+    @Test
+    @SmallTest
+    public void testPreventMultiHfpDisconnect_RouteRemoved_FlagDisabled() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags.preventMultiHfpDisconnect())
+                .thenReturn(false);
+
+        // Connect first BT SCO device.
+        verifyConnectBluetoothDevice(AudioRoute.TYPE_BLUETOOTH_SCO);
+
+        // Connect second BT SCO device.
+        String scoDeviceAddress2 = "00:00:00:00:00:03";
+        BluetoothDevice scoDevice2 = makeBluetoothDevice(scoDeviceAddress2);
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                scoDevice2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Remove origin BT SCO device (BLUETOOTH_DEVICE_1) from mBluetoothRoutes
+        mController.sendMessageWithSessionInfo(BT_DEVICE_REMOVED, AudioRoute.TYPE_BLUETOOTH_SCO,
+                BLUETOOTH_DEVICE_1);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify that BluetoothHeadset#disconnectAudio is called for origin device when flag is
+        // disabled
+        if (!mIsScoManagedByAudio) {
+            verify(mBluetoothDeviceManager).disconnectSco();
+        }
+        BLUETOOTH_DEVICES.remove(scoDevice2);
+    }
+
+    @SmallTest
+    @Test
+    public void testRouteChangeToSameRouteIgnored() {
+        mController.initialize();
+        mController.setActive(true);
+        // Switch to speaker
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify onCallAudioStateChanged was called
+        verify(mCallsManager, timeout(TEST_TIMEOUT)).onCallAudioStateChanged(
+                any(CallAudioState.class), any(CallAudioState.class));
+        // Verify it changed to speaker
+        assertEquals(CallAudioState.ROUTE_SPEAKER, mController.getCurrentCallAudioState()
+                .getRoute());
+
+        // Switch to speaker again
+        mController.sendMessageWithSessionInfo(USER_SWITCH_SPEAKER);
+        mController.sendMessageWithSessionInfo(SPEAKER_ON);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Verify it is still speaker
+        assertEquals(CallAudioState.ROUTE_SPEAKER, mController.getCurrentCallAudioState()
+                .getRoute());
+        // Verify onCallAudioStateChanged was NOT called again
+        verify(mCallsManager, timeout(TEST_TIMEOUT).times(1)).onCallAudioStateChanged(
+                any(CallAudioState.class), any(CallAudioState.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testRestoreCallAudioRouteOnForegroundCallChanged() {
+        if (!mIsScoManagedByAudio) {
+            return;
+        }
+        Call call2 = mock(Call.class);
+        when(mCallsManager.getForegroundCall()).thenReturn(mCall);
+        when(mCallAudioManager.getPossiblyHeldForegroundCall()).thenReturn(mCall);
+
+        mController.initialize();
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, mCall);
+        mController.sendMessageWithSessionInfo(ON_CALL_ADDED, 0, call2);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        // Switch foreground call to call2
+        when(mCallsManager.getForegroundCall()).thenReturn(call2);
+        when(mCallAudioManager.getPossiblyHeldForegroundCall()).thenReturn(call2);
+        mController.sendMessageWithSessionInfo(UPDATE_SYSTEM_AUDIO_ROUTE);
+        waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+        verify(mCallsManager, atLeastOnce()).onCallAudioStateChanged(any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testArbitraryBluetoothDevice_queriesBluetoothAdapterWhenActiveDeviceNull() {
+        ExtendedMockito.when(com.android.internal.telecom.flags.Flags
+                .queryBtAdapterForActiveDevice()).thenReturn(true);
+        BluetoothDevice scoDevice2 = makeBluetoothDevice("00:00:00:00:00:03");
+        BLUETOOTH_DEVICES.add(scoDevice2);
+        try {
+            mController.initialize();
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, BLUETOOTH_DEVICE_1);
+            mController.sendMessageWithSessionInfo(BT_DEVICE_ADDED,
+                    AudioRoute.TYPE_BLUETOOTH_SCO, scoDevice2);
+
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.HEADSET))
+                    .thenReturn(List.of(BLUETOOTH_DEVICE_1));
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.LE_AUDIO))
+                    .thenReturn(List.of());
+            when(mBluetoothAdapter.getActiveDevices(BluetoothProfile.HEARING_AID))
+                    .thenReturn(List.of());
+
+            mController.sendMessageWithSessionInfo(USER_SWITCH_BLUETOOTH, 0, (String) null);
+            waitForHandlerAction(mController.getAdapterHandler(), TEST_TIMEOUT);
+
+            assertEquals(BLUETOOTH_DEVICE_1.getAddress(),
+                    mController.getCurrentOrPendingRoute().getBluetoothAddress());
+        } finally {
+            BLUETOOTH_DEVICES.remove(scoDevice2);
+        }
     }
 }

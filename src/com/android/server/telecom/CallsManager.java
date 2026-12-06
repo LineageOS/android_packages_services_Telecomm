@@ -19,6 +19,7 @@ package com.android.server.telecom;
 import static android.provider.CallLog.Calls.AUTO_MISSED_EMERGENCY_CALL;
 import static android.provider.CallLog.Calls.AUTO_MISSED_MAXIMUM_DIALING;
 import static android.provider.CallLog.Calls.AUTO_MISSED_MAXIMUM_RINGING;
+import static android.provider.CallLog.Calls.AUTO_MISSED_UNWANTED;
 import static android.provider.CallLog.Calls.MISSED_REASON_NOT_MISSED;
 import static android.provider.CallLog.Calls.USER_MISSED_CALL_FILTERS_TIMEOUT;
 import static android.provider.CallLog.Calls.USER_MISSED_CALL_SCREENING_SERVICE_SILENCED;
@@ -109,8 +110,8 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
-import android.util.Pair;
 import android.util.IndentingPrintWriter;
+import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -119,6 +120,7 @@ import android.widget.Button;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telephony.flags.Flags;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
+import com.android.server.telecom.metrics.UniqueIdGenerator;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
 import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.callfiltering.BlockCheckerAdapter;
@@ -135,10 +137,12 @@ import com.android.server.telecom.callfiltering.IncomingCallFilterGraphProvider;
 import com.android.server.telecom.callredirection.CallRedirectionProcessor;
 import com.android.server.telecom.callsequencing.CallSequencingController;
 import com.android.server.telecom.callsequencing.CallTransaction;
-import com.android.server.telecom.callsequencing.voip.IncomingCallTransaction;
-import com.android.server.telecom.components.TelecomBroadcastReceiver;
 import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
+import com.android.server.telecom.callsequencing.TransactionManager;
+import com.android.server.telecom.callsequencing.voip.IncomingCallTransaction;
+import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
 import com.android.server.telecom.flags.FeatureFlags;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.metrics.ErrorStats;
 import com.android.server.telecom.metrics.TelecomMetricsController;
 import com.android.server.telecom.stats.CallFailureCause;
@@ -150,8 +154,6 @@ import com.android.server.telecom.ui.LocalVoicemailNotification;
 import com.android.server.telecom.ui.ToastFactory;
 import com.android.server.telecom.ui.UiConstants;
 import com.android.server.telecom.util.CallerInfo;
-import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
-import com.android.server.telecom.callsequencing.TransactionManager;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -387,6 +389,10 @@ public class CallsManager extends Call.ListenerBase
             UUID.fromString("2e994acb-1997-4345-8bf3-bad04303de26");
     public static final String EMERGENCY_CALL_ABORTED_NO_PHONE_ACCOUNTS_ERROR_MSG =
             "An emergency call was aborted since there were no available phone accounts.";
+    public static final UUID TRANSACTIONAL_VIDEO_CALL_EARPIECE_UUID =
+            UUID.fromString("41e6d818-acf2-4542-ad89-3d08a13c8ef3");
+    public static final String TRANSACTIONAL_VIDEO_CALL_EARPIECE_MSG =
+            "Transactional video call is using earpiece audio route.";
     public static final UUID TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_UUID =
             UUID.fromString("0a86157c-50ca-11ee-be56-0242ac120002");
     public static final String TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_MSG =
@@ -440,6 +446,11 @@ public class CallsManager extends Call.ListenerBase
     public static final String TELECOM_CALL_ID_PREFIX = "TC@";
 
     private static final long WAIT_FOR_AUDIO_UPDATE_TIMEOUT = 4000L;
+    /**
+     * Timeout duration in milliseconds to wait for a call to disconnect after a hold or switch
+     * failure before reverting answered calls back to ringing.
+     */
+    private static final long DISCONNECT_HOLD_FAILURE_GRACE_PERIOD_MS = 500L;
     /**
      * The main call repository. Keeps an instance of all live calls. New incoming and outgoing
      * calls are added to the map and removed when the calls move to the disconnected state.
@@ -516,6 +527,8 @@ public class CallsManager extends Call.ListenerBase
      */
     private UserHandle mCurrentUserHandle = UserHandle.of(ActivityManager.getCurrentUser());
 
+    // Do not change the value of the range of Telemetry IDs without changing the API.
+    private final UniqueIdGenerator mTelemetryIdGenerator = new UniqueIdGenerator(2048);
     private final ConnectionServiceRepository mConnectionServiceRepository;
     private final DtmfLocalTonePlayer mDtmfLocalTonePlayer;
     private final InCallController mInCallController;
@@ -534,7 +547,7 @@ public class CallsManager extends Call.ListenerBase
     private final TtyManager mTtyManager;
     private final ProximitySensorManager mProximitySensorManager;
     private final PhoneStateBroadcaster mPhoneStateBroadcaster;
-    private final CallLogManager mCallLogManager;
+    private CallLogManager mCallLogManager;
     private final Context mContext;
     private final TelecomSystem.SyncRoot mLock;
     private final PhoneAccountRegistrar mPhoneAccountRegistrar;
@@ -606,6 +619,7 @@ public class CallsManager extends Call.ListenerBase
     private boolean mCanAddCall = true;
 
     private Runnable mStopTone;
+    private Runnable mPendingAnomalyReportRunnable;
 
     private LinkedList<HandlerThread> mGraphHandlerThreads;
 
@@ -637,6 +651,12 @@ public class CallsManager extends Call.ListenerBase
         public void onPhoneAccountChanged(PhoneAccountRegistrar registrar,
                 PhoneAccount phoneAccount) {
             handlePhoneAccountChanged(registrar, phoneAccount);
+            if (phoneAccount.hasCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)) {
+                return;
+            }
+            if (android.telecom.flags.Flags.phoneAccountChangedBroadcast()) {
+                broadcastChangedIntent(phoneAccount.getAccountHandle());
+            }
         }
     };
 
@@ -659,6 +679,7 @@ public class CallsManager extends Call.ListenerBase
     };
 
     private final CallConnectedIndicatorSettings mCallConnectedIndicatorSettings;
+    private final OemCallScreeningSettings mOemCallScreeningSettings;
     private final AudioModeTracker mAudioModeTracker;
     private final LocalVoicemailController mLocalVoicemailController;
     private final LocalVoicemailNotification mLocalVoicemailNotification;
@@ -722,6 +743,7 @@ public class CallsManager extends Call.ListenerBase
 
         mContext = context;
         mLock = lock;
+        mTelephonyFeatureFlags = telephonyFlags;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
         mPhoneAccountRegistrar = phoneAccountRegistrar;
         mPhoneAccountRegistrar.addListener(mPhoneAccountListener);
@@ -813,6 +835,7 @@ public class CallsManager extends Call.ListenerBase
         mCallDiagnosticServiceController = callDiagnosticServiceController;
         mCallDiagnosticServiceController.setInCallTonePlayerFactory(playerFactory);
         mCallConnectedIndicatorSettings = new CallConnectedIndicatorSettings(context, featureFlags);
+        mOemCallScreeningSettings = new OemCallScreeningSettings(context);
         if (android.telecom.flags.Flags.isUsingCrs()) {
             mCrsAudioController = new CrsAudioController(context,
                     context.getSystemService(AudioManager.class));
@@ -839,7 +862,7 @@ public class CallsManager extends Call.ListenerBase
         mHeadsetMediaButton = headsetMediaButtonFactory.create(context, this, mLock);
         mTtyManager = new TtyManager(context, mWiredHeadsetManager, featureFlags);
         mProximitySensorManager = proximitySensorManagerFactory.create(context, this);
-        mPhoneStateBroadcaster = new PhoneStateBroadcaster(this);
+        mPhoneStateBroadcaster = new PhoneStateBroadcaster(this, mTelephonyFeatureFlags);
         mCallLogManager = new CallLogManager(context, phoneAccountRegistrar, mMissedCallNotifier,
                 mAnomalyReporter, featureFlags);
         mConnectionServiceRepository =
@@ -858,11 +881,8 @@ public class CallsManager extends Call.ListenerBase
                 mContext,
                 new Handler(Looper.getMainLooper()),
                 mLock);
-        mTelephonyFeatureFlags = telephonyFlags;
         mMetricsController = metricsController;
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mBlockedNumbersManager = mContext.getSystemService(BlockedNumbersManager.class);
         mCallSequencingAdapter = new CallsManagerCallSequencingAdapter(this, mContext,
                 new CallSequencingController(this, mContext, mClockProxy,
                         mAnomalyReporter, mTimeoutsAdapter, mMetricsController, mMmiUtils,
@@ -891,7 +911,6 @@ public class CallsManager extends Call.ListenerBase
         mListeners.add(mCallStreamingNotification);
         mListeners.add(mCallAudioWatchDog);
         mListeners.add(mVoipCallMonitor);
-        mListeners.add((CallAudioRouteController) mCallAudioRouteAdapter);
 
         // Note this needs to be after mCallAudioManager so that the audio mode changes as needed
         // before we try to bind.
@@ -933,7 +952,7 @@ public class CallsManager extends Call.ListenerBase
                     TelecomResourceId.getString(mContext, "local_voicemail_package_name"));
             mLocalVoicemailNotification = new LocalVoicemailNotification(mContext,
                     (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                    userHandle, packageName, mFeatureFlags), asyncTaskExecutor,
+                    userHandle, packageName), asyncTaskExecutor,
                     featureFlags, mLocalVoicemailController);
             mAudioModeTracker.addListener(mLocalVoicemailController);
             mListeners.add(mLocalVoicemailController);
@@ -963,10 +982,8 @@ public class CallsManager extends Call.ListenerBase
         mPendingAccountSelection = new HashMap<>();
 
         mLowBatteryAlertListener = lowBatteryAlertListener;
-        if (Flags.supportLowBatteryAlert()) {
-            mLowBatteryAlertListener.registerForLowBatteryListener(playerFactory);
-            mListeners.add(mLowBatteryAlertListener);
-        }
+        mLowBatteryAlertListener.registerForLowBatteryListener(playerFactory);
+        mListeners.add(mLowBatteryAlertListener);
 
         mCallLogIntegrationAdapter = new CallLogIntegrationAdapterImpl(mContext, mFeatureFlags);
     }
@@ -989,6 +1006,17 @@ public class CallsManager extends Call.ListenerBase
         }
         mRespondViaSmsManager = respondViaSmsManager;
         mListeners.add(respondViaSmsManager);
+    }
+
+    @VisibleForTesting
+    public void setCallLogManager(CallLogManager callLogManager) {
+        if (mCallLogManager != null) {
+            mListeners.remove(mCallLogManager);
+        }
+        mCallLogManager = callLogManager;
+        if (mCallLogManager != null) {
+            mListeners.add(mCallLogManager);
+        }
     }
 
     public RespondViaSmsManager getRespondViaSmsManager() {
@@ -1114,7 +1142,7 @@ public class CallsManager extends Call.ListenerBase
         String userChosenPackageName = getRoleManagerAdapter().
                 getDefaultCallScreeningApp(userHandle);
         AppLabelProxy appLabelProxy = (packageName, user) -> AppLabelProxy.Util.getAppLabel(
-                mContext, user, packageName, mFeatureFlags);
+                mContext, user, packageName);
         ParcelableCallUtils.Converter converter = new ParcelableCallUtils.Converter();
 
         IncomingCallFilterGraph graph = mIncomingCallFilterGraphProvider.createGraph(incomingCall,
@@ -1124,6 +1152,18 @@ public class CallsManager extends Call.ListenerBase
         BlockCheckerFilter blockCheckerFilter = new BlockCheckerFilter(mContext, incomingCall,
                 mCallerInfoLookupHelper, new BlockCheckerAdapter(mFeatureFlags), mFeatureFlags);
         DndCallFilter dndCallFilter = new DndCallFilter(incomingCall, getRinger());
+
+        CallScreeningServiceFilter oemCallScreeningServiceFilter = null;
+        if (android.telecom.flags.Flags.oemCallScreeningHook()
+                && mOemCallScreeningSettings.isOemCallScreeningServiceEnabled()) {
+            String oemPackageName = getOemCallScreeningPackageName();
+            if (!TextUtils.isEmpty(oemPackageName)) {
+                oemCallScreeningServiceFilter = new CallScreeningServiceFilter(incomingCall,
+                        oemPackageName, CallScreeningServiceFilter.PACKAGE_TYPE_OEM,
+                        mContext, appLabelProxy, converter, mFeatureFlags);
+            }
+        }
+
         CallScreeningServiceFilter carrierCallScreeningServiceFilter =
                 new CallScreeningServiceFilter(incomingCall, carrierPackageName,
                         CallScreeningServiceFilter.PACKAGE_TYPE_CARRIER, mContext,
@@ -1143,10 +1183,23 @@ public class CallsManager extends Call.ListenerBase
         graph.addFilter(voicemailFilter);
         graph.addFilter(dndCallFilter);
         graph.addFilter(blockCheckerFilter);
+        if (oemCallScreeningServiceFilter != null) {
+            graph.addFilter(oemCallScreeningServiceFilter);
+        }
         graph.addFilter(carrierCallScreeningServiceFilter);
         graph.addFilter(callScreeningServiceFilter);
-        IncomingCallFilterGraph.addEdge(voicemailFilter, carrierCallScreeningServiceFilter);
-        IncomingCallFilterGraph.addEdge(blockCheckerFilter, carrierCallScreeningServiceFilter);
+
+        com.android.server.telecom.callfiltering.CallFilter firstScreeningFilter =
+                oemCallScreeningServiceFilter != null
+                        ? oemCallScreeningServiceFilter : carrierCallScreeningServiceFilter;
+        IncomingCallFilterGraph.addEdge(voicemailFilter, firstScreeningFilter);
+        IncomingCallFilterGraph.addEdge(blockCheckerFilter, firstScreeningFilter);
+
+        if (oemCallScreeningServiceFilter != null) {
+            IncomingCallFilterGraph.addEdge(
+                    oemCallScreeningServiceFilter, carrierCallScreeningServiceFilter);
+        }
+
         IncomingCallFilterGraph.addEdge(carrierCallScreeningServiceFilter,
                 callScreeningServiceFilter);
         mGraphHandlerThreads.add(graph.getHandlerThread());
@@ -1175,6 +1228,24 @@ public class CallsManager extends Call.ListenerBase
         // which case it makes no sense to set it back to a ringing state.
         Log.i(this, "onCallFilteringComplete: result=%s", result);
         mGraphHandlerThreads.clear();
+        if (incomingCall != null && incomingCall.getCallSessionMetrics() != null) {
+            int filterResultCode = mapCallFilteringResult(result);
+            if (filterResultCode != CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED) {
+                int currentResult =
+                        incomingCall.getCallSessionMetrics().getCallFilteringResult();
+                if (currentResult != CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER
+                        || filterResultCode != CallSessionMetrics
+                                .CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP) {
+                    incomingCall.getCallSessionMetrics().setCallFilteringResult(filterResultCode);
+                }
+            }
+            if (timeout) {
+                incomingCall.getCallSessionMetrics().setCallSetupFailureCause(
+                        CallSessionMetrics.CALL_SETUP_FAILURE_INCOMING_CALL_FILTERING_TIMEOUT);
+            }
+            incomingCall.getCallSessionMetrics().setMissedCallReason(
+                    incomingCall.getMissedReason());
+        }
 
         if (timeout) {
             Log.i(this, "onCallFilteringCompleted: Call filters timeout!");
@@ -1211,8 +1282,21 @@ public class CallsManager extends Call.ListenerBase
                             result.mCallScreeningComponentName == null ? null
                                     : ComponentName.unflattenFromString(
                                             result.mCallScreeningComponentName));
-            incomingCall.getConnectionService().onCallFilteringCompleted(incomingCall,
-                    completionInfo);
+            ConnectionServiceWrapper remoteService = incomingCall.getRemoteConnectionService();
+            if (com.android.internal.telecom.flags.Flags
+                    .useRemoteConnectionServiceForFilteringResults() && remoteService != null) {
+                // onCallFilteringCompleted is a system API on RemoteConnection, so a connection
+                // manager can never relay `onCallFilteringCompleted` to the underlying Telephony
+                // Connection.  Although we _could_ make `onCallFilteringCompleted` public on
+                // RemoteConnection, it means that all connection manager implementations are going
+                // to have to do this passthrough.  The call filtering completion info is not
+                // supposed to be modified by a connection manager; it is signalling that is used
+                // for the call composer functionality alone.
+                remoteService.onCallFilteringCompleted(incomingCall, completionInfo);
+            } else {
+                incomingCall.getConnectionService().onCallFilteringCompleted(incomingCall,
+                        completionInfo);
+            }
         }
 
         // Get rid of the call composer attachments that aren't wanted
@@ -1256,8 +1340,10 @@ public class CallsManager extends Call.ListenerBase
                 if (shouldSilenceInsteadOfReject(incomingCall)) {
                     incomingCall.silence();
                 } else {
-                    Log.i(this, "onCallFilteringCompleted: Call rejected! Exceeds maximum number of " +
-                            "dialing calls.");
+                    Log.i(
+                            this,
+                            "onCallFilteringCompleted: Call rejected! Exceeds maximum number of "
+                                    + "dialing calls.");
                     incomingCall.setMissedReason(AUTO_MISSED_MAXIMUM_DIALING);
                     autoMissCallAndLog(incomingCall, result);
                 }
@@ -1288,7 +1374,12 @@ public class CallsManager extends Call.ListenerBase
                 if (result.shouldShowNotification) {
                     Log.w(this, "onCallScreeningCompleted: blocked call, showing notification.");
                 }
-                mCallLogManager.logCallIfNotSelfManaged(incomingCall, Calls.BLOCKED_TYPE,
+                int callLogType = Calls.BLOCKED_TYPE;
+                if (android.telecom.flags.Flags.rejectAsMissedApi()
+                        && result.shouldRejectAsMissed) {
+                    callLogType = Calls.MISSED_TYPE;
+                }
+                mCallLogManager.logCallIfNotSelfManaged(incomingCall, callLogType,
                         result.shouldShowNotification, result);
             }
             if (result.shouldShowNotification) {
@@ -1461,6 +1552,7 @@ public class CallsManager extends Call.ListenerBase
         for (CallsManagerListener listener : mListeners) {
             listener.onVideoStateChanged(call, previousVideoState, newVideoState);
         }
+        checkAudioRouteForVideoCalls();
     }
 
     @Override
@@ -1585,12 +1677,35 @@ public class CallsManager extends Call.ListenerBase
 
     @Override
     public void onCallHoldFailed(Call call) {
-        markAllAnsweredCallAsRinging(call, "hold");
+        handleCallHoldOrSwitchFailed(call, "hold");
     }
 
     @Override
     public void onCallSwitchFailed(Call call) {
-        markAllAnsweredCallAsRinging(call, "switch");
+        handleCallHoldOrSwitchFailed(call, "switch");
+    }
+
+    private void handleCallHoldOrSwitchFailed(Call call, String actionName) {
+        if (call != null && (call.isLocallyDisconnecting() || call.isDisconnected()
+                || call.getState() == CallState.DISCONNECTED)) {
+            Log.i(this, "handleCallHoldOrSwitchFailed (%s): Call %s is already "
+                    + "disconnecting/disconnected. Skipping reverting answered call to ringing.",
+                    actionName, call);
+            return;
+        }
+        mHandler.postDelayed(new Runnable("CM.hCHOSF", mLock) {
+            @Override
+            public void loggedRun() {
+                if (call != null && (call.isLocallyDisconnecting() || call.isDisconnected()
+                        || call.getState() == CallState.DISCONNECTED)) {
+                    Log.i(this, "handleCallHoldOrSwitchFailed (%s): Call %s disconnected "
+                            + "during grace period. Skipping reverting answered call to ringing.",
+                            actionName, call);
+                    return;
+                }
+                markAllAnsweredCallAsRinging(call, actionName);
+            }
+        }.prepare(), DISCONNECT_HOLD_FAILURE_GRACE_PERIOD_MS);
     }
 
     @Override
@@ -1731,10 +1846,10 @@ public class CallsManager extends Call.ListenerBase
         boolean isConference) {
         Log.d(this, "processIncomingCallIntent");
         boolean isHandover = extras.getBoolean(TelecomManager.EXTRA_IS_HANDOVER);
-        Uri handle = extras.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS);
+        Uri handle = extras.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, Uri.class);
         if (handle == null) {
             // Required for backwards compatibility
-            handle = extras.getParcelable(TelephonyManager.EXTRA_INCOMING_NUMBER);
+            handle = extras.getParcelable(TelephonyManager.EXTRA_INCOMING_NUMBER, Uri.class);
         }
         PhoneAccount phoneAccount = mPhoneAccountRegistrar.getPhoneAccountUnchecked(
                 phoneAccountHandle);
@@ -1754,13 +1869,15 @@ public class CallsManager extends Call.ListenerBase
                 isConference, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
         // Ensure new calls related to self-managed calls/connections are set as such. This will
         // be overridden when the actual connection is returned in startCreateConnection, however
         // doing this now ensures the logs and any other logic will treat this call as self-managed
         // from the moment it is created.
         boolean isSelfManaged = phoneAccount != null && phoneAccount.isSelfManaged();
         call.setIsSelfManaged(isSelfManaged);
+        initCallSessionMetrics(call, false);
         // It's important to start tracking self-managed calls as soon as the Call object is
         // initialized so NotificationManagerService is aware Telecom is setting up a call
         if (isSelfManaged) mSelfManagedCallsBeingSetup.add(call);
@@ -1993,7 +2110,7 @@ public class CallsManager extends Call.ListenerBase
     }
 
     void addNewUnknownCall(PhoneAccountHandle phoneAccountHandle, Bundle extras) {
-        Uri handle = extras.getParcelable(TelecomManager.EXTRA_UNKNOWN_CALL_HANDLE);
+        Uri handle = extras.getParcelable(TelecomManager.EXTRA_UNKNOWN_CALL_HANDLE, Uri.class);
         Log.i(this, "addNewUnknownCall with handle: %s", Log.pii(handle));
         Call call = new Call(
                 getNextCallId(),
@@ -2013,12 +2130,14 @@ public class CallsManager extends Call.ListenerBase
                 false, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
         Log.addEvent(call, LogUtils.Events.CREATED);
         // For unknown calls, base the associated user off of the target phone account handle.
         UserHandle associatedUser = UserUtil.getAssociatedUserForCall(
                 getPhoneAccountRegistrar(), getCurrentUserHandle(), phoneAccountHandle);
         call.setAssociatedUser(associatedUser);
+        initCallSessionMetrics(call, false);
         setIntentExtrasAndStartTime(call, extras);
         call.addListener(this);
         notifyStartCreateConnection(call);
@@ -2164,7 +2283,8 @@ public class CallsManager extends Call.ListenerBase
                     isConference, /* isConference */
                     mClockProxy,
                     mToastFactory,
-                    mFeatureFlags);
+                    mFeatureFlags,
+                    mTelemetryIdGenerator.nextId());
 
             if (extras.containsKey(TelecomManager.TRANSACTION_CALL_ID_KEY)) {
                 call.setIsTransactionalCall(true);
@@ -2182,6 +2302,10 @@ public class CallsManager extends Call.ListenerBase
 
             Log.addEvent(call, LogUtils.Events.CREATED, callingPackage + ";"
                     + creationLogs.toString());
+            boolean isStartedByCallIntent = originalIntent != null
+                    && originalIntent.getBooleanExtra(
+                            CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false);
+            initCallSessionMetrics(call, isStartedByCallIntent);
 
             // Log info for emergency call
             if (call.isEmergencyCall()) {
@@ -2196,6 +2320,10 @@ public class CallsManager extends Call.ListenerBase
 
                         SubscriptionManager sm =
                                     mContext.getSystemService(SubscriptionManager.class);
+                        if (mTelephonyFeatureFlags.workProfileApiSplit()
+                                && mTelephonyFeatureFlags.enforceSubscriptionUserFilter()) {
+                            sm = sm.createForAllUserProfiles();
+                        }
                         SubscriptionInfo subInfo =
                                     sm.getActiveSubscriptionInfo(defaultVoiceSubId);
 
@@ -2324,362 +2452,9 @@ public class CallsManager extends Call.ListenerBase
                     finalCall.setTargetPhoneAccount(phoneAccountHandle);
                 }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.sOCPA", mLock));
 
-
-        // This composes the future containing the potential phone accounts with code that queries
-        // the suggestion service if necessary (i.e. if the list is longer than 1).
-        // If the suggestion service is queried, the inner lambda will return a future that
-        // completes when the suggestion service calls the callback.
-        if (!com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            suggestionFuture = getSuggestionFuture(accountsForCall, handle, outgoingCallHandler);
-        }
-
-        if (mFeatureFlags.selectPhoneAccountBeforeMakingRoom()) {
-            return selectOutgoingPhoneAccount(finalCall, handle, originalIntent, initiatingUser,
-                    extras, isSelfManaged,isReusedCall, isConference, outgoingCallHandler,
-                    setAccountHandle, suggestionFuture);
-        }
-
-        // This future checks the status of existing calls and attempts to make room for the
-        // outgoing call.
-        CompletableFuture<Boolean> makeRoomForCall = setAccountHandle.thenComposeAsync(
-                potentialPhoneAccounts -> {
-                    Log.i(CallsManager.this, "make room for outgoing call stage");
-                    if (mMmiUtils.isPotentialInCallMMICode(handle) && !isSelfManaged) {
-                        // We will allow the MMI code if call sequencing is not enabled or there
-                        // are only calls on the same phone account.
-                        boolean shouldAllowMmiCode = mCallSequencingAdapter
-                                .shouldAllowMmiCode(finalCall);
-                        if (shouldAllowMmiCode) {
-                            return CompletableFuture.completedFuture(true);
-                        } else {
-                            // Reject the in-call MMI code.
-                            Log.i(this, "Rejecting the in-call MMI code because there is an "
-                                    + "ongoing call on a different phone account.");
-                            return CompletableFuture.completedFuture(false);
-                        }
-                    }
-                    // If a call is being reused, then it has already passed the
-                    // makeRoomForOutgoingCall check once and will fail the second time due to the
-                    // call transitioning into the CONNECTING state.
-                    if (isReusedCall) {
-                        return CompletableFuture.completedFuture(true);
-                    } else {
-                        Call reusableCall = reuseOutgoingCall(handle);
-                        if (reusableCall != null) {
-                            Log.i(CallsManager.this,
-                                    "reusable call %s came in later; disconnect it.",
-                                    reusableCall.getId());
-                            mPendingCallsToDisconnect.remove(reusableCall);
-                            reusableCall.disconnect();
-                            markCallAsDisconnected(reusableCall,
-                                    new DisconnectCause(DisconnectCause.CANCELED));
-                        }
-                    }
-
-                    if (!finalCall.isEmergencyCall() && isInEmergencyCall()) {
-                        Log.i(CallsManager.this, "Aborting call since there's an"
-                                + " ongoing emergency call");
-                        // If the ongoing call is a managed call, we will prevent the outgoing
-                        // call from dialing.
-                        if (isConference) {
-                            notifyCreateConferenceFailed(finalCall.getTargetPhoneAccount(),
-                                    finalCall);
-                        } else {
-                            notifyCreateConnectionFailed(
-                                    finalCall.getTargetPhoneAccount(), finalCall);
-                        }
-                        finalCall.setStartFailCause(CallFailureCause.IN_EMERGENCY_CALL);
-                        // Show an error message when dialing a MMI code during an emergency call.
-                        if (mMmiUtils.isPotentialMMICode(handle)) {
-                            showErrorMessage(TelecomResourceId.getString(mContext,
-                                    "emergencyCall_reject_mmi"));
-                        }
-                        return CompletableFuture.completedFuture(false);
-                    }
-
-                    // If we can not support any more active calls, our options are to move a call
-                    // to hold, disconnect a call, or cancel this call altogether.
-                    CompletableFuture<Boolean> isRoomForCallFuture =
-                            mCallSequencingAdapter.makeRoomForOutgoingCall(
-                                    finalCall.isEmergencyCall(), finalCall);
-                    isRoomForCallFuture.exceptionally((throwable -> {
-                        if (throwable != null) {
-                            Log.w(CallsManager.this,
-                                    "Exception thrown in makeRoomForOutgoing*Call, "
-                                            + "returning false. Ex:" + throwable);
-                        }
-                        return false;
-                    }));
-                    return isRoomForCallFuture;
-        }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.dSMCP", mLock));
-
-        // The future returned by the inner method will usually be pre-completed --
-        // we only pause here if user interaction is required to disconnect a self-managed call.
-        // It runs after the account handle is set, independently of the phone account suggestion
-        // future.
-        CompletableFuture<Call> makeRoomResultHandler = makeRoomForCall
-                .thenComposeAsync((isRoom) -> {
-                    // If we have an ongoing emergency call, we would have already notified
-                    // connection failure for the new call being placed. Catch this so we don't
-                    // resend it again.
-                    boolean hasOngoingEmergencyCall = !finalCall.isEmergencyCall()
-                            && isInEmergencyCall();
-                    if (isRoom) {
-                        return CompletableFuture.completedFuture(finalCall);
-                    } else if (hasOngoingEmergencyCall) {
-                        return CompletableFuture.completedFuture(null);
-                    }
-                    Call foregroundCall = getForegroundCall();
-                    Log.d(CallsManager.this, "No more room for outgoing call %s ",
-                            finalCall);
-                    if (foregroundCall != null && foregroundCall.isSelfManaged()) {
-                        // If the ongoing call is a self-managed call, then prompt the
-                        // user to ask if they'd like to disconnect their ongoing call
-                        // and place the outgoing call.
-                        Log.i(CallsManager.this, "Prompting user to disconnect "
-                                + "self-managed call");
-                        finalCall.setOriginalCallIntent(originalIntent);
-                        CompletableFuture<Call> completionFuture =
-                                new CompletableFuture<>();
-                        startCallConfirmation(finalCall, completionFuture);
-                        return completionFuture;
-                    } else {
-                        // If the ongoing call is a managed call, we will prevent the
-                        // outgoing call from dialing.
-                        if (isConference) {
-                            notifyCreateConferenceFailed(
-                                    finalCall.getTargetPhoneAccount(),
-                                    finalCall);
-                        } else {
-                            notifyCreateConnectionFailed(
-                                    finalCall.getTargetPhoneAccount(), finalCall);
-                        }
-                    }
-                    Log.i(CallsManager.this,  "Aborting call since there's no room");
-                    return CompletableFuture.completedFuture(null);
-                }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.mROC", mLock));
-
-        // The outgoing call can be placed, go forward. This future glues together the results of
-        // the account suggestion stage and the make room for call stage.
-        CompletableFuture<Pair<Call, List<PhoneAccountSuggestion>>> preSelectStage =
-                makeRoomResultHandler.thenCombine(suggestionFuture, Pair::create);
-        mLatestPreAccountSelectionFuture = preSelectStage;
-
-        // This future takes the list of suggested accounts and the call and determines if more
-        // user interaction in the form of a phone account selection screen is needed. If so, it
-        // will set the call to SELECT_PHONE_ACCOUNT, add it to our internal list/send it to dialer,
-        // and then execution will pause pending the dialer calling phoneAccountSelected.
-        CompletableFuture<Pair<Call, PhoneAccountHandle>> dialerSelectPhoneAccountFuture =
-                preSelectStage.thenComposeAsync(
-                        (args) -> {
-                            Log.i(CallsManager.this, "dialer phone acct select stage");
-                            Call callToPlace = args.first;
-                            List<PhoneAccountSuggestion> accountSuggestions = args.second;
-                            if (callToPlace == null) {
-                                return CompletableFuture.completedFuture(null);
-                            }
-                            if (accountSuggestions == null || accountSuggestions.isEmpty()) {
-                                Uri callUri = callToPlace.getHandle();
-                                if (PhoneAccount.SCHEME_TEL.equals(callUri.getScheme())) {
-                                    UserHandle managedProfileUserHandle =
-                                            getManagedProfileUserHandle(mContext,
-                                            initiatingUser.getIdentifier(), mFeatureFlags);
-                                    if (managedProfileUserHandle.getIdentifier() !=
-                                            UserUtil.USER_NULL &&
-                                            mPhoneAccountRegistrar.getCallCapablePhoneAccounts(
-                                                    handle.getScheme(), false,
-                                                    managedProfileUserHandle, false).size() != 0) {
-                                        boolean dialogShown = showSwitchToManagedProfileDialog(
-                                                callUri, initiatingUser, managedProfileUserHandle);
-                                        if (dialogShown) {
-                                            return CompletableFuture.completedFuture(null);
-                                        }
-                                    }
-                                }
-
-                                Log.i(CallsManager.this, "Aborting call since there are no"
-                                        + " available accounts.");
-                                showErrorMessage(TelecomResourceId.getString(mContext,
-                                        "cant_call_due_to_no_supported_service"));
-                                mListeners.forEach(l -> l.onCreateConnectionFailed(callToPlace));
-                                if (callToPlace.isEmergencyCall()) {
-                                    mMetricsController.getErrorStats().log(
-                                            ErrorStats.SUB_CALL_MANAGER,
-                                            ErrorStats.ERROR_EMERGENCY_CALL_ABORTED_NO_ACCOUNT);
-                                    mAnomalyReporter.reportAnomaly(
-                                            EMERGENCY_CALL_ABORTED_NO_PHONE_ACCOUNTS_ERROR_UUID,
-                                            EMERGENCY_CALL_ABORTED_NO_PHONE_ACCOUNTS_ERROR_MSG);
-                                }
-                                return CompletableFuture.completedFuture(null);
-                            }
-                            boolean needsAccountSelection = accountSuggestions.size() > 1
-                                    && !callToPlace.isEmergencyCall() && !isSelfManaged;
-                            if (!needsAccountSelection) {
-                                return CompletableFuture.completedFuture(Pair.create(callToPlace,
-                                        accountSuggestions.get(0).getPhoneAccountHandle()));
-                            }
-
-                            // At this point Telecom is requesting the user to select a phone
-                            // account. However, Telephony is reporting that the user has a default
-                            // outgoing account (which is denoted by a non-negative subId number).
-                            // At some point, Telecom and Telephony are out of sync with the default
-                            // outgoing calling account.
-                            if(mFeatureFlags.telephonyHasDefaultButTelecomDoesNot()) {
-                                // SubscriptionManager will throw if FEATURE_TELEPHONY_SUBSCRIPTION
-                                // is not present.
-                                if (mContext.getPackageManager().hasSystemFeature(
-                                        PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)) {
-                                    if (SubscriptionManager.getDefaultVoiceSubscriptionId() !=
-                                            SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-                                        mMetricsController.getErrorStats().log(
-                                                ErrorStats.SUB_CALL_MANAGER,
-                                                ErrorStats.ERROR_DEFAULT_MO_ACCOUNT_MISMATCH);
-                                        mAnomalyReporter.reportAnomaly(
-                                                TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_UUID,
-                                                TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_MSG);
-                                    }
-                                }
-                            }
-
-                            // This is the state where the user is expected to select an account
-                            callToPlace.setState(CallState.SELECT_PHONE_ACCOUNT,
-                                    "needs account selection");
-                            // Create our own instance to modify (since extras may be Bundle.EMPTY)
-                            Bundle newExtras = new Bundle(extras);
-                            ArrayList<PhoneAccountHandle> accountsFromSuggestions =
-                                    accountSuggestions
-                                            .stream()
-                                            .map(PhoneAccountSuggestion::getPhoneAccountHandle)
-                                            .collect(Collectors.toCollection(ArrayList::new));
-                            newExtras.putParcelableArrayList(
-                                    android.telecom.Call.AVAILABLE_PHONE_ACCOUNTS,
-                                    accountsFromSuggestions);
-                            ArrayList<PhoneAccountSuggestion> accountSuggestionArrayList =
-                                    new ArrayList<>(accountSuggestions);
-                            newExtras.putParcelableArrayList(
-                                    android.telecom.Call.EXTRA_SUGGESTED_PHONE_ACCOUNTS,
-                                    accountSuggestionArrayList);
-                            // Set a future in place so that we can proceed once the dialer replies.
-                            mPendingAccountSelection.put(callToPlace.getId(),
-                                    new CompletableFuture<>());
-                            callToPlace.setIntentExtras(newExtras);
-
-                            addCall(callToPlace);
-                            return mPendingAccountSelection.get(callToPlace.getId());
-                        }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.dSPA", mLock));
-
-        // Potentially perform call identification for dialed TEL scheme numbers.
-        if (PhoneAccount.SCHEME_TEL.equals(handle.getScheme())) {
-            // Perform an asynchronous contacts lookup in this stage; ensure post-dial digits are
-            // not included.
-            CompletableFuture<Pair<Uri, CallerInfo>> contactLookupFuture =
-                    mCallerInfoLookupHelper.startLookup(Uri.fromParts(handle.getScheme(),
-                            PhoneNumberUtils.extractNetworkPortion(handle.getSchemeSpecificPart()),
-                            null));
-
-            // Once the phone account selection stage has completed, we can handle the results from
-            // that with the contacts lookup in order to determine if we should lookup bind to the
-            // CallScreeningService in order for it to potentially provide caller ID.
-            dialerSelectPhoneAccountFuture.thenAcceptBothAsync(contactLookupFuture,
-                    (callPhoneAccountHandlePair, uriCallerInfoPair) -> {
-                        if (callPhoneAccountHandlePair == null) {
-                            return;
-                        }
-                        Call theCall = callPhoneAccountHandlePair.first;
-                        // Other branches building on dialerSelectPhoneAccountFuture do this, so
-                        // we should early return here; if there is no call, then don't bother
-                        // continuing.
-                        if (theCall == null) {
-                            return;
-                        }
-                        UserHandle userHandleForCallScreening = theCall.
-                                getAssociatedUser();
-                        boolean isInContacts = uriCallerInfoPair.second != null
-                                && uriCallerInfoPair.second.contactExists;
-                        Log.d(CallsManager.this, "outgoingCallIdStage: isInContacts=%s",
-                                isInContacts);
-
-                        // We only want to provide a CallScreeningService with a call if its not in
-                        // contacts or the package has READ_CONTACT permission.
-                        PackageManager packageManager = mContext.getPackageManager();
-                        int permission = packageManager.checkPermission(
-                                Manifest.permission.READ_CONTACTS,
-                                mRoleManagerAdapter.
-                                        getDefaultCallScreeningApp(userHandleForCallScreening));
-                        Log.d(CallsManager.this,
-                                "default call screening service package %s has permissions=%s",
-                                mRoleManagerAdapter.
-                                        getDefaultCallScreeningApp(userHandleForCallScreening),
-                                permission == PackageManager.PERMISSION_GRANTED);
-                        if ((!isInContacts) || (permission == PackageManager.PERMISSION_GRANTED)) {
-                            bindForOutgoingCallerId(theCall);
-                        }
-            }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.pCSB", mLock));
-        }
-
-        // Finally, after all user interaction is complete, we execute this code to finish setting
-        // up the outgoing call. The inner method always returns a completed future containing the
-        // call that we've finished setting up.
-        mLatestPostSelectionProcessingFuture = dialerSelectPhoneAccountFuture
-                .thenComposeAsync(args -> {
-                    if (args == null) {
-                        return CompletableFuture.completedFuture(null);
-                    }
-                    Log.i(CallsManager.this, "post acct selection stage");
-                    Call callToUse = args.first;
-                    PhoneAccountHandle phoneAccountHandle = args.second;
-                    PhoneAccount accountToUse = mPhoneAccountRegistrar
-                            .getPhoneAccount(phoneAccountHandle, initiatingUser);
-                    callToUse.setTargetPhoneAccount(phoneAccountHandle);
-                    if (accountToUse != null && accountToUse.getExtras() != null) {
-                        if (accountToUse.getExtras()
-                                .getBoolean(PhoneAccount.EXTRA_ALWAYS_USE_VOIP_AUDIO_MODE)) {
-                            Log.d(this, "startOutgoingCall: defaulting to voip mode for call %s",
-                                    callToUse.getId());
-                            callToUse.setIsVoipAudioMode(true);
-                        }
-                    }
-
-                    callToUse.setState(
-                            CallState.CONNECTING,
-                            phoneAccountHandle == null ? "no-handle"
-                                    : phoneAccountHandle.toString());
-
-                    boolean isVoicemail = isVoicemail(callToUse.getHandle(), accountToUse);
-
-                    boolean isRttSettingOn = isRttSettingOn(phoneAccountHandle);
-                    if (!isVoicemail && (isRttSettingOn || (extras != null
-                            && extras.getBoolean(TelecomManager.EXTRA_START_CALL_WITH_RTT,
-                            false)))) {
-                        Log.d(this, "Outgoing call requesting RTT, rtt setting is %b",
-                                isRttSettingOn);
-                        if (callToUse.isEmergencyCall() || (accountToUse != null
-                                && accountToUse.hasCapabilities(PhoneAccount.CAPABILITY_RTT))) {
-                            // If the call requested RTT and it's an emergency call, ignore the
-                            // capability and hope that the modem will deal with it somehow.
-                            callToUse.createRttStreams();
-                        }
-                        // Even if the phone account doesn't support RTT yet,
-                        // the connection manager might change that. Set this to check it later.
-                        callToUse.setRequestedToStartWithRtt();
-                    }
-
-                    setIntentExtrasAndStartTime(callToUse, extras);
-
-
-                    if ((mMmiUtils.isPotentialMMICode(handle) || (mMmiUtils
-                            .isPotentialInCallMMICode(handle))) && !isSelfManaged) {
-                        // Do not add the call if it is a potential MMI code.
-                        callToUse.addListener(this);
-                    } else if (!mCalls.contains(callToUse)) {
-                        // We check if mCalls already contains the call because we could
-                        // potentially be reusing
-                        // a call which was previously added (See {@link #reuseOutgoingCall}).
-                        addCall(callToUse);
-                    }
-                    return CompletableFuture.completedFuture(callToUse);
-                }, new LoggedHandlerExecutor(outgoingCallHandler, "CM.pASP", mLock));
-        return mLatestPostSelectionProcessingFuture;
+        return selectOutgoingPhoneAccount(finalCall, handle, originalIntent, initiatingUser,
+                extras, isSelfManaged,isReusedCall, isConference, outgoingCallHandler,
+                setAccountHandle, suggestionFuture);
     }
 
     private CompletableFuture<Call> selectOutgoingPhoneAccount(
@@ -2826,12 +2601,18 @@ public class CallsManager extends Call.ListenerBase
                                         PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)) {
                                     if (SubscriptionManager.getDefaultVoiceSubscriptionId() !=
                                             SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-                                        mMetricsController.getErrorStats().log(
-                                                ErrorStats.SUB_CALL_MANAGER,
-                                                ErrorStats.ERROR_DEFAULT_MO_ACCOUNT_MISMATCH);
-                                        mAnomalyReporter.reportAnomaly(
-                                                TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_UUID,
-                                                TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_MSG);
+                                        UserManager userManager = mContext.createContextAsUser(
+                                                        initiatingUser, 0)
+                                                .getSystemService(UserManager.class);
+                                        if (userManager == null ||
+                                                !userManager.isManagedProfile()) {
+                                            mMetricsController.getErrorStats().log(
+                                                    ErrorStats.SUB_CALL_MANAGER,
+                                                    ErrorStats.ERROR_DEFAULT_MO_ACCOUNT_MISMATCH);
+                                            mAnomalyReporter.reportAnomaly(
+                                                    TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_UUID,
+                                                    TELEPHONY_HAS_DEFAULT_BUT_TELECOM_DOES_NOT_MSG);
+                                        }
                                     }
                                 }
                             }
@@ -3076,7 +2857,8 @@ public class CallsManager extends Call.ListenerBase
                     setIntentExtrasAndStartTime(callToUse, extras);
 
 
-                    if (mMmiUtils.isPotentialMMICode(handle) && !isSelfManaged) {
+                    if ((mMmiUtils.isPotentialMMICode(handle) || (mMmiUtils
+                            .isPotentialInCallMMICode(handle))) && !isSelfManaged) {
                         // Do not add the call if it is a potential MMI code.
                         callToUse.addListener(this);
                     } else if (!mCalls.contains(callToUse)) {
@@ -3262,7 +3044,7 @@ public class CallsManager extends Call.ListenerBase
          }
 
          PhoneAccountHandle phoneAccountHandle = clientExtras.getParcelable(
-                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                 TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
          PhoneAccount account =
                 mPhoneAccountRegistrar.getPhoneAccount(phoneAccountHandle, initiatingUser);
          boolean isSelfManaged = account != null && account.isSelfManaged();
@@ -3315,7 +3097,7 @@ public class CallsManager extends Call.ListenerBase
                 new AppLabelProxy() {
                     @Override
                     public CharSequence getAppLabel(String packageName, UserHandle userHandle) {
-                        return Util.getAppLabel(mContext, userHandle, packageName, mFeatureFlags);
+                        return Util.getAppLabel(mContext, userHandle, packageName);
                     }
                 }, mFeatureFlags).process();
         future.thenApply( v -> {
@@ -3369,13 +3151,8 @@ public class CallsManager extends Call.ListenerBase
             boolean isEmergency, UserHandle initiatingUser, boolean isConference) {
 
         if (isSelfManaged(targetPhoneAccountHandle, initiatingUser)) {
-            if (com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-                return getSuggestionFuture(CompletableFuture.completedFuture(Arrays.asList(
-                                targetPhoneAccountHandle)), handle, null /* handler */);
-            } else {
-                return CompletableFuture.completedFuture(Arrays.asList(new PhoneAccountSuggestion(
-                        targetPhoneAccountHandle, PhoneAccountSuggestion.REASON_NONE, true)));
-            }
+            return getSuggestionFuture(CompletableFuture.completedFuture(Arrays.asList(
+                            targetPhoneAccountHandle)), handle, null /* handler */);
         }
 
         List<PhoneAccountHandle> accounts;
@@ -3394,36 +3171,23 @@ public class CallsManager extends Call.ListenerBase
         // the suggestion service if necessary (i.e. if the list is longer than 1).
         // If the suggestion service is queried, the inner lambda will return a future that
         // completes when the suggestion service calls the callback.
-        if (com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture = getSuggestionFuture(
-                    CompletableFuture.completedFuture(accounts), handle, null /* handler */);
-            // Ensure we check the PhoneAccountSuggestion service before proceeding to select
-            // another account (i.e. target account or the default outgoing account).
-            return suggestionFuture.thenCompose((suggestedAccounts) -> {
-                Log.i(this, "findOutgoingCallPhoneAccount: suggested accounts = %s",
-                        suggestedAccounts);
-                // Ensure the order of the suggestions is preserved.
-                Map<PhoneAccountHandle, PhoneAccountSuggestion> suggestedAccountsMap =
-                        suggestedAccounts.stream().collect(Collectors.toMap(
-                                PhoneAccountSuggestion::getPhoneAccountHandle,
-                                Function.identity(),
-                                (oldValue, newValue) -> oldValue,
-                                LinkedHashMap::new));
-                return findOutgoingCallPhoneAccount(suggestedAccountsMap, targetPhoneAccountHandle,
-                        handle, initiatingUser);
-            });
-        } else {
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture = getSuggestionFuture(
+                CompletableFuture.completedFuture(accounts), handle, null /* handler */);
+        // Ensure we check the PhoneAccountSuggestion service before proceeding to select
+        // another account (i.e. target account or the default outgoing account).
+        return suggestionFuture.thenCompose((suggestedAccounts) -> {
+            Log.i(this, "findOutgoingCallPhoneAccount: suggested accounts = %s",
+                    suggestedAccounts);
             // Ensure the order of the suggestions is preserved.
             Map<PhoneAccountHandle, PhoneAccountSuggestion> suggestedAccountsMap =
-                    accounts.stream().collect(Collectors.toMap(
+                    suggestedAccounts.stream().collect(Collectors.toMap(
+                            PhoneAccountSuggestion::getPhoneAccountHandle,
                             Function.identity(),
-                            accountHandle -> new PhoneAccountSuggestion(accountHandle,
-                                    PhoneAccountSuggestion.REASON_NONE, true),
                             (oldValue, newValue) -> oldValue,
                             LinkedHashMap::new));
             return findOutgoingCallPhoneAccount(suggestedAccountsMap, targetPhoneAccountHandle,
                     handle, initiatingUser);
-        }
+        });
     }
 
     private CompletableFuture<List<PhoneAccountSuggestion>> findOutgoingCallPhoneAccount(
@@ -3483,6 +3247,21 @@ public class CallsManager extends Call.ListenerBase
                 Log.i(CallsManager.this, "findOutgoingCallPhoneAccount; contactPrefAcct=%s",
                         phoneAccountSuggestion.getPhoneAccountHandle());
                 return Collections.singletonList(phoneAccountSuggestion);
+            }
+            if (com.android.internal.telecom.flags.Flags.honorAutoSelectMultiSimSuggestions()) {
+                List<PhoneAccountSuggestion> autoSelectSuggestions = new ArrayList<>();
+                for (PhoneAccountSuggestion suggestion : suggestedAccountsMap.values()) {
+                    if (suggestion.shouldAutoSelect()) {
+                        autoSelectSuggestions.add(suggestion);
+                    }
+                }
+                if (autoSelectSuggestions.size() == 1) {
+                    PhoneAccountSuggestion suggestion = autoSelectSuggestions.get(0);
+                    Log.i(CallsManager.this,
+                            "findOutgoingCallPhoneAccount; autoSelectAcct=%s",
+                            suggestion.getPhoneAccountHandle());
+                    return Collections.singletonList(suggestion);
+                }
             }
             // No preset account, check if default exists that supports the URI scheme for the
             // handle and verify it can be used.
@@ -4020,7 +3799,7 @@ public class CallsManager extends Call.ListenerBase
         }
 
         CharSequence requestingAppName = AppLabelProxy.Util.getAppLabel(
-                mContext, call.getAssociatedUser(), requestingPackageName, mFeatureFlags);
+                mContext, call.getAssociatedUser(), requestingPackageName);
         if (requestingAppName == null) {
             requestingAppName = requestingPackageName;
         }
@@ -4095,7 +3874,10 @@ public class CallsManager extends Call.ListenerBase
     }
 
     public boolean isBtAvailable() {
-        return  mBluetoothRouteManager.isBluetoothAvailable();
+        if (com.android.internal.telecom.flags.Flags.checkHfpForBtAvailable() && mCallAudioRouteAdapter != null) {
+            return mCallAudioRouteAdapter.isHfpDeviceAvailable();
+        }
+        return mBluetoothRouteManager.isBluetoothAvailable();
     }
 
     /**
@@ -4595,6 +4377,49 @@ public class CallsManager extends Call.ListenerBase
         }
     }
 
+    private void checkAudioRouteForVideoCalls() {
+        CallAudioState audioState = mCallAudioRouteAdapter.getCurrentCallAudioState();
+        if (audioState != null && audioState.getRoute() == CallAudioState.ROUTE_EARPIECE) {
+            for (Call call : mCalls) {
+                if (call.isTransactionalCall()
+                        && VideoProfile.isVideo(call.getVideoState())
+                        && call.getState() == CallState.ACTIVE) {
+                    scheduleAnomalyReport(call.getId());
+                    break;
+                }
+            }
+        }
+    }
+
+    private void scheduleAnomalyReport(String callId) {
+        if (mPendingAnomalyReportRunnable != null) {
+            mHandler.removeCallbacks(mPendingAnomalyReportRunnable.getRunnableToCancel());
+            mPendingAnomalyReportRunnable = null;
+        }
+        mPendingAnomalyReportRunnable = new Runnable("CM.sAR", mLock) {
+            @Override
+            public void loggedRun() {
+                mPendingAnomalyReportRunnable = null;
+                Call call = getCall(callId);
+                if (call != null) {
+                    CallAudioState audioState = mCallAudioRouteAdapter.getCurrentCallAudioState();
+                    if (audioState != null
+                            && audioState.getRoute() == CallAudioState.ROUTE_EARPIECE) {
+                        if (call.isTransactionalCall()
+                                && VideoProfile.isVideo(call.getVideoState())
+                                && call.getState() == CallState.ACTIVE) {
+                            // TODO:: add log here
+                            mAnomalyReporter.reportAnomaly(
+                                    TRANSACTIONAL_VIDEO_CALL_EARPIECE_UUID,
+                                    TRANSACTIONAL_VIDEO_CALL_EARPIECE_MSG);
+                        }
+                    }
+                }
+            }
+        };
+        mHandler.postDelayed(mPendingAnomalyReportRunnable.prepare(), 5000);
+    }
+
     /** Called by the in-call UI to turn the proximity sensor on. */
     public void turnOnProximitySensor() {
         mProximitySensorManager.turnOn();
@@ -4647,19 +4472,39 @@ public class CallsManager extends Call.ListenerBase
     }
 
     public void phoneAccountSelected(Call call, PhoneAccountHandle account, boolean setDefault) {
-        if (!mCalls.contains(call)) {
+        if (call == null || !mCalls.contains(call)) {
             Log.i(this, "Attempted to add account to unknown call %s", call);
-        } else {
-            if (setDefault) {
-                mPhoneAccountRegistrar
-                        .setUserSelectedOutgoingPhoneAccount(account, call.getAssociatedUser());
-            }
+            return;
+        }
 
-            String callId = call.getId();
-            if (mPendingAccountSelection.containsKey(callId)) {
-                mPendingAccountSelection.get(callId).complete(Pair.create(call, account));
-                mPendingAccountSelection.remove(callId);
+        String callId = call.getId();
+        if (account != null) {
+            PhoneAccount phoneAccount =
+                    mPhoneAccountRegistrar.getPhoneAccount(account, call.getAssociatedUser());
+            if (phoneAccount == null) {
+                Log.w(
+                        this,
+                        "phoneAccountSelected: %s is not visible to user %s",
+                        account,
+                        call.getAssociatedUser());
+                if (mPendingAccountSelection.containsKey(callId)) {
+                    mPendingAccountSelection.get(callId).complete(null);
+                    mPendingAccountSelection.remove(callId);
+                }
+                markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.CANCELED));
+                markCallAsRemoved(call);
+                return;
             }
+        }
+
+        if (setDefault) {
+            mPhoneAccountRegistrar.setUserSelectedOutgoingPhoneAccount(
+                    account, call.getAssociatedUser());
+        }
+
+        if (mPendingAccountSelection.containsKey(callId)) {
+            mPendingAccountSelection.get(callId).complete(Pair.create(call, account));
+            mPendingAccountSelection.remove(callId);
         }
     }
 
@@ -4668,8 +4513,20 @@ public class CallsManager extends Call.ListenerBase
     public void onCallAudioStateChanged(CallAudioState oldAudioState, CallAudioState
             newAudioState) {
         Log.v(this, "onAudioStateChanged, audioState: %s -> %s", oldAudioState, newAudioState);
+        updateAudioRouteForMetrics(newAudioState);
         for (CallsManagerListener listener : mListeners) {
             listener.onCallAudioStateChanged(oldAudioState, newAudioState);
+        }
+        checkAudioRouteForVideoCalls();
+    }
+
+    private void updateAudioRouteForMetrics(CallAudioState newAudioState) {
+        if (newAudioState == null) {
+            return;
+        }
+        Call activeCall = getForegroundCall();
+        if (activeCall != null && activeCall.getCallSessionMetrics() != null) {
+            activeCall.getCallSessionMetrics().updateAudioRoute(newAudioState.getRoute());
         }
     }
 
@@ -4924,7 +4781,11 @@ public class CallsManager extends Call.ListenerBase
         }
         if (call.getState() == CallState.RINGING
                 || call.getState() == CallState.SIMULATED_RINGING) {
-            if (call.getStartRingTime() > 0
+            if (android.telecom.flags.Flags.unwantedCallIndication()
+                    && DisconnectCause.REASON_UNWANTED.equals(disconnectCause.getReason())) {
+                Log.i(this, "markCallAsDisconnected; callid=%s, unwanted call.", call.getId());
+                call.setMissedReason(AUTO_MISSED_UNWANTED);
+            } else if (call.getStartRingTime() > 0
                     && (mClockProxy.elapsedRealtime() - call.getStartRingTime())
                     < SHORT_RING_THRESHOLD) {
                 Log.i(this, "markCallAsDisconnected; callid=%s, short ring.", call.getId());
@@ -5322,6 +5183,10 @@ public class CallsManager extends Call.ListenerBase
         return getFirstCallWithState(exceptCall, false /* skipSelfManaged */, LIVE_CALL_STATES);
     }
 
+    public Call getFirstCallWithStateExcept(Call excludeCall, int... states) {
+        return getFirstCallWithState(excludeCall, false /* skipSelfManaged */, states);
+    }
+
     @VisibleForTesting
     public PhoneNumberUtilsAdapter getPhoneNumberUtilsAdapter() {
         return mPhoneNumberUtilsAdapter;
@@ -5348,8 +5213,19 @@ public class CallsManager extends Call.ListenerBase
         for (int currentState : states) {
             // check the foreground first
             Call foregroundCall = getForegroundCall();
-            if (foregroundCall != null && foregroundCall.getState() == currentState) {
-                return foregroundCall;
+            if (com.android.internal.telecom.flags.Flags.skipSelfManagedInGetFirstCallWithState()) {
+                if (foregroundCall != null
+                        && foregroundCall.getState() == currentState
+                        && !Objects.equals(callToSkip, foregroundCall)
+                        && foregroundCall.getParentCall() == null
+                        && !foregroundCall.isExternalCall()
+                        && !(skipSelfManaged && foregroundCall.isSelfManaged())) {
+                    return foregroundCall;
+                }
+            } else {
+                if (foregroundCall != null && foregroundCall.getState() == currentState) {
+                    return foregroundCall;
+                }
             }
 
             for (Call call : mCalls) {
@@ -5418,7 +5294,8 @@ public class CallsManager extends Call.ListenerBase
                 connectElapsedTime,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
 
         // Unlike connections, conferences are not created first and then notified as create
         // connection complete from the CS.  They originate from the CS and are reported directly to
@@ -5696,6 +5573,9 @@ public class CallsManager extends Call.ListenerBase
             updateHasActiveRttCall();
             for (CallsManagerListener listener : mListeners) {
                 listener.onCallStateChanged(call, oldState, newState);
+            }
+            if (newState == CallState.ACTIVE) {
+                checkAudioRouteForVideoCalls();
             }
         }
     }
@@ -6093,6 +5973,14 @@ public class CallsManager extends Call.ListenerBase
                 ONGOING_CALL_STATES) > 0;
     }
 
+    public boolean hasOngoingCalls() {
+        return getNumCallsWithState(
+                CALL_FILTER_ALL, null /* excludeCall */,
+                null /* phoneAccountHandle */,
+                ONGOING_CALL_STATES) > 0;
+    }
+
+
     /**
      * Determines if there are any ongoing managed calls.
      * @param callingUser The user to scope the calls to.
@@ -6251,9 +6139,11 @@ public class CallsManager extends Call.ListenerBase
                 connection.getConnectElapsedTimeMillis(), /* connectElapsedTimeMillis */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
 
         Log.addEvent(call, LogUtils.Events.CREATED);
+        initCallSessionMetrics(call, false);
         setCallState(call, Call.getStateFromConnectionState(connection.getState()),
                 "existing connection");
         call.setVideoState(connection.getVideoState());
@@ -6311,7 +6201,8 @@ public class CallsManager extends Call.ListenerBase
      * @param originalConnectionId The new connection ID to check.
      * @return {@code true} if this connection is already known by Telecom.
      */
-    Call getAlreadyAddedConnection(String originalConnectionId) {
+    @VisibleForTesting
+    public Call getAlreadyAddedConnection(String originalConnectionId) {
         Optional<Call> existingCall = mCalls.stream()
                 .filter(call -> originalConnectionId.equals(call.getOriginalConnectionId()) ||
                             originalConnectionId.equals(call.getId()))
@@ -6727,6 +6618,19 @@ public class CallsManager extends Call.ListenerBase
         if (mCallAudioWatchDog != null) {
             mCallAudioWatchDog.dump(pw);
         }
+
+        if (android.telecom.flags.Flags.oemCallScreeningHook()) {
+            pw.println("OEM Call Screening:");
+            pw.increaseIndent();
+            pw.println("mTestOemCallScreeningPackage: " + mTestOemCallScreeningPackage);
+            pw.println("Default Package: " +
+                    TelecomResourceId.getString(mContext, "config_oem_call_screening_package"));
+            pw.println("Effective Package: " + getOemCallScreeningPackageName());
+            if (mOemCallScreeningSettings != null) {
+                mOemCallScreeningSettings.dump(pw);
+            }
+            pw.decreaseIndent();
+        }
     }
 
     /**
@@ -6904,7 +6808,8 @@ public class CallsManager extends Call.ListenerBase
                 handoverFromCall.getHandle(), null,
                 null, null,
                 Call.CALL_DIRECTION_OUTGOING, false,
-                false, mClockProxy, mToastFactory, mFeatureFlags);
+                false, mClockProxy, mToastFactory, mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
         Log.addEvent(call, LogUtils.Events.CREATED);
 
         // Set self-managed and voipAudioMode if destination is self-managed CS
@@ -7041,50 +6946,40 @@ public class CallsManager extends Call.ListenerBase
                 c.getHandoverDestinationCall() != null).count() > 0;
     }
 
-    private void broadcastUnregisterIntent(PhoneAccountHandle accountHandle) {
-        Intent intent =
-                new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED);
-        intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
-        intent.putExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-        Log.i(this, "Sending phone-account %s unregistered intent as user", accountHandle);
-        mContext.sendBroadcastAsUser(intent, UserHandle.ALL,
-                PERMISSION_PROCESS_PHONE_ACCOUNT_REGISTRATION);
-
-        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(
-                getCurrentUserHandle());
-        if (!TextUtils.isEmpty(dialerPackage)) {
-            Intent directedIntent = new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED)
-                    .setPackage(dialerPackage);
-            directedIntent.putExtra(
-                    TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-            Log.i(this, "Sending phone-account unregistered intent to default dialer");
-            mContext.sendBroadcastAsUser(directedIntent, UserHandle.ALL, null);
-        }
-        return ;
-    }
-
-    private void broadcastRegisterIntent(PhoneAccountHandle accountHandle) {
-        Intent intent = new Intent(
-                TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED);
+    private void sendPhoneAccountBroadcast(PhoneAccountHandle accountHandle, String action) {
+        Intent intent = new Intent(action);
         intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
         intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                 accountHandle);
-        Log.i(this, "Sending phone-account %s registered intent as user", accountHandle);
+        Log.d(this, "Sending phone-account %s action %s intent as user", accountHandle, action);
         mContext.sendBroadcastAsUser(intent, UserHandle.ALL,
                 PERMISSION_PROCESS_PHONE_ACCOUNT_REGISTRATION);
 
-        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(
-                getCurrentUserHandle());
+        UserHandle userHandle = accountHandle.getUserHandle();
+        String dialerPackage = mDefaultDialerCache.getDefaultDialerApplication(userHandle);
         if (!TextUtils.isEmpty(dialerPackage)) {
-            Intent directedIntent = new Intent(TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED)
+            Intent directedIntent = new Intent(action)
                     .setPackage(dialerPackage);
             directedIntent.putExtra(
                     TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle);
-            Log.i(this, "Sending phone-account registered intent to default dialer");
-            mContext.sendBroadcastAsUser(directedIntent, UserHandle.ALL, null);
+            Log.d(this, "Sending phone-account action %s intent to default dialer", action);
+            // Unlike the general system-wide broadcast above, the directed broadcast must target
+            // the phone account's specific user handle to prevent leaking registration events
+            // across user boundaries (e.g. from work profiles to personal profiles).
+            mContext.sendBroadcastAsUser(directedIntent, userHandle, null);
         }
-        return ;
+    }
+
+    private void broadcastUnregisterIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_UNREGISTERED);
+    }
+
+    private void broadcastRegisterIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_REGISTERED);
+    }
+
+    private void broadcastChangedIntent(PhoneAccountHandle accountHandle) {
+        sendPhoneAccountBroadcast(accountHandle, TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED);
     }
 
     public void acceptHandover(Uri srcAddr, int videoState, PhoneAccountHandle destAcct) {
@@ -7112,7 +7007,8 @@ public class CallsManager extends Call.ListenerBase
                 false, /* isConference */
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                mTelemetryIdGenerator.nextId());
 
         if (fromCall == null || isHandoverInProgress() ||
                 !isHandoverFromPhoneAccountSupported(fromCall.getTargetPhoneAccount()) ||
@@ -7169,6 +7065,56 @@ public class CallsManager extends Call.ListenerBase
                 fromCall.getTargetPhoneAccount());
         notifyStartCreateConnection(call);
         call.startCreateConnection(mPhoneAccountRegistrar);
+    }
+
+    private void initCallSessionMetrics(Call call, boolean isStartedByCallIntent) {
+        if (call != null && call.getCallSessionMetrics() != null) {
+            CallSessionMetrics metrics = call.getCallSessionMetrics();
+            metrics.setIsEmergency(call.isEmergencyCall());
+            metrics.setIsVideo(call.hasVideoCall());
+            metrics.setIsRtt(call.isRttCall());
+            metrics.setIsStartedByCallIntent(isStartedByCallIntent);
+            metrics.setDirection(call.getCallDirection());
+            CallAudioState audioState = getAudioState();
+            metrics.setIsMutedInitially(audioState != null && audioState.isMuted());
+            if (audioState != null) {
+                metrics.updateAudioRoute(audioState.getRoute());
+            }
+        }
+    }
+
+    private int mapCallFilteringResult(CallFilteringResult result) {
+        if (result == null) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED;
+        }
+        if (result.shouldScreenViaAudio) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_SCREEN_VIA_AUDIO;
+        }
+        if (result.shouldRejectAsMissed) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_REJECTED_AS_MISSED;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_BLOCKED_NUMBER) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_SYSTEM_NUMBER;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_UNKNOWN_NUMBER
+                || result.mCallBlockReason == Calls.BLOCK_REASON_RESTRICTED_NUMBER
+                || result.mCallBlockReason == Calls.BLOCK_REASON_PAY_PHONE
+                || result.mCallBlockReason == Calls.BLOCK_REASON_NOT_IN_CONTACTS) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_SYSTEM_CRITERIA;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_DIRECT_TO_VOICEMAIL) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_DIRECT_TO_VOICEMAIL;
+        }
+        if (result.shouldSuppressDueToDnd()) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_SUPPRESSED_BY_DND;
+        }
+        if (result.mCallBlockReason == Calls.BLOCK_REASON_CALL_SCREENING_SERVICE) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_SCREENING_APP;
+        }
+        if (result.shouldAllowCall) {
+            return CallSessionMetrics.CALL_FILTERING_RESULT_ALLOWED;
+        }
+        return CallSessionMetrics.CALL_FILTERING_RESULT_UNSPECIFIED;
     }
 
     public ConnectionServiceFocusManager getConnectionServiceFocusManager() {
@@ -7716,11 +7662,6 @@ public class CallsManager extends Call.ListenerBase
         return mCallLogIntegrationAdapter.isCallLogPrefEnabledForPackage(userHandle, packageName);
     }
 
-    public void maybeAddAnsweringCallDropsFg(Call incomingCall) {
-        Call activeCall = (Call) mConnectionSvrFocusMgr.getCurrentFocusCall();
-        mCallSequencingAdapter.maybeAddAnsweringCallDropsFg(activeCall, incomingCall);
-    }
-
     public LocalVoicemailController getLocalVoicemailController() {
         return mLocalVoicemailController;
     }
@@ -7728,4 +7669,24 @@ public class CallsManager extends Call.ListenerBase
     public TelecomMetricsController getMetricsController() {
         return mMetricsController;
     }
- }
+
+    private String mTestOemCallScreeningPackage = null;
+
+    public void setTestOemCallScreeningPackage(String packageName) {
+        mTestOemCallScreeningPackage = packageName;
+    }
+
+    public String getOemCallScreeningPackageName() {
+        return mTestOemCallScreeningPackage != null
+                ? mTestOemCallScreeningPackage
+                : TelecomResourceId.getString(mContext, "config_oem_call_screening_package");
+    }
+
+    public boolean isOemCallScreeningServiceAvailable() {
+        return !TextUtils.isEmpty(getOemCallScreeningPackageName());
+    }
+
+    public OemCallScreeningSettings getOemCallScreeningSettings() {
+        return mOemCallScreeningSettings;
+    }
+}

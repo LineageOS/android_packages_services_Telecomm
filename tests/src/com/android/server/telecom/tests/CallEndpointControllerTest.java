@@ -33,6 +33,8 @@ import static org.mockito.Mockito.when;
 import android.bluetooth.BluetoothDevice;
 import android.content.res.Resources;
 import android.os.ResultReceiver;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
 import android.test.mock.MockContext;
@@ -43,7 +45,10 @@ import com.android.server.telecom.CallEndpointController;
 import com.android.server.telecom.CallsManager;
 import com.android.server.telecom.ConnectionServiceWrapper;
 import com.android.server.telecom.TelecomResourceId;
-import com.android.server.telecom.flags.FeatureFlags;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.metrics.ApiStats;
 import com.android.server.telecom.metrics.AudioRouteStats;
 import com.android.server.telecom.metrics.CallEndpointStats;
@@ -55,6 +60,7 @@ import com.android.server.telecom.metrics.TelecomMetricsController;
 
 import org.junit.Before;
 import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -68,6 +74,9 @@ import java.util.Set;
 
 @RunWith(JUnit4.class)
 public class CallEndpointControllerTest extends TelecomTestCase {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final BluetoothDevice bluetoothDevice1 =
             CallAudioRouteControllerTest.makeBluetoothDevice("00:00:00:00:00:01");
     private static final BluetoothDevice bluetoothDevice2 =
@@ -135,8 +144,7 @@ public class CallEndpointControllerTest extends TelecomTestCase {
         when(mCallsManager.getMetricsController()).thenReturn(mMockTelecomMetricsController);
         mCallEndpointController = new CallEndpointController(
                 mMockContext,
-                mCallsManager,
-                mFeatureFlags);
+                mCallsManager);
         doReturn(new HashSet<>(Arrays.asList(mCall))).when(mCallsManager).getTrackedCalls();
         doReturn(mConnectionService).when(mCall).getConnectionService();
         doReturn(mConnectionService).when(mCall).getService();
@@ -387,6 +395,16 @@ public class CallEndpointControllerTest extends TelecomTestCase {
     }
 
     @Test
+    @EnableFlags(android.telecom.flags.Flags.FLAG_RESET_CALL_ENDPOINT)
+    public void testEndpointChangeRequest_BaselineEndpoint() throws Exception {
+        mCallEndpointController.onCallAudioStateChanged(null, audioState1);
+
+        mCallEndpointController.requestCallEndpointChange(
+                CallEndpoint.BASELINE_ENDPOINT, mResultReceiver);
+        verify(mCallAudioManager).switchBaseline();
+    }
+
+    @Test
     public void testEndpointChangeRequest_EndpointDoesNotExist() throws Exception {
         mCallEndpointController.onCallAudioStateChanged(null, audioState2);
         CallEndpoint endpoint = mCallEndpointController.getCurrentCallEndpoint();
@@ -447,5 +465,66 @@ public class CallEndpointControllerTest extends TelecomTestCase {
                 CallAudioState.ROUTE_EARPIECE);
 
         assertNull(nonExistentEarpiece);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
+    public void testLazyInitialization_FlagEnabled() {
+        // Setup: Mock CallsManager to return a valid CallAudioState.
+        when(mCallsManager.getAudioState()).thenReturn(audioState1);
+
+        // Verify that getCurrentCallEndpoint() and getAvailableEndpoints()
+        // return non-null/non-empty values even if onCallAudioStateChanged was never called.
+        CallEndpoint endpoint = mCallEndpointController.getCurrentCallEndpoint();
+        Set<CallEndpoint> availableEndpoints = mCallEndpointController.getAvailableEndpoints();
+
+        assertNotNull(endpoint);
+        assertEquals(CallEndpoint.TYPE_EARPIECE, endpoint.getEndpointType());
+        // audioState1 supports all routes, so available list should not be empty (should be 5)
+        assertEquals(5, availableEndpoints.size());
+
+        // Verify notifications were triggered
+        verify(mCallsManager).updateCallEndpoint(eq(endpoint));
+        verify(mConnectionService, times(1)).onCallEndpointChanged(eq(mCall), eq(endpoint));
+        verify(mCallsManager).updateAvailableCallEndpoints(eq(availableEndpoints));
+        verify(mConnectionService, times(1)).onAvailableCallEndpointsChanged(eq(mCall),
+                eq(availableEndpoints));
+        verify(mCallsManager).updateMuteState(eq(false));
+        verify(mConnectionService, times(1)).onMuteStateChanged(eq(mCall), eq(false));
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
+    public void testLazyInitialization_FlagDisabled() {
+        // Setup: Mock CallsManager to return a valid CallAudioState.
+        when(mCallsManager.getAudioState()).thenReturn(audioState1);
+
+        // Verify that getCurrentCallEndpoint() and getAvailableEndpoints()
+        // return null/empty values because the flag is disabled.
+        CallEndpoint endpoint = mCallEndpointController.getCurrentCallEndpoint();
+        Set<CallEndpoint> availableEndpoints = mCallEndpointController.getAvailableEndpoints();
+
+        assertNull(endpoint);
+        assertTrue(availableEndpoints.isEmpty());
+
+        // Verify NO notifications were triggered
+        verify(mCallsManager, never()).updateCallEndpoint(any());
+        verify(mConnectionService, never()).onCallEndpointChanged(any(), any());
+        verify(mCallsManager, never()).updateAvailableCallEndpoints(any());
+        verify(mConnectionService, never()).onAvailableCallEndpointsChanged(any(), any());
+        verify(mCallsManager, never()).updateMuteState(anyBoolean());
+        verify(mConnectionService, never()).onMuteStateChanged(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LAZY_INITIALIZE_CALL_ENDPOINT_CONTROLLER)
+    public void testIsCurrentEndpointRequestedEndpoint_TriggersLazyInitialization() {
+        when(mCallsManager.getAudioState()).thenReturn(audioState1);
+        when(mCallAudioManager.getCallAudioState()).thenReturn(audioState1);
+
+        mCallEndpointController.isCurrentEndpointRequestedEndpoint(
+                CallAudioState.ROUTE_EARPIECE, null);
+
+        verify(mCallsManager).getAudioState();
     }
 }

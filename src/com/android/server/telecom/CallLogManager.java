@@ -148,7 +148,8 @@ public final class CallLogManager extends CallsManagerListenerBase {
 
     @Override
     public void onCallStateChanged(Call call, int oldState, int newState) {
-        int disconnectCause = call.getDisconnectCause().getCode();
+        DisconnectCause cause = call.getDisconnectCause();
+        int disconnectCause = cause != null ? cause.getCode() : DisconnectCause.UNKNOWN;
         boolean isNewlyDisconnected =
                 newState == CallState.DISCONNECTED || newState == CallState.ABORTED;
         boolean isCallCanceled = isNewlyDisconnected && disconnectCause == DisconnectCause.CANCELED;
@@ -186,7 +187,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
      * Log call only if Call is NOT a self-managed call OR call is a self-managed call which has
      * indicated it should be logged in its PhoneAccount
      */
-    void logCallIfNotSelfManaged (Call call, int type, boolean showNotificationForMissedCall,
+    public void logCallIfNotSelfManaged (Call call, int type, boolean showNotificationForMissedCall,
             CallFilteringResult result) {
         boolean shouldCallSelfManagedLogged = shouldLogVoipCall(call);
         if (call.isManaged() || shouldCallSelfManagedLogged) {
@@ -366,8 +367,9 @@ public final class CallLogManager extends CallsManagerListenerBase {
         paramBuilder.setDataUsage(call.getCallDataUsage() == Call.DATA_USAGE_NOT_SET
                 ? Long.MIN_VALUE : call.getCallDataUsage());
 
+        DisconnectCause cause = call.getDisconnectCause();
         paramBuilder.setFeatures(getCallFeatures(call.getVideoStateHistory(),
-                call.getDisconnectCause().getCode() == DisconnectCause.CALL_PULLED,
+                cause != null && cause.getCode() == DisconnectCause.CALL_PULLED,
                 call.wasHighDefAudio(), call.wasWifi(),
                 (call.getConnectionProperties() & Connection.PROPERTY_ASSISTED_DIALING) ==
                         Connection.PROPERTY_ASSISTED_DIALING,
@@ -421,7 +423,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
             }
             if (call.getIntentExtras().containsKey(TelecomManager.EXTRA_PICTURE_URI)) {
                 paramBuilder.setPictureUri(call.getIntentExtras()
-                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI));
+                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI, Uri.class));
             }
             // The picture uri can end up either in extras or in intent extras due to how these
             // two bundles are set. For incoming calls they're in extras, but for outgoing calls
@@ -429,10 +431,11 @@ public final class CallLogManager extends CallsManagerListenerBase {
             if (call.getExtras() != null
                     && call.getExtras().containsKey(TelecomManager.EXTRA_PICTURE_URI)) {
                 paramBuilder.setPictureUri(call.getExtras()
-                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI));
+                        .getParcelable(TelecomManager.EXTRA_PICTURE_URI, Uri.class));
             }
             if (call.getIntentExtras().containsKey(TelecomManager.EXTRA_LOCATION)) {
-                Location l = call.getIntentExtras().getParcelable(TelecomManager.EXTRA_LOCATION);
+                Location l = call.getIntentExtras().getParcelable(
+                        TelecomManager.EXTRA_LOCATION, Location.class);
                 if (l != null) {
                     paramBuilder.setLatitude(l.getLatitude());
                     paramBuilder.setLongitude(l.getLongitude());
@@ -482,13 +485,11 @@ public final class CallLogManager extends CallsManagerListenerBase {
         // A little different from the above logic to set the caller info name to the caller display
         // name as that field is used for populating the CACHED_NAME column in the call log, which
         // may be overwritten if a contact exists.
-        if (mFeatureFlags.supportDisplayNameCallLog()) {
-            String preferredName = getPreferredName(call, isCallerDisplayPresent, callerInfo);
-            paramBuilder.setPreferredDisplayName(preferredName);
-            String name = callerInfo != null ? callerInfo.getName() : "";
-            Log.w(TAG, "Call display name details - [display name: %s, preferred display name: %s]",
-                    Log.pii(name), Log.pii(preferredName));
-        }
+        String preferredName = getPreferredName(call, isCallerDisplayPresent, callerInfo);
+        paramBuilder.setPreferredDisplayName(preferredName);
+        String name = callerInfo != null ? callerInfo.getName() : "";
+        Log.w(TAG, "Call display name details - [display name: %s, preferred display name: %s]",
+                Log.pii(name), Log.pii(preferredName));
         paramBuilder.setCallerInfo(callerInfo);
 
         sendAddCallBroadcast(callLogType, call.getAgeMillis());
@@ -502,7 +503,7 @@ public final class CallLogManager extends CallsManagerListenerBase {
                     + ",postDial=" + Log.piiHandle(call.getPostDialDigits()) + ",pres="
                     + call.getHandlePresentation()
                     + ",code=" + DisconnectCause.disconnectCodeToString(
-                            call.getDisconnectCause().getCode()));
+                            cause != null ? cause.getCode() : DisconnectCause.UNKNOWN));
             logCallAsync(args);
         } else {
             Log.addEvent(call, LogUtils.Events.SKIP_CALL_LOG);

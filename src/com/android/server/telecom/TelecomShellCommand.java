@@ -98,6 +98,8 @@ public class TelecomShellCommand extends BasicShellCommandHandler {
     private static final String COMMAND_LOG_MARK = "log-mark";
     private static final String COMMAND_SET_LOCAL_VOICEMAIL_SERVICE = "set-local-voicemail-service";
     private static final String COMMAND_SET_LOCAL_VOICEMAIL_TIMEOUT = "set-local-voicemail-timeout";
+    private static final String COMMAND_SET_TEST_OEM_CALL_SCREENING_APP =
+            "set-test-oem-call-screening-app";
 
     private final Context mContext;
     private final ITelecomService mTelecomService;
@@ -213,6 +215,9 @@ public class TelecomShellCommand extends BasicShellCommandHandler {
                 case COMMAND_SET_LOCAL_VOICEMAIL_TIMEOUT:
                     runSetLocalVoicemailTimeout();
                     break;
+                case COMMAND_SET_TEST_OEM_CALL_SCREENING_APP:
+                    runSetTestOemCallScreeningApp();
+                    break;
                 default:
                     return handleDefaultCommands(command);
             }
@@ -295,6 +300,8 @@ public class TelecomShellCommand extends BasicShellCommandHandler {
                 + "telecom set-metrics-test-disabled: Disable the metrics test mode.\n"
                 + "telecom set-local-voicemail-service: Override the local voicemail service to the"
                 + " specified package. To remove the override, send \"default\"\n"
+                + "telecom set-test-oem-call-screening-app: Override the OEM call screening "
+                + "service to the specified package. To remove the override, send \"default\"\n"
         );
     }
     private void runSetPhoneAccountEnabled(boolean enabled) throws RemoteException {
@@ -491,6 +498,14 @@ public class TelecomShellCommand extends BasicShellCommandHandler {
         if ("default".equals(packageName)) packageName = null;
         mTelecomService.setTestLocalVoicemailService(packageName);
         getOutPrintWriter().println("Success - changed local vm service to " + packageName);
+    }
+
+    private void runSetTestOemCallScreeningApp() throws RemoteException {
+        String packageName = getNextArg();
+        if ("default".equals(packageName)) packageName = null;
+        mTelecomService.setTestOemCallScreeningService(packageName);
+        getOutPrintWriter().println(
+                "Success - changed test oem call screening app to " + packageName);
     }
 
     private void runSetLocalVoicemailTimeout() throws RemoteException {

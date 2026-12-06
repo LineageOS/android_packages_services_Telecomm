@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Ajouter un numéro"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Débloquer <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Débloquer"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Débloquer <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Bloquez les appels et les messages texte de"</string>
     <string name="block_button" msgid="2455086271060345610">"Bloquer"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Seul le propriétaire de l\'appareil peut afficher et gérer les numéros bloqués."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Si vous passez cet appel, vous mettrez fin à l\'appel <xliff:g id="OTHER_APP">%1$s</xliff:g>."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Impossible de passer l\'appel au moyen de l\'appli <xliff:g id="OTHER_APP">%1$s</xliff:g>. Essayez d\'utiliser une autre appli de redirection d\'appels ou de communiquer avec le développeur de l\'appli pour obtenir de l\'aide."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Appel d\'urgence effectué"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Transférer vos appels vers un autre numéro de téléphone?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sécurité et confidentialité"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Si vous transférez vos appels, les appels entrants seront automatiquement redirigés vers un autre numéro de téléphone"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Si quelqu\'un vous a demandé de composer ce numéro, il s\'agit probablement d\'une escroquerie"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Les escrocs utilisent le transfert d\'appel pour voler des codes de sécurité et prendre le contrôle des comptes"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Transférer les appels"</string>
 </resources>

@@ -77,12 +77,16 @@ public class WiredHeadsetManager {
      */
     private final Set<Listener> mListeners = Collections.newSetFromMap(
             new ConcurrentHashMap<>(8, 0.9f, 1));
+    private boolean mIsScoManagedByAudio;
 
     public WiredHeadsetManager(Context context) {
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mIsPluggedIn = isWiredHeadsetPluggedIn();
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
 
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
             mAudioManager.registerAudioDeviceCallback(new WiredHeadsetCallback(), null);
         }
     }
@@ -121,6 +125,7 @@ public class WiredHeadsetManager {
                 case AudioDeviceInfo.TYPE_USB_HEADSET:
                 case AudioDeviceInfo.TYPE_USB_DEVICE:
                 case AudioDeviceInfo.TYPE_LINE_ANALOG:
+                case AudioDeviceInfo.TYPE_AUX_LINE:
                     isPluggedIn = true;
             }
             if (isPluggedIn) {

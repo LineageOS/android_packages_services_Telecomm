@@ -25,6 +25,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 
+import com.android.internal.annotations.VisibleForTesting;
+
 /**
  * Used to display an error dialog from within the Telecom service when an outgoing call fails
  */
@@ -40,6 +42,9 @@ public class ErrorDialogActivity extends Activity {
      */
     public static final String ACTION_ADD_VOICEMAIL =
             "com.android.phone.CallFeaturesSetting.ADD_VOICEMAIL";
+
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PRIVATE)
+    AlertDialog mDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,28 +70,11 @@ public class ErrorDialogActivity extends Activity {
     }
 
     private void showGenericErrorDialog(CharSequence msg) {
-        final DialogInterface.OnClickListener clickListener;
-        final DialogInterface.OnCancelListener cancelListener;
-
-        clickListener = new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                finish();
-            }
-        };
-
-        cancelListener = new DialogInterface.OnCancelListener() {
-            @Override
-            public void onCancel(DialogInterface dialog) {
-                finish();
-            }
-        };
-
-        final AlertDialog errorDialog = new AlertDialog.Builder(this)
-                .setMessage(msg).setPositiveButton(android.R.string.ok, clickListener)
-                        .setOnCancelListener(cancelListener).create();
-
-        errorDialog.show();
+        mDialog = new AlertDialog.Builder(this)
+                .setMessage(msg)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
     private void showGenericErrorDialog(int resid) {
@@ -95,25 +83,14 @@ public class ErrorDialogActivity extends Activity {
     }
 
     private void showMissingVoicemailErrorDialog() {
-        final AlertDialog errorDialog = new AlertDialog.Builder(this)
+        mDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.no_vm_number)
                 .setMessage(R.string.no_vm_number_msg)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            finish();
-                        }})
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
                 .setNegativeButton(R.string.add_vm_number_str,
-                        new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialog, int which) {
-                                    addVoiceMailNumberPanel(dialog);
-                                }})
-                .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                        @Override
-                        public void onCancel(DialogInterface dialog) {
-                            finish();
-                        }}).show();
+                        (dialog, which) -> addVoiceMailNumberPanel(dialog))
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
 
@@ -126,6 +103,14 @@ public class ErrorDialogActivity extends Activity {
         Intent intent = new Intent(ACTION_ADD_VOICEMAIL);
         startActivity(intent);
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (mDialog != null && mDialog.isShowing()) {
+            mDialog.dismiss();
+        }
     }
 
     @Override

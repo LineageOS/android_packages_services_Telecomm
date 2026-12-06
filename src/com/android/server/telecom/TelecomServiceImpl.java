@@ -32,7 +32,6 @@ import static android.telecom.TelecomManager.TELECOM_TRANSACTION_SUCCESS;
 
 import android.Manifest;
 
-import android.app.privatecompute.flags.Flags;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
@@ -83,6 +82,7 @@ import androidx.annotation.NonNull;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.telecom.ICallControl;
 import com.android.internal.telecom.ICallEventCallback;
+import com.android.internal.telecom.IOemCallScreeningEnabledCallback;
 import com.android.internal.telecom.ITelecomService;
 import com.android.modules.utils.ParceledListSlice;
 import com.android.server.telecom.callsequencing.voip.VoipCallMonitor;
@@ -103,6 +103,7 @@ import java.io.PrintWriter;
 import java.util.Collections;
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -189,7 +190,7 @@ public class TelecomServiceImpl {
     private static final String ADD_CALL_ERR_MSG = "Call could not be created or found. "
             + "Retry operation.";
     private final PhoneAccountRegistrar mPhoneAccountRegistrar;
-    private final CallIntentProcessor.Adapter mCallIntentProcessorAdapter;
+    private final CallIntentProcessor mCallIntentProcessor;
     private final UserCallIntentProcessorFactory mUserCallIntentProcessorFactory;
     private final DefaultDialerCache mDefaultDialerCache;
     private final SubscriptionManagerAdapter mSubscriptionManagerAdapter;
@@ -262,6 +263,12 @@ public class TelecomServiceImpl {
                 enforcePhoneAccountIsNotManaged(handle);// only allow self-managed packages (temp.)
                 enforcePhoneAccountIsRegisteredEnabled(handle, handle.getUserHandle());
                 enforceCallingPackage(callingPackage, "addCall");
+
+                // bind the PhoneAccountHandle's package to the calling uid,
+                // matching addNewIncomingCall/addNewIncomingConference/acceptHandover/
+                // addNewUnknownCall. Without this, any app with MANAGE_OWN_CALLS (normal)
+                // can poison the TransactionalServiceWrapper for another app's handle.
+                enforcePhoneAccountHandleMatchesCaller(handle, callingPackage);
 
                 event.setResult(ApiStats.RESULT_EXCEPTION);
 
@@ -737,6 +744,16 @@ public class TelecomServiceImpl {
 
                 synchronized (mLock) {
                     final UserHandle callingUserHandle = Binder.getCallingUserHandle();
+                    // Allow system services with cross-user permissions to query
+                    // PhoneAccounts belonging to other users or profiles
+                    // (e.g., during CTS testing or on a secondary Profile).
+                    UserHandle userHandleToQuery = callingUserHandle;
+                    if (accountHandle != null
+                            && !callingUserHandle.equals(accountHandle.getUserHandle())) {
+                        if (hasInAppCrossUserPermission()) {
+                            userHandleToQuery = accountHandle.getUserHandle();
+                        }
+                    }
                     if (!hasUiAccess) {
                         if (CompatChanges.isChangeEnabled(
                                 TelecomManager.ENABLE_GET_PHONE_ACCOUNT_PERMISSION_PROTECTION,
@@ -770,12 +787,9 @@ public class TelecomServiceImpl {
                         // in-call UI, parent user's in call UI need to be able to get phone account
                         // from the profile's phone account handle.
                         PhoneAccount account = mPhoneAccountRegistrar
-                                .getPhoneAccount(accountHandle, callingUserHandle,
+                                .getPhoneAccount(accountHandle, userHandleToQuery,
                                         /* acrossProfiles */ true);
-                        if (hasUiAccess) {
-                            return account;
-                        }
-                        return maybeCleansePhoneAccount(account, permissions);
+                        return cleansePhoneAccount(account, permissions, !hasUiAccess);
                     } catch (Exception e) {
                         event.setResult(ApiStats.RESULT_EXCEPTION);
                         Log.e(this, e, "getPhoneAccount %s", accountHandle);
@@ -815,13 +829,14 @@ public class TelecomServiceImpl {
                     // pass through
                 }
 
+                Set<String> permissions = computePermissionsForBoundPackage(
+                        Set.of(MODIFY_PHONE_STATE), null);
                 synchronized (mLock) {
                     final UserHandle callingUserHandle = Binder.getCallingUserHandle();
                     long token = Binder.clearCallingIdentity();
                     event.setResult(ApiStats.RESULT_NORMAL);
                     try {
-                        return new ParceledListSlice<>(
-                                mPhoneAccountRegistrar.getPhoneAccounts(
+                        List<PhoneAccount> accounts = mPhoneAccountRegistrar.getPhoneAccounts(
                                         0 /* capabilities */,
                                         0 /* excludedCapabilities */,
                                         null /* UriScheme */,
@@ -829,7 +844,12 @@ public class TelecomServiceImpl {
                                         true /* includeDisabledAccounts */,
                                         callingUserHandle,
                                         hasCrossUserAccess /* crossUserAccess */,
-                                        false /* includeAll */));
+                                        false /* includeAll */);
+                        List<PhoneAccount> cleansedAccounts = new ArrayList<>(accounts.size());
+                        for (PhoneAccount account : accounts) {
+                            cleansedAccounts.add(cleansePhoneAccount(account, permissions, false));
+                        }
+                        return new ParceledListSlice<>(cleansedAccounts);
                     } catch (Exception e) {
                         event.setResult(ApiStats.RESULT_EXCEPTION);
                         Log.e(this, e, "getRegisteredPhoneAccounts");
@@ -1082,8 +1102,8 @@ public class TelecomServiceImpl {
                                     .build();
                         }
 
-                        // Validate the profile boundary of the given image URI.
-                        validateAccountIconUserBoundary(account.getIcon());
+                        // Validate the icon.
+                        validateAccountIcon(account.getIcon());
 
                         if (account.hasSimultaneousCallingRestriction()) {
                             validateSimultaneousCallingPackageNames(
@@ -1446,10 +1466,11 @@ public class TelecomServiceImpl {
                     return false;
                 }
                 event.setResult(ApiStats.RESULT_NORMAL);
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 logEvent(event);
                 Log.endSession();
@@ -1468,10 +1489,11 @@ public class TelecomServiceImpl {
                     throw new SecurityException("Only the default dialer or caller with " +
                             "READ_PHONE_STATE permission can use this method.");
                 }
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingExternalCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingExternalCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 Log.endSession();
             }
@@ -1520,10 +1542,11 @@ public class TelecomServiceImpl {
                             "READ_PHONE_STATE permission can use this method.");
                 }
                 event.setResult(ApiStats.RESULT_NORMAL);
-                synchronized (mLock) {
-                    return mCallsManager.hasOngoingManagedCalls(Binder.getCallingUserHandle(),
-                            hasInAppCrossUserPermission());
-                }
+                // Note: We do not take the mLock here to avoid a deadlock between AudioService and
+                // the Telecom system.  The underlying collection in CallsManager is thread-safe,
+                // and for the purposes of this check, a weakly consistent state is acceptable.
+                return mCallsManager.hasOngoingManagedCalls(Binder.getCallingUserHandle(),
+                        hasInAppCrossUserPermission());
             } finally {
                 logEvent(event);
                 Log.endSession();
@@ -1650,10 +1673,8 @@ public class TelecomServiceImpl {
         }
 
         private boolean isSameAppIncludingPccUid(int uid1, int uid2) {
-            if (Flags.enablePccFrameworkSupport()) {
-                uid1 = getAppUidIfPcc(uid1);
-                uid2 = getAppUidIfPcc(uid2);
-            }
+            uid1 = getAppUidIfPcc(uid1);
+            uid2 = getAppUidIfPcc(uid2);
             return isSameApp(uid1, uid2);
         }
 
@@ -1870,6 +1891,7 @@ public class TelecomServiceImpl {
             try {
                 Log.startSession("TSI.hPM", Log.getPackageAbbreviation(callingPackage));
                 enforcePermissionOrPrivilegedDialer(MODIFY_PHONE_STATE, callingPackage);
+                UserHandle callingUserHandle = Binder.getCallingUserHandle();
 
                 // Switch identity so that TelephonyManager checks Telecom's permissions
                 // instead.
@@ -1877,9 +1899,23 @@ public class TelecomServiceImpl {
                 event.setResult(ApiStats.RESULT_NORMAL);
                 boolean retval = false;
                 try {
-                    retval = getTelephonyManager(
-                            SubscriptionManager.getDefaultVoiceSubscriptionId())
-                            .handlePinMmi(dialString);
+                    if (com.android.internal.telecom.flags.Flags.obtainDefaultAcctHandlePinMmi()) {
+                        int subId;
+                        synchronized (mLock) {
+                            PhoneAccountHandle handle =
+                                    mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(
+                                            PhoneAccount.SCHEME_TEL, callingUserHandle);
+                            subId = mPhoneAccountRegistrar.getSubscriptionIdForPhoneAccount(handle);
+                        }
+                        if (!SubscriptionManager.isValidSubscriptionId(subId)) {
+                            subId = SubscriptionManager.getDefaultVoiceSubscriptionId();
+                        }
+                        retval = getTelephonyManager(subId).handlePinMmi(dialString);
+                    } else {
+                        retval = getTelephonyManager(
+                                SubscriptionManager.getDefaultVoiceSubscriptionId())
+                                .handlePinMmi(dialString);
+                    }
                 } finally {
                     Binder.restoreCallingIdentity(token);
                 }
@@ -2079,8 +2115,7 @@ public class TelecomServiceImpl {
                                 extras = TelecomBundleUtils.defuse(extras);
                                 intent.putExtra(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, extras);
                             }
-                            mCallIntentProcessorAdapter.processIncomingCallIntent(
-                                    mCallsManager, intent);
+                            mCallIntentProcessor.processIncomingCallIntent(intent);
                             PhoneAccount account =
                                     mPhoneAccountRegistrar.getPhoneAccountUnchecked(
                                             phoneAccountHandle);
@@ -2268,8 +2303,7 @@ public class TelecomServiceImpl {
                             intent.putExtra(CallIntentProcessor.KEY_IS_UNKNOWN_CALL, true);
                             intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                                     phoneAccountHandle);
-                            mCallIntentProcessorAdapter.processUnknownCallIntent(mCallsManager,
-                                    intent);
+                            mCallIntentProcessor.processUnknownCallIntent(intent);
                         } finally {
                             Binder.restoreCallingIdentity(token);
                         }
@@ -2337,6 +2371,7 @@ public class TelecomServiceImpl {
                 String actualCallingPackage = callingPackage;
                 String actualCallingFeatureId = callingFeatureId;
 
+                boolean isStartedByCallIntent = false;
                 if (isCallerTelecomUi(callingPackage) && extras != null) {
                     if (extras.containsKey(EXTRA_TRAMPOLINE_CALLING_PACKAGE)) {
                         actualCallingPackage = extras.getString(EXTRA_TRAMPOLINE_CALLING_PACKAGE);
@@ -2351,13 +2386,14 @@ public class TelecomServiceImpl {
                             actualCallingUid = extras.getInt(EXTRA_TRAMPOLINE_CALLING_UID);
                             extras.remove(EXTRA_TRAMPOLINE_CALLING_UID);
                         }
+                        isStartedByCallIntent = true;
                     }
                 }
 
                 PhoneAccountHandle phoneAccountHandle = null;
                 if (extras != null) {
                     phoneAccountHandle = extras.getParcelable(
-                            TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                            TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
                     if (extras.containsKey(TelecomManager.EXTRA_IS_HANDOVER)) {
                         // This extra is for Telecom use only so should never be passed in.
                         extras.remove(TelecomManager.EXTRA_IS_HANDOVER);
@@ -2451,6 +2487,10 @@ public class TelecomServiceImpl {
                         if (extras != null) {
                             extras = TelecomBundleUtils.defuse(extras);
                             intent.putExtras(extras);
+                        }
+                        if (isStartedByCallIntent) {
+                            intent.putExtra(
+                                    CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
                         }
                         mUserCallIntentProcessorFactory.create(mContext, userHandle)
                                 .processIntent(intent, actualCallingPackage, isSelfManagedRequest,
@@ -2862,6 +2902,25 @@ public class TelecomServiceImpl {
             }
         }
 
+        @Override
+        public void setTestOemCallScreeningService(String packageName) {
+            try {
+                Log.startSession("TSI.sTOCSS");
+                enforceModifyPermission();
+                enforceShellOnly(Binder.getCallingUid(), "setTestOemCallScreeningService");
+                synchronized (mLock) {
+                    long token = Binder.clearCallingIdentity();
+                    try {
+                        mCallsManager.setTestOemCallScreeningPackage(packageName);
+                    } finally {
+                        Binder.restoreCallingIdentity(token);
+                    }
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
         /**
          * Determines if local voicemail is supported on this device; available if there is an
          * active local voicemail service configured.
@@ -2874,11 +2933,12 @@ public class TelecomServiceImpl {
                 Log.startSession("TSI.iLVS", Log.getPackageAbbreviation(callingPackage));
                 mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
                         "READ_PRIVILEGED_PHONE_STATE required.");
+                UserHandle callingUser = Binder.getCallingUserHandle();
+                long token = Binder.clearCallingIdentity();
                 // NOTE: This DOES NOT sync on `mLock` since we are just getting a single
                 // value from `LocalVoicemailController`.
-                long token = Binder.clearCallingIdentity();
                 try {
-                    return getLocalVoicemailSupported();
+                    return getLocalVoicemailSupported(callingUser);
                 } finally {
                     Binder.restoreCallingIdentity(token);
                 }
@@ -2900,10 +2960,14 @@ public class TelecomServiceImpl {
             Log.startSession("TSI.iLVS", Log.getPackageAbbreviation(callingPackage));
             try {
                 enforceModifyPermission();
+                if (phoneAccountHandle == null) {
+                    throw new IllegalArgumentException("phoneAccountHandle cannot be null.");
+                }
                 synchronized (mLock) {
+                    UserHandle userHandle = phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -2931,9 +2995,11 @@ public class TelecomServiceImpl {
                 enforceModifyPermission();
                 synchronized (mLock) {
                     enforceModifyPermission();
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -2962,9 +3028,11 @@ public class TelecomServiceImpl {
                 mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
                         "READ_PRIVILEGED_PHONE_STATE required.");
                 synchronized (mLock) {
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
                     long token = Binder.clearCallingIdentity();
                     try {
-                        if (!getLocalVoicemailSupported()) {
+                        if (!getLocalVoicemailSupported(userHandle)) {
                             throw new IllegalArgumentException("Local voicemail is disabled.");
                         }
 
@@ -2994,14 +3062,15 @@ public class TelecomServiceImpl {
                 PhoneAccountHandle phoneAccountHandle) {
             try {
                 Log.startSession("TSI.iLVE", Log.getPackageAbbreviation(callingPackage));
-
+                mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
+                        "READ_PRIVILEGED_PHONE_STATE required.");
                 synchronized (mLock) {
-                    if (!getLocalVoicemailSupported()) {
+                    UserHandle userHandle = phoneAccountHandle == null ? null
+                            : phoneAccountHandle.getUserHandle();
+                    if (!getLocalVoicemailSupported(userHandle)) {
                         throw new IllegalArgumentException("Local voicemail is disabled.");
                     }
 
-                    mContext.enforceCallingOrSelfPermission(READ_PRIVILEGED_PHONE_STATE,
-                            "READ_PRIVILEGED_PHONE_STATE required.");
                     long token = Binder.clearCallingIdentity();
                     try {
                         return mPhoneAccountRegistrar.getLocalVoicemailTimeout(phoneAccountHandle)
@@ -3064,8 +3133,9 @@ public class TelecomServiceImpl {
                     long token = Binder.clearCallingIdentity();
                     try {
                         Log.i(this, "handleCallIntent: handling call intent");
-                        mCallIntentProcessorAdapter.processOutgoingCallIntent(mContext,
-                                mCallsManager, intent, callingPackage, mFeatureFlags);
+                        intent.putExtra(
+                                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
+                        mCallIntentProcessor.processOutgoingCallIntent(intent, callingPackage);
                     } finally {
                         Binder.restoreCallingIdentity(token);
                     }
@@ -3497,27 +3567,132 @@ public class TelecomServiceImpl {
                 Log.endSession();
             }
         }
+
+        @Override
+        public boolean isOemCallScreeningServiceAvailable(String callingPackage) {
+            try {
+                Log.startSession("TSI.iOCSSA", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "isOemCallScreeningServiceAvailable");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        return mCallsManager.isOemCallScreeningServiceAvailable();
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public boolean isOemCallScreeningServiceEnabled(String callingPackage) {
+            try {
+                Log.startSession("TSI.iOCSSE", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "isOemCallScreeningServiceEnabled");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        if (!mCallsManager.isOemCallScreeningServiceAvailable()) {
+                            throw new UnsupportedOperationException(
+                                    "OEM call screening service is not available on this device.");
+                        }
+                        return mCallsManager.getOemCallScreeningSettings()
+                                .isOemCallScreeningServiceEnabled();
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void setOemCallScreeningServiceEnabled(String callingPackage, boolean enabled) {
+            try {
+                Log.startSession("TSI.sOCSSE", Log.getPackageAbbreviation(callingPackage));
+                enforceCallingPackage(callingPackage, "setOemCallScreeningServiceEnabled");
+                enforceModifyPermission();
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        if (!mCallsManager.isOemCallScreeningServiceAvailable()) {
+                            throw new UnsupportedOperationException(
+                                    "OEM call screening service is not available on this device.");
+                        }
+                    }
+                    mCallsManager.getOemCallScreeningSettings()
+                            .setOemCallScreeningServiceEnabled(enabled);
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void registerOemCallScreeningEnabledCallback(
+                IOemCallScreeningEnabledCallback callback) {
+            try {
+                Log.startSession("TSI.rOCSEC");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        mCallsManager.getOemCallScreeningSettings().registerCallback(callback);
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
+
+        @Override
+        public void unregisterOemCallScreeningEnabledCallback(
+                IOemCallScreeningEnabledCallback callback) {
+            try {
+                Log.startSession("TSI.uOCSEC");
+                enforcePermission(READ_PRIVILEGED_PHONE_STATE);
+                long token = Binder.clearCallingIdentity();
+                try {
+                    synchronized (mLock) {
+                        mCallsManager.getOemCallScreeningSettings().unregisterCallback(callback);
+                    }
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            } finally {
+                Log.endSession();
+            }
+        }
     };
 
     /**
      * Determines whether the local voicemail service is supported on this device.
      * @return {@code true} if local voicemail is supported, {@code false} otherwise.
      */
-    private boolean getLocalVoicemailSupported() {
+    private boolean getLocalVoicemailSupported(UserHandle userHandle) {
 
             LocalVoicemailController localVoicemailController =
                     mCallsManager.getLocalVoicemailController();
             if (localVoicemailController == null) {
                 return false;
             }
-            return localVoicemailController.getActiveLocalVoicemailService() != null;
+            return localVoicemailController.getActiveLocalVoicemailService(userHandle) != null;
     }
 
     public TelecomServiceImpl(
             Context context,
             CallsManager callsManager,
             PhoneAccountRegistrar phoneAccountRegistrar,
-            CallIntentProcessor.Adapter callIntentProcessorAdapter,
+            CallIntentProcessor callIntentProcessor,
             UserCallIntentProcessorFactory userCallIntentProcessorFactory,
             DefaultDialerCache defaultDialerCache,
             SubscriptionManagerAdapter subscriptionManagerAdapter,
@@ -3548,7 +3723,7 @@ public class TelecomServiceImpl {
         mPhoneAccountRegistrar = phoneAccountRegistrar;
         mUserCallIntentProcessorFactory = userCallIntentProcessorFactory;
         mDefaultDialerCache = defaultDialerCache;
-        mCallIntentProcessorAdapter = callIntentProcessorAdapter;
+        mCallIntentProcessor = callIntentProcessor;
         mSubscriptionManagerAdapter = subscriptionManagerAdapter;
         mMetricsController = metricsController;
         mSystemUiPackageName = sysUiPackageName;
@@ -3572,11 +3747,9 @@ public class TelecomServiceImpl {
         mTransactionManager = TransactionManager.getInstance();
         mTransactionManager.setFeatureFlag(mFeatureFlags);
         mTransactionManager.setAnomalyReporter(mAnomalyReporter);
-        mTransactionalServiceRepository = new TransactionalServiceRepository(mFeatureFlags,
-                mAnomalyReporter);
-        mBlockedNumbersManager = mFeatureFlags.telecomMainlineBlockedNumbersManager()
-                ? mContext.getSystemService(BlockedNumbersManager.class)
-                : null;
+        mTransactionalServiceRepository = new TransactionalServiceRepository(mFeatureFlags);
+        mBlockedNumbersManager = mContext.getSystemService(
+                BlockedNumbersManager.class);
     }
 
     /**
@@ -3898,8 +4071,7 @@ public class TelecomServiceImpl {
             Binder.restoreCallingIdentity(token);
         }
 
-        int definingAppUid = Flags.enablePccFrameworkSupport() ?
-                getAppUidIfPcc(callingUid) : callingUid;
+        int definingAppUid = getAppUidIfPcc(callingUid);
 
         if (packageUid != definingAppUid) {
             Log.i(this, "callingUidMatchesPackageManagerRecords: uid mismatch found for"
@@ -3934,18 +4106,23 @@ public class TelecomServiceImpl {
      * This method should be used to clear {@link PhoneAccount} properties based on a
      * callingPackages permissions.
      *
-     * @param account     to clear properties from
-     * @param permissions the list of permissions the callingPackge has
+     * @param account           to clear properties from
+     * @param permissions       the list of permissions the callingPackge has
+     * @param shouldMaskGroupId true if the groupId should be masked if MODIFY_PHONE_STATE is absent
      * @return the account that callingPackage will receive
      */
-    private PhoneAccount maybeCleansePhoneAccount(PhoneAccount account,
-            Set<String> permissions) {
+    private PhoneAccount cleansePhoneAccount(PhoneAccount account,
+            Set<String> permissions, boolean shouldMaskGroupId) {
         if (account == null) {
             return null;
         }
         PhoneAccount.Builder accountBuilder = new PhoneAccount.Builder(account);
-        if (!permissions.contains(MODIFY_PHONE_STATE)) {
+        if (shouldMaskGroupId && !permissions.contains(MODIFY_PHONE_STATE)) {
             accountBuilder.setGroupId("***");
+        }
+        if (account.getIcon() != null && (account.getIcon().getType() == Icon.TYPE_URI
+                || account.getIcon().getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP)) {
+            accountBuilder.setIcon(null);
         }
         return accountBuilder.build();
     }
@@ -4349,19 +4526,16 @@ public class TelecomServiceImpl {
         }
     }
 
-    private void validateAccountIconUserBoundary(Icon icon) {
+    private void validateAccountIcon(Icon icon) {
         // Refer to Icon#getUriString for context. The URI string is invalid for icons of
         // incompatible types.
         if (icon != null && (icon.getType() == Icon.TYPE_URI
                 || icon.getType() == Icon.TYPE_URI_ADAPTIVE_BITMAP)) {
-            int callingUserId = Binder.getCallingUserHandle().getIdentifier();
-            int requestingUserId = StatusHints.getUserIdFromAuthority(
-                    icon.getUri().getAuthority(), callingUserId);
-            if(callingUserId != requestingUserId) {
-                // If we are transcending the profile boundary, throw an error.
-                throw new IllegalArgumentException("Attempting to register a phone account with"
-                        + " an image icon belonging to another user.");
-            }
+            // Reject TYPE_URI icons to prevent system_server from resolving attacker-supplied
+            // URIs as UID 1000 (confused deputy), which could exfiltrate protected data.
+            throw new SecurityException("PhoneAccount icons of TYPE_URI / "
+                    + "TYPE_URI_ADAPTIVE_BITMAP are not permitted; use "
+                    + "Icon.createWithResource() or Icon.createWithBitmap().");
         }
     }
 
@@ -4415,5 +4589,4 @@ public class TelecomServiceImpl {
             return SubscriptionManager.getDefaultVoiceSubscriptionId();
         }
     }
-
 }

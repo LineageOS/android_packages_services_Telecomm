@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Nömrə əlavə edin"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> blokdan çıxarılsın?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Blokdan çıxarın"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> nömrəsini blokdan çıxarın"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Bu nömrədən gələn zəng və mesajları bloklayın"</string>
     <string name="block_button" msgid="2455086271060345610">"Bloklayın"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Yalnız cihaz sahibi bloklanmış nömrələrə baxa və onları idarə edə bilər."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Bu zəng edildikdə <xliff:g id="OTHER_APP">%1$s</xliff:g> zəngi sonlandırılacaq."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> ilə zəng etmək olmur. Başqa zəng yönləndirmə tətbiqindən istifadə edin və ya yardım üçün developerlə əlaqə saxlayın."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Təcili zəng edildi"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Zəngləriniz başqa telefon nömrəsinə yönləndirilsin?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Təhlükəsizlik və məxfilik"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Zənglərinizi yönləndirsəniz, gələn zənglər avtomatik olaraq başqa telefon nömrəsinə yönləndiriləcək"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Kimsə bu nömrəyə zəng etməyinizi istəyirsə, bu, çox güman ki, fırıldaqçılıqdır"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Fırıldaqçılar təhlükəsizlik kodlarını oğurlamaq və hesabları ələ keçirmək üçün zəng yönləndirmədən istifadə edir"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Zəngləri yönləndirin"</string>
 </resources>

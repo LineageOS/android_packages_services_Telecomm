@@ -37,6 +37,8 @@ public class TelecomBackupAgent extends BackupAgentHelper {
     public static final String CALL_LOG_INTEGRATION_BACKUP_KEY =
             "call_log_integration_backup_key";
     // A key to uniquely identify the quick responses SharedPreferences data in the backup set.
+    public static final String OEM_CALL_SCREENING_BACKUP_KEY =
+            "oem_call_screening_backup_key";
     public static final String QUICK_RESPONSES_BACKUP_KEY =
             "quick_responses_backup_key";
     public final Executor mExecutor = Executors.newSingleThreadExecutor();
@@ -54,16 +56,23 @@ public class TelecomBackupAgent extends BackupAgentHelper {
             // Add the helper to the BackupAgentHelper with the backup key.
             addHelper(CALL_LOG_INTEGRATION_BACKUP_KEY, callLogIntegrationBackupHelper);
         }
-        if (com.android.internal.telecom.flags.Flags.quickResponsesBackup()) {
-            Log.i(this, "Handle backup for quick responses");
-            // Instantiate SharedPreferencesBackupHelper to manage the backup/restore of the
-            // quick responses SharedPreferences file.
-            SharedPreferencesBackupHelper quickResponsesBackupHelper =
+
+        if (android.telecom.flags.Flags.oemCallScreeningHook()) {
+            Log.i(this, "Handle backup for OEM call screening settings");
+            SharedPreferencesBackupHelper oemCallScreeningBackupHelper =
                     new SharedPreferencesBackupHelper(this,
-                            QuickResponseUtils.SHARED_PREFERENCES_NAME);
-            // Add the helper to the BackupAgentHelper with the backup key.
-            addHelper(QUICK_RESPONSES_BACKUP_KEY, quickResponsesBackupHelper);
+                            OemCallScreeningSettings.SHARED_PREFERENCES_NAME);
+            addHelper(OEM_CALL_SCREENING_BACKUP_KEY, oemCallScreeningBackupHelper);
         }
+
+        Log.i(this, "Handle backup for quick responses");
+        // Instantiate SharedPreferencesBackupHelper to manage the backup/restore of the
+        // quick responses SharedPreferences file.
+        SharedPreferencesBackupHelper quickResponsesBackupHelper =
+                new SharedPreferencesBackupHelper(this,
+                        QuickResponseUtils.SHARED_PREFERENCES_NAME);
+        // Add the helper to the BackupAgentHelper with the backup key.
+        addHelper(QUICK_RESPONSES_BACKUP_KEY, quickResponsesBackupHelper);
     }
 
     @Override
@@ -73,8 +82,11 @@ public class TelecomBackupAgent extends BackupAgentHelper {
             UserHandle user = getUser();
             Log.i(this, "onRestoreFinished for user %s", user);
             // Get the shared preference for the user and notify all apps in that list.
-            CallLogIntegrationAdapterImpl.handleNotifyAppsOfPreferenceOnRestore(this, user,
-                    mExecutor);
+            mExecutor.execute(
+                    () -> {
+                        CallLogIntegrationAdapterImpl.handleNotifyAppsOfPreferenceOnRestore(
+                                this, user, mExecutor);
+                    });
         }
     }
 }

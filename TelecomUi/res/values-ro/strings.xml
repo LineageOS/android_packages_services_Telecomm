@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Adaugă un număr"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Deblochezi <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Deblochează"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Deblochează <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Blochează apelurile și mesajele text de la"</string>
     <string name="block_button" msgid="2455086271060345610">"Blochează"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Numai proprietarul dispozitivului poate vedea și gestiona numerele blocate."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Dacă inițiezi acest apel, cel din <xliff:g id="OTHER_APP">%1$s</xliff:g> va fi încheiat."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Apelul nu poate fi inițiat de <xliff:g id="OTHER_APP">%1$s</xliff:g>. Încearcă să folosești o aplicație diferită de redirecționare a apelurilor sau să contactezi dezvoltatorul pentru a solicita ajutorul."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"S-a efectuat un apel de urgență"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Redirecționezi apelurile către alt număr de telefon?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Securitate și confidențialitate"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Dacă redirecționezi apelurile, apelurile primite vor fi redirecționate automat către alt număr de telefon"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Dacă cineva ți-a cerut să apelezi acest număr, este probabil o escrocherie"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Escrocii folosesc redirecționarea apelurilor pentru a fura coduri de securitate și a prelua controlul asupra conturilor"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Redirecționează apelurile"</string>
 </resources>

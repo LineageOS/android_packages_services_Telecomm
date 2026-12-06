@@ -520,6 +520,8 @@ public class TelecomSystemTest extends TelecomTestCase{
         mTimeoutsAdapter = mock(Timeouts.Adapter.class);
         when(mTimeoutsAdapter.getCallScreeningTimeoutMillis(any(Context.class), any(FeatureFlags.class)))
                 .thenReturn(TEST_TIMEOUT / 5L);
+        when(mTimeoutsAdapter.getNonVoipCallIntermediateStateTimeoutMillis())
+                .thenReturn(5 * (long) TEST_TIMEOUT);
         mIncomingCallNotifier = mock(IncomingCallNotifier.class);
         mClockProxy = mock(ClockProxy.class);
         when(mClockProxy.currentTimeMillis()).thenReturn(TEST_CREATE_TIME);
@@ -958,6 +960,9 @@ public class TelecomSystemTest extends TelecomTestCase{
         extras.putParcelable(
                 TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
                 Uri.fromParts(PhoneAccount.SCHEME_TEL, number, null));
+        if (videoState != VideoProfile.STATE_AUDIO_ONLY) {
+            extras.putInt(TelecomManager.EXTRA_INCOMING_VIDEO_STATE, videoState);
+        }
         mTelecomSystem.getTelecomServiceImpl().getBinder()
                 .addNewIncomingCall(phoneAccountHandle, extras, CALLING_PACKAGE);
 
@@ -1113,7 +1118,8 @@ public class TelecomSystemTest extends TelecomTestCase{
             PhoneAccountHandle phoneAccountHandle,
             ConnectionServiceFixture connectionServiceFixture,
             int videoState) throws Exception {
-        IdPair ids = startIncomingPhoneCall(number, phoneAccountHandle, connectionServiceFixture);
+        IdPair ids = startIncomingPhoneCall(number, phoneAccountHandle, videoState,
+                connectionServiceFixture, null);
 
         if (phoneAccountHandle != mPhoneAccountSelfManaged.getAccountHandle()) {
             assertEquals(Call.STATE_RINGING,

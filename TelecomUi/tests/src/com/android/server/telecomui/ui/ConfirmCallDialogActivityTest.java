@@ -42,4 +42,21 @@ public class ConfirmCallDialogActivityTest {
         ConfirmCallDialogActivity activity = mActivityRule.getActivity();
         assertNotNull("Activity should be launched", activity);
     }
+
+    @Test
+    public void testOnStop_FinishesActivity() {
+        if (!com.android.internal.telecom.flags.Flags.cancelCallOnStopConfirmCallDialog()) {
+            return;
+        }
+        android.content.Intent intent = new android.content.Intent();
+        intent.putExtra(ConfirmCallDialogActivity.EXTRA_OUTGOING_CALL_ID, "test_id");
+        ConfirmCallDialogActivity activity = mActivityRule.launchActivity(intent);
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .runOnMainSync(() -> {
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                            .callActivityOnStop(activity);
+                    org.junit.Assert.assertTrue("Activity should be finishing after onStop",
+                            activity.isFinishing());
+                });
+    }
 }

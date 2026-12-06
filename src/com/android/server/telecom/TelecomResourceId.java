@@ -20,6 +20,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
+import android.graphics.drawable.Icon;
 import android.util.Log;
 
 import java.util.List;
@@ -86,6 +87,15 @@ public class TelecomResourceId {
         return getTelecomContext(context).getResources();
     }
 
+    public static String getPackageName(Context context) {
+        return getTelecomContext(context).getPackageName();
+    }
+
+    public static Icon getIcon(Context context, String name) {
+        return Icon.createWithResource(
+                getPackageName(context), getIdentifier(context, name, "drawable"));
+    }
+
     public static int getIdentifier(Context context, String name, String type) {
         return getResources(context).getIdentifier(name, type, sTelecomPackageName);
     }
@@ -105,6 +115,10 @@ public class TelecomResourceId {
 
     public static int getInteger(Context context, String name) {
         return getResources(context).getInteger(getIdentifier(context, name, "integer"));
+    }
+
+    public static float getFloat(Context context, String name) {
+        return getResources(context).getFloat(getIdentifier(context, name, "dimen"));
     }
 
     public static int getColor(Context context, String name) {

@@ -18,12 +18,17 @@ package com.android.server.telecom.tests;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 
+import android.content.Context;
 import android.media.Ringtone;
 import android.net.Uri;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.util.Pair;
 
 import androidx.test.filters.SmallTest;
@@ -46,6 +51,7 @@ public class RingtoneFactoryTest extends TelecomTestCase {
     @Mock private CallsManager mockCallsManager;
     @Mock private FeatureFlags mockFeatureFlags;
     @Mock Call mockCall;
+    @Mock private UserManager mMockUserManager;
     private RingtoneFactory ringtoneFactory;
 
     @Override
@@ -53,8 +59,10 @@ public class RingtoneFactoryTest extends TelecomTestCase {
     public void setUp() throws Exception {
         super.setUp();
         mContext = spy(mComponentContextFixture.getTestDouble().getApplicationContext());
+        doReturn(mMockUserManager).when(mContext).getSystemService(eq(Context.USER_SERVICE));
+        when(mMockUserManager.isUserUnlocked(any(UserHandle.class))).thenReturn(false);
         ringtoneFactory = new RingtoneFactory(mockCallsManager, mContext, mockFeatureFlags);
-    }
+     }
 
     @Override
     @After

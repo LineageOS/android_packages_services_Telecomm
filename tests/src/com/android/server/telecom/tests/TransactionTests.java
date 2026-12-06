@@ -49,12 +49,16 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
 import android.os.UserHandle;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.telecom.CallAttributes;
 import android.telecom.CallException;
 import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import com.android.internal.telecom.flags.Flags;
 
 import androidx.test.filters.SmallTest;
 
@@ -80,7 +84,10 @@ import com.android.server.telecom.ui.ToastFactory;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.JUnit4;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
@@ -89,9 +96,10 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-
+@RunWith(JUnit4.class)
 public class TransactionTests extends TelecomTestCase {
-
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     private static final String CALL_ID_1 = "1";
 
     private static final PhoneAccountHandle mHandle = new PhoneAccountHandle(
@@ -129,6 +137,7 @@ public class TransactionTests extends TelecomTestCase {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
     public void testEndCallTransactionWithDisconnect() throws Exception {
         // GIVEN
         EndCallTransaction transaction =
@@ -138,6 +147,27 @@ public class TransactionTests extends TelecomTestCase {
         transaction.processTransaction(null);
 
         // THEN
+        verify(mMockCall1, times(1)).setDisconnectedByApp(true);
+        verify(mCallsManager, times(1))
+                .markCallAsDisconnected(mMockCall1, new DisconnectCause(0));
+        verify(mCallsManager, never())
+                .rejectCall(mMockCall1, 0);
+        verify(mCallsManager, times(1))
+                .markCallAsRemoved(mMockCall1);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ALLOW_VOIP_DISCONNECT_CAUSE_ERROR)
+    public void testEndCallTransactionWithDisconnect_flagDisabled() throws Exception {
+        // GIVEN
+        EndCallTransaction transaction =
+                new EndCallTransaction(mCallsManager,  new DisconnectCause(0), mMockCall1);
+
+        // WHEN
+        transaction.processTransaction(null);
+
+        // THEN
+        verify(mMockCall1, never()).setDisconnectedByApp(true);
         verify(mCallsManager, times(1))
                 .markCallAsDisconnected(mMockCall1, new DisconnectCause(0));
         verify(mCallsManager, never())
@@ -439,7 +469,6 @@ public class TransactionTests extends TelecomTestCase {
     @Test
     public void testTransactionFailsWhenCallDisconnectsBeforeTargetStateReached()
             throws ExecutionException, InterruptedException, TimeoutException {
-        when(mFeatureFlags.cleanupVerifyCallState()).thenReturn(true);
         final int targetState = CallState.ON_HOLD;
         final int initialState = CallState.ACTIVE;
 
@@ -474,6 +503,79 @@ public class TransactionTests extends TelecomTestCase {
                 containsString(VerifyCallStateChangeTransaction.DISC_FINISH_TRANSACTION_MSG));
     }
 
+    @Test
+    @SmallTest
+    @EnableFlags(Flags.FLAG_DISCONNECTED_DURING_HOLD)
+    public void testTransactionSucceedsWhenHoldFailsButCallIsDisconnecting()
+            throws ExecutionException, InterruptedException, TimeoutException {
+        when(mFeatureFlags.transactionalCsVerifier()).thenReturn(true);
+        // Transaction accepts both ON_HOLD and DISCONNECTED
+        VerifyCallStateChangeTransaction transaction = new VerifyCallStateChangeTransaction(
+                mLock, mMockCall1, mFeatureFlags, CallState.ON_HOLD, CallState.DISCONNECTED);
+
+        // Set mocks: call is disconnecting when hold fails
+        when(mMockCall1.isLocallyDisconnecting()).thenReturn(true);
+        when(mMockCall1.isDisconnected()).thenReturn(false);
+
+        transaction.processTransaction(null);
+
+        // Simulate hold failure event
+        transaction.getCallListenerImpl().onCallHoldFailed(mMockCall1);
+
+        // Verify the transaction succeeds immediately because the call is disconnecting
+        CallTransactionResult result = transaction.getTransactionResult().get(2, TimeUnit.SECONDS);
+        assertEquals(CallTransactionResult.RESULT_SUCCEED, result.getResult());
+    }
+
+    @Test
+    @SmallTest
+    @EnableFlags(Flags.FLAG_DISCONNECTED_DURING_HOLD)
+    public void testTransactionSucceedsWhenHoldFailsButCallDisconnectsDuringDelay()
+            throws Exception {
+        when(mFeatureFlags.transactionalCsVerifier()).thenReturn(true);
+        VerifyCallStateChangeTransaction transaction = new VerifyCallStateChangeTransaction(
+                mLock, mMockCall1, mFeatureFlags, CallState.ON_HOLD, CallState.DISCONNECTED);
+
+        // Initially active, not disconnecting
+        when(mMockCall1.isLocallyDisconnecting()).thenReturn(false);
+        when(mMockCall1.isDisconnected()).thenReturn(false);
+
+        transaction.processTransaction(null);
+
+        // Simulate hold failure event
+        transaction.getCallListenerImpl().onCallHoldFailed(mMockCall1);
+
+        // Simulate call changing to disconnecting immediately after.
+        when(mMockCall1.isLocallyDisconnecting()).thenReturn(true);
+
+        // Verify that after the 1-second grace period, the transaction completes as SUCCESS
+        CallTransactionResult result = transaction.getTransactionResult().get(2, TimeUnit.SECONDS);
+        assertEquals(CallTransactionResult.RESULT_SUCCEED, result.getResult());
+    }
+
+    @Test
+    @SmallTest
+    @EnableFlags(Flags.FLAG_DISCONNECTED_DURING_HOLD)
+    public void testTransactionFailsWhenHoldFailsAndCallDoesNotDisconnect()
+            throws ExecutionException, InterruptedException, TimeoutException {
+        when(mFeatureFlags.transactionalCsVerifier()).thenReturn(true);
+        VerifyCallStateChangeTransaction transaction = new VerifyCallStateChangeTransaction(
+                mLock, mMockCall1, mFeatureFlags, CallState.ON_HOLD, CallState.DISCONNECTED);
+
+        // Remains active (does not disconnect)
+        when(mMockCall1.isLocallyDisconnecting()).thenReturn(false);
+        when(mMockCall1.isDisconnected()).thenReturn(false);
+
+        transaction.processTransaction(null);
+
+        // Simulate hold failure event
+        transaction.getCallListenerImpl().onCallHoldFailed(mMockCall1);
+
+        // Verify that after the 1-second grace period, the transaction fails with hold error
+        CallTransactionResult result = transaction.getTransactionResult().get(2, TimeUnit.SECONDS);
+        assertEquals(CallException.CODE_CANNOT_HOLD_CURRENT_ACTIVE_CALL, result.getResult());
+    }
+
     private Call createSpyCall(PhoneAccountHandle targetPhoneAccount, int initialState, String id) {
         when(mCallsManager.getCallerInfoLookupHelper()).thenReturn(mCallerInfoLookupHelper);
 
@@ -492,7 +594,8 @@ public class TransactionTests extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
 
         Call callSpy = Mockito.spy(call);
 

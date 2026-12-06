@@ -40,7 +40,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.flags.Flags;
+
 import com.android.server.telecom.DefaultDialerCache.DefaultDialerManagerAdapter;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
@@ -252,7 +252,7 @@ public class TelecomSystem {
         try {
             mPhoneAccountRegistrar = new PhoneAccountRegistrar(mContext, mLock, defaultDialerCache,
                     (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                            userHandle, packageName, mFeatureFlags), null, mFeatureFlags,
+                            userHandle, packageName), telephonyFlags, mFeatureFlags,
                     new AnomalyReporterAdapterImpl(mContext));
 
             mContactsAsyncHelper = contactsAsyncHelperFactory.create(
@@ -305,7 +305,7 @@ public class TelecomSystem {
                 @Override
                 public CallEndpointController create(Context context, SyncRoot lock,
                         CallsManager callsManager) {
-                    return new CallEndpointController(context, callsManager, featureFlags);
+                    return new CallEndpointController(context, callsManager);
                 }
             };
 
@@ -365,7 +365,7 @@ public class TelecomSystem {
                             BugreportManager.class), timeoutsAdapter, mContext.getSystemService(
                             DropBoxManager.class), asyncTaskExecutor, clockProxy);
 
-            mMetricsController = TelecomMetricsController.make(mContext);
+            mMetricsController = TelecomMetricsController.make(mContext, telecomUiPackageName);
 
             ScheduledExecutorService scheduledExecutorService =
                     Executors.newSingleThreadScheduledExecutor();
@@ -379,12 +379,11 @@ public class TelecomSystem {
             CallStreamingNotification callStreamingNotification =
                     new CallStreamingNotification(mContext,
                             (packageName, userHandle) -> AppLabelProxy.Util.getAppLabel(mContext,
-                                    userHandle, packageName, mFeatureFlags), asyncTaskExecutor,
+                                    userHandle, packageName), asyncTaskExecutor,
                             mFeatureFlags);
 
             LowBatteryAlertListener lowBatteryAlertListener =
-                    Flags.supportLowBatteryAlert() ? new LowBatteryAlertListener(mContext,
-                            scheduledExecutorService) : null;
+                    new LowBatteryAlertListener(mContext, scheduledExecutorService);
 
             mCallsManager = new CallsManager(
                     mContext,
@@ -470,14 +469,9 @@ public class TelecomSystem {
                     Context.RECEIVER_NOT_EXPORTED);
             mAllUsersContext.registerReceiver(mBootCompletedReceiver, BOOT_COMPLETE_FILTER,
                     Context.RECEIVER_NOT_EXPORTED);
-            if (com.android.internal.telecom.flags.Flags.registerBluetoothReceiverForAllUsers()) {
-                mAllUsersContext.registerReceiver(bluetoothStateReceiver,
-                        BluetoothStateReceiver.INTENT_FILTER,
-                        Context.RECEIVER_EXPORTED);
-            } else {
-                mContext.registerReceiver(bluetoothStateReceiver,
-                        BluetoothStateReceiver.INTENT_FILTER);
-            }
+            mAllUsersContext.registerReceiver(bluetoothStateReceiver,
+                    BluetoothStateReceiver.INTENT_FILTER,
+                    Context.RECEIVER_EXPORTED);
 
             // Set current user explicitly since USER_SWITCHED_FILTER intent can be missed at
             // startup
@@ -537,7 +531,7 @@ public class TelecomSystem {
             // There is no USER_SWITCHED broadcast for user 0, handle it here explicitly.
             mTelecomServiceImpl = new TelecomServiceImpl(
                     mContext, mCallsManager, mPhoneAccountRegistrar,
-                    new CallIntentProcessor.AdapterImpl(defaultDialerCache, telecomUiPackageName),
+                    mCallIntentProcessor,
                     new UserCallIntentProcessorFactory() {
                         @Override
                         public UserCallIntentProcessor create(Context context,

@@ -18,7 +18,9 @@ package com.android.server.telecom;
 
 import android.annotation.NonNull;
 import android.content.Context;
+import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.UserHandle;
@@ -34,9 +36,11 @@ import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.flags.FeatureFlags;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -55,6 +59,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      */
     private final LinkedHashSet<Call> mLocalVoicemailCalls;
     private final Set<Call> mCalls;
+    private final Set<Call> mBypassedRoutingCalls = new HashSet<>();
     private final SparseArray<LinkedHashSet<Call>> mCallStateToCalls;
 
     private final CallAudioRouteAdapter mCallAudioRouteAdapter;
@@ -73,11 +78,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
     private CompletableFuture<Boolean> mCallDialingActiveOrConnectingFuture;
     private Thread mBtIcsBindingThread;
     private boolean mIsTonePlaying = false;
-    private boolean mIsDisconnectedTonePlaying = false;
+    private final Set<Call> mDisconnectedToneCalls = new HashSet<>();
     private InCallTonePlayer mHoldTonePlayer;
     private final HandlerThread mHandlerThread;
     private final Handler mHandler;
     private final Set<Call> mSilencedCalls;
+    private final Map<Call, Integer> mCallAudioModeMap = new HashMap<>();
     private boolean mIsCrsInCallMode = false;
     private int mFocusState;
 
@@ -108,6 +114,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
             put(CallState.SIMULATED_RINGING, mRingingCalls);
             put(CallState.AUDIO_PROCESSING, mAudioProcessingCalls);
             put(CallState.LOCAL_VOICEMAIL, mLocalVoicemailCalls);
+            put(CallState.ANSWERED_FOR_LOCAL_VOICEMAIL, mLocalVoicemailCalls);
         }};
 
         mCallAudioRouteAdapter = callAudioRouteAdapter;
@@ -144,9 +151,17 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 CallState.toString(oldState), CallState.toString(newState));
 
         if (oldState == CallState.NEW && newState != CallState.NEW) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.ON_CALL_ADDED);
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                int initialMode = getAudioModeForCall(call);
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, initialMode, call);
+            }
         }
+
+        updateAudioModeForCall(call);
+        mCallAudioRouteAdapter.onCallStateChanged(call, oldState, newState);
 
         removeCallFromAllBins(call);
         HashSet<Call> newBinForCall = getBinForCall(call);
@@ -198,7 +213,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
         if (mStreamingCall == call) {
             mStreamingCall = null;
         }
-        if (shouldIgnoreCallForAudio(call)) {
+        if (shouldIgnoreCallForAudio(call) && !mCalls.contains(call)) {
             return; // Don't do audio handling for calls in a conference, or external calls.
         }
 
@@ -207,7 +222,17 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
     private void addCall(Call call) {
         if (mCalls.contains(call)) {
-            Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
+            if (!call.isExternalTetheredCall() && mBypassedRoutingCalls.contains(call)) {
+                Log.d(LOG_TAG, "Call TC@%s is being added again.", call.getId());
+                int initialMode = getAudioModeForCall(call);
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, initialMode, call);
+                mCallAudioModeStateMachine.sendMessage(
+                        CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+                mBypassedRoutingCalls.remove(call);
+            } else {
+                Log.w(LOG_TAG, "Call TC@%s is being added twice.", call.getId());
+            }
             return; // No guarantees that the same call won't get added twice.
         }
 
@@ -221,8 +246,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
         updateForegroundCall();
         mCalls.add(call);
         if (call.getState() != CallState.NEW) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.ON_CALL_ADDED);
+            if (call.isExternalTetheredCall()) {
+                mBypassedRoutingCalls.add(call);
+            } else {
+                int initialMode = getAudioModeForCall(call);
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.ON_CALL_ADDED, initialMode, call);
+            }
+            updateAudioModeForCall(call);
         }
         sendCallStatusToBluetoothStateReceiver();
 
@@ -241,8 +272,13 @@ public class CallAudioManager extends CallsManagerListenerBase {
 
         updateForegroundCall();
         mCalls.remove(call);
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.ON_CALL_REMOVED);
+        mCallAudioModeMap.remove(call);
+        if (mBypassedRoutingCalls.contains(call)) {
+            mBypassedRoutingCalls.remove(call);
+        } else {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.ON_CALL_REMOVED, 0, call);
+        }
         sendCallStatusToBluetoothStateReceiver();
 
         onCallLeavingState(call, call.getState());
@@ -250,8 +286,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
     }
 
     private void sendCallStatusToBluetoothStateReceiver() {
-        // We're in a call if there are calls in mCalls that are not in mAudioProcessingCalls.
-        boolean isInCall = !mAudioProcessingCalls.containsAll(mCalls);
+        // We're in a call if there are calls in mCalls that are not in mAudioProcessingCalls
+        // and are not remote external tethered calls.
+        boolean isInCall = mCalls.stream().anyMatch(c ->
+                !mAudioProcessingCalls.contains(c) && !c.isExternalTetheredCall());
         mBluetoothStateReceiver.setIsInCall(isInCall);
     }
 
@@ -283,6 +321,18 @@ public class CallAudioManager extends CallsManagerListenerBase {
      */
     @Override
     public void onExternalCallChanged(Call call, boolean isExternalCall) {
+        if (call.isExternalTetheredCall()) {
+            if (!mBypassedRoutingCalls.contains(call)) {
+                mBypassedRoutingCalls.add(call);
+                if (call.getState() != CallState.NEW) {
+                    mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                            CallAudioRouteController.ON_CALL_REMOVED, 0, call);
+                }
+                mCallAudioModeStateMachine.sendMessage(
+                        CallAudioModeStateMachine.REFRESH_AUDIO_MODE);
+            }
+            return;
+        }
         if (isExternalCall) {
             Log.d(LOG_TAG, "Removing call which became external ID %s", call.getId());
             removeCall(call);
@@ -328,6 +378,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                         + "is not streaming.", call.getId());
             }
         }
+        updateAudioModeForCall(call);
     }
 
     /**
@@ -339,7 +390,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
      * otherwise
      */
     private boolean shouldIgnoreCallForAudio(Call call) {
-        return call.getParentCall() != null || call.isExternalCall();
+        return call.getParentCall() != null ||
+            (call.isExternalCall() && !call.isExternalTetheredCall());
     }
 
     @Override
@@ -406,6 +458,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
         if (call != mForegroundCall) {
             return;
         }
+        updateAudioModeForCall(call);
         mCallAudioModeStateMachine.sendMessageWithArgs(
                 CallAudioModeStateMachine.FOREGROUND_VOIP_MODE_CHANGE,
                 makeArgsForModeStateMachine());
@@ -446,8 +499,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
     @Override
     public void onConnectionServiceChanged(Call call, ConnectionServiceWrapper oldCs,
             ConnectionServiceWrapper newCs) {
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+        if (!call.isExternalTetheredCall()) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+        }
     }
 
     @Override
@@ -459,11 +514,14 @@ public class CallAudioManager extends CallsManagerListenerBase {
             return;
         }
 
-        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState);
+        if (!call.isExternalTetheredCall()) {
+            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                    CallAudioRouteController.VIDEO_STATE_CHANGED, newVideoState, call);
+        }
 
         if (!VideoProfile.isVideo(previousVideoState) &&
-                mCallsManager.isSpeakerphoneAutoEnabledForVideoCalls(newVideoState)) {
+                mCallsManager.isSpeakerphoneAutoEnabledForVideoCalls(newVideoState) &&
+                !call.isExternalTetheredCall()) {
             Log.d(LOG_TAG, "Switching to speaker because call %s transitioned video state from %s" +
                     " to %s", call.getId(), VideoProfile.videoStateToString(previousVideoState),
                     VideoProfile.videoStateToString(newVideoState));
@@ -476,6 +534,19 @@ public class CallAudioManager extends CallsManagerListenerBase {
     public void setAudioMode(int mode) {
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.SET_AUDIO_MODE, mode);
+    }
+
+    public void setAudioMode(Call call, int mode) {
+        if (call != null) {
+            Integer cachedMode = mCallAudioModeMap.get(call);
+            if (cachedMode != null && cachedMode == mode) {
+                Log.i(LOG_TAG, "setAudioMode: skip unchanged mode %d for call %s", mode, call);
+                return;
+            }
+            mCallAudioModeMap.put(call, mode);
+        }
+        mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                CallAudioRouteController.SET_AUDIO_MODE, mode, call);
     }
 
     public CallAudioState getCallAudioState() {
@@ -568,7 +639,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
      * Switch call audio routing to the baseline route, including bluetooth headsets if there are
      * any connected.
      */
-    void switchBaseline() {
+    public void switchBaseline() {
         Log.i(this, "switchBaseline");
         mCallAudioRouteAdapter.sendMessageWithSessionInfo(
                 CallAudioRouteController.USER_SWITCH_BASELINE_ROUTE,
@@ -607,6 +678,11 @@ public class CallAudioManager extends CallsManagerListenerBase {
             if (allCallSilenced) {
                 mRinger.stopRinging();
                 mRinger.stopCallWaiting();
+                if (com.android.internal.telecom.flags.Flags.dropAudioFocusWhenRingerSilenced()) {
+                    mCallAudioModeStateMachine.sendMessageWithArgs(
+                            CallAudioModeStateMachine.RINGER_SILENCED,
+                            makeArgsForModeStateMachine());
+                }
             }
         }
         return userHandles;
@@ -663,7 +739,6 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
     }
 
-    @VisibleForTesting
     public void setCallAudioRouteFocusState(int focusState) {
         mFocusState = focusState;
         if (focusState == CallAudioRouteController.NO_FOCUS) {
@@ -748,10 +823,31 @@ public class CallAudioManager extends CallsManagerListenerBase {
                         : CallAudioModeStateMachine.TONE_STOPPED_PLAYING,
                 makeArgsForModeStateMachine());
 
-        if (!isTonePlaying && mIsDisconnectedTonePlaying) {
+        if (!isTonePlaying && (isDisconnectedTonePlaying(call)
+                || (call == null && isDisconnectedTonePlaying()))) {
             mCallsManager.onDisconnectedTonePlaying(call, false);
-            mIsDisconnectedTonePlaying = false;
+            if (call != null) {
+                mDisconnectedToneCalls.remove(call);
+            } else {
+                mDisconnectedToneCalls.clear();
+            }
+            if (mCallAudioRouteAdapter != null) {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.DISCONNECT_TONE_STOPPED, 0, call);
+            }
         }
+    }
+
+    public boolean isTonePlaying() {
+        return mIsTonePlaying;
+    }
+
+    public boolean isDisconnectedTonePlaying() {
+        return !mDisconnectedToneCalls.isEmpty();
+    }
+
+    public boolean isDisconnectedTonePlaying(Call call) {
+        return call != null && mDisconnectedToneCalls.contains(call);
     }
 
     public BluetoothStateReceiver getBluetoothStateReceiver() {
@@ -1035,6 +1131,12 @@ public class CallAudioManager extends CallsManagerListenerBase {
             }
         } else if (mRingingCalls.size() > 0) {
             mForegroundCall = mRingingCalls.iterator().next();
+        } else if (isSessionPerCall()
+                && mLocalVoicemailCalls.size() > 0) {
+            mForegroundCall = mLocalVoicemailCalls.iterator().next();
+        } else if (isSessionPerCall()
+                && mAudioProcessingCalls.size() > 0) {
+            mForegroundCall = mAudioProcessingCalls.iterator().next();
         } else if (mHoldingCalls.size() > 0) {
             mForegroundCall = mHoldingCalls.iterator().next();
         } else {
@@ -1049,8 +1151,10 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 mHoldingCalls.stream().map(c -> c.getId()).collect(Collectors.joining(","))
         );
         if (mForegroundCall != oldForegroundCall) {
-            mCallAudioRouteAdapter.sendMessageWithSessionInfo(
-                    CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+            if (mForegroundCall == null || !mForegroundCall.isExternalTetheredCall()) {
+                mCallAudioRouteAdapter.sendMessageWithSessionInfo(
+                        CallAudioRouteController.UPDATE_SYSTEM_AUDIO_ROUTE);
+            }
 
             if (mForegroundCall != null
                     && mFeatureFlags.ensureAudioModeUpdatesOnForegroundCallChange()) {
@@ -1070,8 +1174,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 .setHasActiveOrDialingCalls(mActiveDialingOrConnectingCalls.size() > 0)
                 .setHasRingingCalls(mRingingCalls.size() > 0)
                 .setHasHoldingCalls(mHoldingCalls.size() > 0)
-                .setHasAudioProcessingCalls(mAudioProcessingCalls.size() > 0
-                        || mLocalVoicemailCalls.size() > 0)
+                .setHasAudioProcessingCalls(mAudioProcessingCalls.size() > 0)
+                .setHasLocalVoicemailCalls(mLocalVoicemailCalls.size() > 0)
                 .setIsTonePlaying(mIsTonePlaying)
                 .setIsStreaming((mStreamingCall != null) && (!mStreamingCall.isDisconnected()))
                 .setForegroundCallIsVoip(
@@ -1125,7 +1229,8 @@ public class CallAudioManager extends CallsManagerListenerBase {
         }
         if (mCallConnectedIndicatorSettings != null &&
                 mCallConnectedIndicatorSettings.isCallConnectedToneEnabled()) {
-            mPlayerFactory.createPlayer(call, InCallTonePlayer.TONE_OUTGOING_CALL_ACCEPTED).startTone();
+            mPlayerFactory.createPlayer(call, InCallTonePlayer.TONE_OUTGOING_CALL_ACCEPTED)
+                    .startTone();
         }
     }
 
@@ -1180,7 +1285,7 @@ public class CallAudioManager extends CallsManagerListenerBase {
                 boolean didToneStart = mPlayerFactory.createPlayer(call, toneToPlay).startTone();
                 if (didToneStart) {
                     mCallsManager.onDisconnectedTonePlaying(call, true);
-                    mIsDisconnectedTonePlaying = true;
+                    mDisconnectedToneCalls.add(call);
                 }
             } else {
                 completeDisconnectToneFuture(call);
@@ -1306,8 +1411,102 @@ public class CallAudioManager extends CallsManagerListenerBase {
         return mCallDialingActiveOrConnectingFuture;
     }
 
+    private void updateAudioModeForCall(Call call) {
+        if (mCallAudioRouteAdapter.isCallAudioRouteRf()
+                && isSessionPerCall()) {
+            int mode = getAudioModeForCall(call);
+            // Skip setting MODE_NORMAL for silent ringing calls under
+            // session_per_call to prevent overriding ongoing call audio modes.
+            if (call != null && call.getState() == CallState.RINGING
+                    && mode == AudioManager.MODE_NORMAL) {
+                Log.i(this, "updateAudioModeForCall: skip setting MODE_NORMAL for silent "
+                        + "ringing call %s", call);
+                return;
+            }
+            setAudioMode(call, mode);
+        }
+    }
+
+    /**
+     * Calculates the appropriate AudioManager mode for a ringing call when session_per_call
+     * is enabled.
+     */
+    private int calculateRingingCallAudioMode(Call call) {
+        if (!mActiveDialingOrConnectingCalls.isEmpty()) {
+            Call activeCall = mActiveDialingOrConnectingCalls.iterator().next();
+            return isCallVoip(activeCall) ? AudioManager.MODE_IN_COMMUNICATION
+                    : AudioManager.MODE_IN_CALL;
+        }
+        if (!mHoldingCalls.isEmpty()) {
+            Call heldCall = mHoldingCalls.iterator().next();
+            return isCallVoip(heldCall) ? AudioManager.MODE_IN_COMMUNICATION
+                    : AudioManager.MODE_IN_CALL;
+        }
+        if (call == null || call.isSilentRingingRequested()
+                || (mRinger != null && !mRinger.shouldRingForContact(call))) {
+            if (!mLocalVoicemailCalls.isEmpty()) {
+                return AudioManager.MODE_CALL_REDIRECT;
+            }
+            if (!mAudioProcessingCalls.isEmpty()) {
+                return AudioManager.MODE_CALL_SCREENING;
+            }
+            return AudioManager.MODE_NORMAL;
+        }
+        if ((isCrsInCallMode() || (getCrsAudioController() != null
+                && getCrsAudioController().isCrsInCallMode(call)))
+                && getCrsAudioController() != null) {
+            return AudioManager.MODE_IN_CALL;
+        }
+        return AudioManager.MODE_RINGTONE;
+    }
+
+    int getAudioModeForCall(Call call) {
+        if (call == null) {
+            return AudioManager.MODE_NORMAL;
+        }
+        int state = call.getState();
+        if (call == mStreamingCall) {
+            return AudioManager.MODE_COMMUNICATION_REDIRECT;
+        }
+        switch (state) {
+            case CallState.RINGING:
+                return calculateRingingCallAudioMode(call);
+            case CallState.ACTIVE:
+            case CallState.DIALING:
+            case CallState.PULLING:
+            case CallState.CONNECTING:
+            case CallState.ON_HOLD:
+            case CallState.ANSWERED:
+            case CallState.DISCONNECTING:
+                return isCallVoip(call) ? AudioManager.MODE_IN_COMMUNICATION
+                        : AudioManager.MODE_IN_CALL;
+            case CallState.SIMULATED_RINGING:
+            case CallState.AUDIO_PROCESSING:
+                return AudioManager.MODE_CALL_SCREENING;
+            case CallState.LOCAL_VOICEMAIL:
+            case CallState.ANSWERED_FOR_LOCAL_VOICEMAIL:
+                return AudioManager.MODE_CALL_REDIRECT;
+            default:
+                return AudioManager.MODE_NORMAL;
+        }
+    }
+
     public boolean isCrsInCallMode() {
         return mIsCrsInCallMode;
+    }
+
+    public static boolean isSessionPerCall() {
+        return com.android.internal.telecom.flags.Flags.sessionPerCall()
+                && isAtLeast26Q4Static();
+    }
+
+    public static boolean isCallAudioRouteRf(boolean isScoManagedByAudio) {
+        return com.android.internal.telecom.flags.Flags.callAudioRouteRf()
+                && isAtLeast26Q4Static() && isScoManagedByAudio;
+    }
+
+    private static boolean isAtLeast26Q4Static() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2;
     }
 
     public boolean isFocusStateUnfocused() {

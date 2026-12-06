@@ -312,7 +312,16 @@ public class ConnectionServiceFixture implements TestFixture<IConnectionService>
 
         @Override
         public void answerVideo(String callId, int videoState,
-                Session.Info info) throws RemoteException { }
+                Session.Info info) throws RemoteException {
+            if (mConnectionById.containsKey(callId)) {
+                mConnectionById.get(callId).videoState = videoState;
+                try {
+                    sendSetVideoState(callId);
+                } catch (Exception e) {
+                    Log.w(this, "Exception on sendSetVideoState: " + e.getMessage());
+                }
+            }
+        }
 
         @Override
         public void answer(String callId, Session.Info info) throws RemoteException { }

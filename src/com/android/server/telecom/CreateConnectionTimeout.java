@@ -106,7 +106,8 @@ public final class CreateConnectionTimeout extends Runnable {
         }
     }
 
-    void unregisterTimeout() {
+    @VisibleForTesting
+    public void unregisterTimeout() {
         Log.d(this, "unregisterTimeout");
         mIsRegistered = false;
         mHandler.removeCallbacksAndMessages(null);

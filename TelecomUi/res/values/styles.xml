@@ -16,44 +16,6 @@
 
 <resources>
 
-<style name="TelecomDialerSettingsActionBarStyle" parent="android:Widget.DeviceDefault.ActionBar">
-        <item name="android:forceDarkAllowed">true</item>
-        <item name="android:titleTextStyle">@style/BlockedNumbersTextHead1</item>
-        <item name="android:elevation">@dimen/dialer_settings_actionbar_elevation</item>
-        <!-- Empty icon -->
-        <item name="android:icon">@android:color/transparent</item>
-    </style>
-
-  <style name="Theme.Telecom.BlockedNumbers" parent="Theme.Telecom.DialerSettings">
-      <item name="android:listDivider">@null</item>
-      <item name="android:windowContentOverlay">@null</item>
-  </style>
-
-  <style name="BlockedNumbersTextHead1"
-        parent="@android:style/TextAppearance.DeviceDefault.Widget.ActionBar.Title">
-    <item name="android:forceDarkAllowed">true</item>
-    <item name="android:textSize">@dimen/blocked_numbers_head1_font_size</item>
-    <item name="android:fontFamily">sans-serif-regular</item>
-  </style>
-
-  <style name="BlockedNumbersButton" parent="BlockedNumbersTextPrimary2">
-      <item name="android:textColor">#202124</item>
-  </style>
-
-  <style name="BlockedNumbersTextPrimary2" parent="Theme.Telecom.BlockedNumbers">
-      <item name="android:textSize">@dimen/blocked_numbers_primary2_font_size</item>
-      <item name="android:fontFamily">sans-serif-regular</item>
-      <item name="android:lineSpacingExtra">@dimen/blocked_numbers_line_spacing</item>
-      <item name="android:capitalize">sentences</item>
-  </style>
-
-  <style name="BlockedNumbersTextSecondary" parent="Theme.Telecom.BlockedNumbers">
-        <item name="android:textSize">@dimen/blocked_numbers_secondary_font_size</item>
-        <item name="android:fontFamily">sans-serif-regular</item>
-        <item name="android:lineSpacingExtra">@dimen/blocked_numbers_secondary_line_spacing</item>
-        <item name="android:capitalize">sentences</item>
-    </style>
-
     <style name="Theme.Telecomm.Transparent" parent="@android:style/Theme.DeviceDefault.Light">
         <item name="android:forceDarkAllowed">true</item>
         <item name="android:windowIsTranslucent">true</item>
@@ -63,6 +25,148 @@
         <item name="android:windowIsFloating">true</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
+   <style name="Theme.Telecom.DialerSettings" parent="@android:style/Theme.DeviceDefault.Light">
+        <item name="android:forceDarkAllowed">true</item>
+        <item name="android:actionBarStyle">@style/TelecomDialerSettingsActionBarStyle</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <!--
+            TODO(b/309578419): Make activities handle insets properly and then remove this.
+        -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+
+    <style name="Theme.Telecom.EnableAccount" parent="Theme.Telecom.DialerSettings">
+        <item name="android:actionOverflowButtonStyle">
+            @style/TelecomDialerSettingsActionOverflowButtonStyle
+        </item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
+    <style name="Theme.Telecom.BlockedNumbers" parent="Theme.Telecom.DialerSettings">
+        <item name="android:listDivider">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
+    <style name="TelecomDialerSettingsActionBarStyle"
+           parent="android:Widget.DeviceDefault.ActionBar">
+        <item name="android:forceDarkAllowed">true</item>
+        <item name="android:titleTextStyle">@style/BlockedNumbersTextHead1</item>
+        <item name="android:elevation">@dimen/dialer_settings_actionbar_elevation</item>
+        <!-- Empty icon -->
+        <item name="android:icon">@android:color/transparent</item>
+    </style>
+
+    <style name="TelecomDialerSettingsActionOverflowButtonStyle"
+           parent="@android:style/Widget.DeviceDefault.Light.ActionButton.Overflow">
+        <item name="android:forceDarkAllowed">true</item>
+        <item name="android:src">@drawable/ic_more_vert_24dp</item>
+    </style>
+
+    <style name="BlockedNumbersButton" parent="BlockedNumbersTextPrimary2">
+        <item name="android:textColor">#202124</item>
+    </style>
+
+    <style name="BlockedNumbersTextHead1"
+           parent="@android:style/TextAppearance.DeviceDefault.Widget.ActionBar.Title">
+        <item name="android:forceDarkAllowed">true</item>
+        <item name="android:textSize">@dimen/blocked_numbers_head1_font_size</item>
+        <item name="android:fontFamily">sans-serif-regular</item>
+    </style>
+
+    <style name="BlockedNumbersTextPrimary2" parent="Theme.Telecom.BlockedNumbers">
+        <item name="android:textSize">@dimen/blocked_numbers_primary2_font_size</item>
+        <item name="android:fontFamily">sans-serif-regular</item>
+        <item name="android:lineSpacingExtra">@dimen/blocked_numbers_line_spacing</item>
+        <item name="android:capitalize">sentences</item>
+    </style>
+
+    <style name="BlockedNumbersTextSecondary" parent="Theme.Telecom.BlockedNumbers">
+        <item name="android:textSize">@dimen/blocked_numbers_secondary_font_size</item>
+        <item name="android:fontFamily">sans-serif-regular</item>
+        <item name="android:lineSpacingExtra">@dimen/blocked_numbers_secondary_line_spacing</item>
+        <item name="android:capitalize">sentences</item>
+    </style>
+
+    <style name="CallSettingsWithoutDividerTheme" parent="Theme.Telecom.DialerSettings">
+        <item name="android:listDivider">@null</item>
+    </style>
+
+    <!-- Call Forwarding Confirmation Dialog -->
+
+    <style name="CallForwardingConfirmationDialog">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingTop">@dimen/settingslib_expressive_space_small4</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small4</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogHeaderIcon">
+        <item name="android:layout_width">@dimen/settingslib_expressive_space_medium1</item>
+        <item name="android:layout_height">@dimen/settingslib_expressive_space_medium1</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/settingslib_materialColorPrimary</item>
+        <item name="android:contentDescription">@null</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogSubheader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_extrasmall4</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_extrasmall6</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.LabelLarge</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogHeader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_small1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.HeadlineSmall</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogDescription">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/settingslib_expressive_space_extrasmall2</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.BodyMedium</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurfaceVariant</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuideline">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuidelineIcon">
+        <item name="android:layout_width">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:layout_height">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:layout_marginEnd">@dimen/settingslib_expressive_space_small3</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
+    <style name="CallForwardingConfirmationDialogGuidelineText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.SettingsLib.BodyLarge.Emphasized</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
     </style>
 
 </resources>

@@ -52,18 +52,21 @@ public class CallAudioModeStateMachine extends StateMachine {
         public boolean hasRingingCalls;
         public boolean hasHoldingCalls;
         public boolean hasAudioProcessingCalls;
+        public boolean hasLocalVoicemailCalls;
         public boolean isTonePlaying;
         public boolean foregroundCallIsVoip;
         public boolean isStreaming;
         public Session session;
 
         private MessageArgs(boolean hasActiveOrDialingCalls, boolean hasRingingCalls,
-                boolean hasHoldingCalls, boolean hasAudioProcessingCalls, boolean isTonePlaying,
+                boolean hasHoldingCalls, boolean hasAudioProcessingCalls,
+                boolean hasLocalVoicemailCalls, boolean isTonePlaying,
                 boolean foregroundCallIsVoip, boolean isStreaming, Session session) {
             this.hasActiveOrDialingCalls = hasActiveOrDialingCalls;
             this.hasRingingCalls = hasRingingCalls;
             this.hasHoldingCalls = hasHoldingCalls;
             this.hasAudioProcessingCalls = hasAudioProcessingCalls;
+            this.hasLocalVoicemailCalls = hasLocalVoicemailCalls;
             this.isTonePlaying = isTonePlaying;
             this.foregroundCallIsVoip = foregroundCallIsVoip;
             this.isStreaming = isStreaming;
@@ -77,6 +80,7 @@ public class CallAudioModeStateMachine extends StateMachine {
                     ", hasRingingCalls=" + hasRingingCalls +
                     ", hasHoldingCalls=" + hasHoldingCalls +
                     ", hasAudioProcessingCalls=" + hasAudioProcessingCalls +
+                    ", hasLocalVoicemailCalls=" + hasLocalVoicemailCalls +
                     ", isTonePlaying=" + isTonePlaying +
                     ", foregroundCallIsVoip=" + foregroundCallIsVoip +
                     ", isStreaming=" + isStreaming +
@@ -89,6 +93,7 @@ public class CallAudioModeStateMachine extends StateMachine {
             private boolean mHasRingingCalls;
             private boolean mHasHoldingCalls;
             private boolean mHasAudioProcessingCalls;
+            private boolean mHasLocalVoicemailCalls;
             private boolean mIsTonePlaying;
             private boolean mForegroundCallIsVoip;
             private boolean mIsStreaming;
@@ -114,6 +119,11 @@ public class CallAudioModeStateMachine extends StateMachine {
                 return this;
             }
 
+            public Builder setHasLocalVoicemailCalls(boolean hasLocalVoicemailCalls) {
+                mHasLocalVoicemailCalls = hasLocalVoicemailCalls;
+                return this;
+            }
+
             public Builder setIsTonePlaying(boolean isTonePlaying) {
                 mIsTonePlaying = isTonePlaying;
                 return this;
@@ -136,8 +146,8 @@ public class CallAudioModeStateMachine extends StateMachine {
 
             public MessageArgs build() {
                 return new MessageArgs(mHasActiveOrDialingCalls, mHasRingingCalls, mHasHoldingCalls,
-                        mHasAudioProcessingCalls, mIsTonePlaying, mForegroundCallIsVoip,
-                        mIsStreaming, mSession);
+                        mHasAudioProcessingCalls, mHasLocalVoicemailCalls, mIsTonePlaying,
+                        mForegroundCallIsVoip, mIsStreaming, mSession);
             }
         }
     }
@@ -207,9 +217,12 @@ public class CallAudioModeStateMachine extends StateMachine {
 
     public static final int CRS_FALLBACK_TO_LOCAL_RINGING = 5002;
 
+    public static final int RINGER_SILENCED = 5003;
+
     // Used to indicate that Telecom is done doing things to the AudioManager and that it's safe
     // to release focus for other apps to take over.
     public static final int AUDIO_OPERATIONS_COMPLETE = 6001;
+    public static final int REFRESH_AUDIO_MODE = 6002;
 
     public static final int START_CALL_STREAMING = 7001;
     public static final int STOP_CALL_STREAMING = 7002;
@@ -223,6 +236,7 @@ public class CallAudioModeStateMachine extends StateMachine {
         put(ENTER_AUDIO_PROCESSING_FOCUS_FOR_TESTING, "ENTER_AUDIO_PROCESSING_FOCUS_FOR_TESTING");
         put(ENTER_TONE_OR_HOLD_FOCUS_FOR_TESTING, "ENTER_TONE_OR_HOLD_FOCUS_FOR_TESTING");
         put(ABANDON_FOCUS_FOR_TESTING, "ABANDON_FOCUS_FOR_TESTING");
+        put(REFRESH_AUDIO_MODE, "REFRESH_AUDIO_MODE");
         put(NO_MORE_ACTIVE_OR_DIALING_CALLS, "NO_MORE_ACTIVE_OR_DIALING_CALLS");
         put(NO_MORE_RINGING_CALLS, "NO_MORE_RINGING_CALLS");
         put(NO_MORE_HOLDING_CALLS, "NO_MORE_HOLDING_CALLS");
@@ -241,11 +255,14 @@ public class CallAudioModeStateMachine extends StateMachine {
         put(NEW_LOCAL_VOICEMAIL_CALL, "START_LOCAL_VOICEMAIL");
         put(NO_MORE_LOCAL_VOICEMAIL_CALLS, "STOP_LOCAL_VOICEMAIL");
         put(CRS_FALLBACK_TO_LOCAL_RINGING, "CRS_FALLBACK_TO_LOCAL_RINGING");
+        put(RINGER_SILENCED, "RINGER_SILENCED");
 
         put(RUN_RUNNABLE, "RUN_RUNNABLE");
     }};
 
     public static final String TONE_HOLD_STATE_NAME = OtherFocusState.class.getSimpleName();
+    public static final String LOCAL_VOICEMAIL_STATE_NAME =
+            LocalVoicemailFocusState.class.getSimpleName();
     public static final String UNFOCUSED_STATE_NAME = UnfocusedState.class.getSimpleName();
     public static final String AUDIO_PROCESSING_STATE_NAME =
             AudioProcessingFocusState.class.getSimpleName();
@@ -333,6 +350,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                 case NO_MORE_AUDIO_PROCESSING_CALLS:
                     // Do nothing.
                     return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    // Do nothing.
+                    return HANDLED;
                 case NEW_ACTIVE_OR_DIALING_CALL:
                     transitionTo(args.foregroundCallIsVoip
                             ? mVoipCallFocusState : mSimCallFocusState);
@@ -407,6 +427,13 @@ public class CallAudioModeStateMachine extends StateMachine {
                     }
                     transitionTo(destState);
                     return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    destState = calculateProperStateFromArgs(args);
+                    if (destState == this) {
+                        Log.w(LOG_TAG, "Got spurious NO_MORE_LOCAL_VOICEMAIL_CALLS");
+                    }
+                    transitionTo(destState);
+                    return HANDLED;
                 case NEW_ACTIVE_OR_DIALING_CALL:
                     transitionTo(args.foregroundCallIsVoip
                             ? mVoipCallFocusState : mSimCallFocusState);
@@ -462,12 +489,15 @@ public class CallAudioModeStateMachine extends StateMachine {
             // Note: startRinging will take DND into account; if a call is suppressed by DND,
             // the method will return false and we will not get audio focus.
             if (mCallAudioManager.startRinging()) {
-
                 mCurrentAudioFocusRequest = RING_AUDIO_FOCUS_REQUEST;
-                int focusResult = mAudioManager.requestAudioFocus(RING_AUDIO_FOCUS_REQUEST,
-                        null /* no policy */);
-                Log.i(this, "tryStartRinging: AudioManager#requestAudioFocus(RING)=%s",
-                        audioFocusRequestResultToString(focusResult));
+                if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                    int focusResult = mAudioManager.requestAudioFocus(RING_AUDIO_FOCUS_REQUEST,
+                            null /* no policy */);
+                    Log.i(this, "tryStartRinging: AudioManager#requestAudioFocus(RING)=%s",
+                            audioFocusRequestResultToString(focusResult));
+                } else {
+                    Log.i(this, "tryStartRinging: skip requestAudioFocus(RING) for RF");
+                }
 
                 // Do not set MODE_RINGTONE if we were previously in the CALL_SCREENING mode --
                 // this trips up the audio system.
@@ -527,6 +557,12 @@ public class CallAudioModeStateMachine extends StateMachine {
                     }
                     transitionTo(destState);
                     return HANDLED;
+                case NO_MORE_AUDIO_PROCESSING_CALLS:
+                    // Do nothing.
+                    return HANDLED;
+                case NO_MORE_LOCAL_VOICEMAIL_CALLS:
+                    // Do nothing.
+                    return HANDLED;
                 case NEW_ACTIVE_OR_DIALING_CALL:
                     // If a call becomes active suddenly, give it priority over ringing.
                     transitionTo(args.foregroundCallIsVoip
@@ -558,6 +594,14 @@ public class CallAudioModeStateMachine extends StateMachine {
                     Log.w(LOG_TAG, "Should not be seeing AUDIO_OPERATIONS_COMPLETE in a focused"
                             + " state");
                     return HANDLED;
+                case RINGER_SILENCED:
+                    Log.i(LOG_TAG, "RINGING state, received RINGER_SILENCED");
+                    setMode(AudioManager.MODE_NORMAL);
+                    abandonAudioFocus();
+                    mCallAudioManager.setCallAudioRouteFocusState(
+                            CallAudioRouteController.NO_FOCUS);
+                    mHasFocus = false;
+                    return HANDLED;
                 case CRS_FALLBACK_TO_LOCAL_RINGING:
                     Log.i(LOG_TAG, "RINGING state, received CRS_FALLBACK_TO_LOCAL_RINGING");
                     //Ringing call changed, so stop current ring first.
@@ -576,17 +620,33 @@ public class CallAudioModeStateMachine extends StateMachine {
         public void enter() {
             Log.i(LOG_TAG, "Audio focus entering SIM CALL state");
             mLocalLog.log("Enter SIM_CALL");
-            Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
-                    null /* no policy */);
-            Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
-                    audioFocusRequestResultToString(focusResult));
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
+                int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
+                        null /* no policy */);
+                Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
+                        audioFocusRequestResultToString(focusResult));
+            } else {
+                Log.i(this, "enter: skip requestAudioFocus(CALL) for RF");
+            }
 
-            Log.i(this, "enter: AudioManager#setMode(MODE_IN_CALL)");
-            setMode(AudioManager.MODE_IN_CALL);
-            mLocalLog.log("Mode MODE_IN_CALL");
-            mMostRecentMode = AudioManager.MODE_IN_CALL;
+            Call foregroundCall = mCallAudioManager.getForegroundCall();
+            boolean isExternalTethered =
+                foregroundCall != null && foregroundCall.isExternalTetheredCall();
+            if (!isExternalTethered) {
+                Log.i(this, "enter: AudioManager#setMode(MODE_IN_CALL)");
+                setMode(AudioManager.MODE_IN_CALL);
+                mLocalLog.log("Mode MODE_IN_CALL");
+                mMostRecentMode = AudioManager.MODE_IN_CALL;
+            } else {
+                // Reset mode back to MODE_NORMAL to clear any pre-existing MODE_RINGTONE if we
+                // transitioned from a ringing call.
+                Log.i(this, "enter: resetting mode to MODE_NORMAL for external tethered call");
+                setMode(AudioManager.MODE_NORMAL);
+                mMostRecentMode = AudioManager.MODE_NORMAL;
+                mLocalLog.log("Mode MODE_NORMAL for external tethered call");
+            }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
 
@@ -624,6 +684,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     if (args.foregroundCallIsVoip) {
                         transitionTo(mVoipCallFocusState);
                     }
+                    return HANDLED;
+                case REFRESH_AUDIO_MODE:
+                    refreshAudioMode(AudioManager.MODE_IN_CALL);
                     return HANDLED;
                 case NEW_RINGING_CALL:
                     // Don't make a call ring over an active call, but do play a call waiting tone.
@@ -665,15 +728,30 @@ public class CallAudioModeStateMachine extends StateMachine {
         public void enter() {
             Log.i(LOG_TAG, "Audio focus entering VOIP CALL state");
             mLocalLog.log("Enter VOIP_CALL");
-            Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
-                    null /* no policy */);
-            Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
-                    audioFocusRequestResultToString(focusResult));
-            setMode(AudioManager.MODE_IN_COMMUNICATION);
-            mLocalLog.log("Mode MODE_IN_COMMUNICATION");
-            mMostRecentMode = AudioManager.MODE_IN_COMMUNICATION;
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)");
+                int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
+                        null /* no policy */);
+                Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
+                        audioFocusRequestResultToString(focusResult));
+            } else {
+                Log.i(this, "enter: skip requestAudioFocus(CALL) for RF");
+            }
+            Call foregroundCall = mCallAudioManager.getForegroundCall();
+            boolean isExternalTethered =
+                foregroundCall != null && foregroundCall.isExternalTetheredCall();
+            if (!isExternalTethered) {
+                setMode(AudioManager.MODE_IN_COMMUNICATION);
+                mLocalLog.log("Mode MODE_IN_COMMUNICATION");
+                mMostRecentMode = AudioManager.MODE_IN_COMMUNICATION;
+            } else {
+                Log.i(this, "enter: resetting mode to MODE_NORMAL for external tethered call "
+                        + "in VOIP_CALL state");
+                setMode(AudioManager.MODE_NORMAL);
+                mMostRecentMode = AudioManager.MODE_NORMAL;
+                mLocalLog.log("Mode MODE_NORMAL for external VoIP call");
+            }
             mCallAudioManager.setCallAudioRouteFocusState(CallAudioRouteController.ACTIVE_FOCUS);
         }
 
@@ -704,6 +782,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     if (!args.foregroundCallIsVoip) {
                         transitionTo(mSimCallFocusState);
                     }
+                    return HANDLED;
+                case REFRESH_AUDIO_MODE:
+                    refreshAudioMode(AudioManager.MODE_IN_COMMUNICATION);
                     return HANDLED;
                 case NEW_RINGING_CALL:
                     // Don't make a call ring over an active call, but do play a call waiting tone.
@@ -911,10 +992,14 @@ public class CallAudioModeStateMachine extends StateMachine {
             Log.i(LOG_TAG, "Audio focus entering TONE/HOLDING state");
             mLocalLog.log("Enter TONE/HOLDING");
             mCurrentAudioFocusRequest = CALL_AUDIO_FOCUS_REQUEST;
-            int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
-                    null /* no policy */);
-            Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
-                    audioFocusRequestResultToString(focusResult));
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                int focusResult = mAudioManager.requestAudioFocus(CALL_AUDIO_FOCUS_REQUEST,
+                        null /* no policy */);
+                Log.i(this, "enter: AudioManager#requestAudioFocus(CALL)=%s",
+                        audioFocusRequestResultToString(focusResult));
+            } else {
+                Log.i(this, "enter: skip requestAudioFocus(CALL) for RF");
+            }
             Log.i(this, "enter: AudioManager#setMode(%d)", mMostRecentMode);
             setMode(mMostRecentMode);
             mLocalLog.log("Mode " + mMostRecentMode);
@@ -968,6 +1053,9 @@ public class CallAudioModeStateMachine extends StateMachine {
                     Log.w(LOG_TAG, "Should not be seeing AUDIO_OPERATIONS_COMPLETE in a focused"
                             + " state");
                     return HANDLED;
+                case NEW_LOCAL_VOICEMAIL_CALL:
+                    transitionTo(mLocalVoicemailFocusState);
+                    return HANDLED;
                 default:
                     return NOT_HANDLED;
             }
@@ -992,6 +1080,7 @@ public class CallAudioModeStateMachine extends StateMachine {
 
     private int mMostRecentMode;
     private boolean mIsInitialized = false;
+    private boolean mIsScoManagedByAudio;
 
     public CallAudioModeStateMachine(SystemStateHelper systemStateHelper,
             AudioManager audioManager, FeatureFlags featureFlags) {
@@ -1000,6 +1089,9 @@ public class CallAudioModeStateMachine extends StateMachine {
         mSystemStateHelper = systemStateHelper;
         mMostRecentMode = AudioManager.MODE_NORMAL;
         mFeatureFlags = featureFlags;
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
         createStates();
     }
 
@@ -1013,6 +1105,9 @@ public class CallAudioModeStateMachine extends StateMachine {
         mSystemStateHelper = systemStateHelper;
         mMostRecentMode = AudioManager.MODE_NORMAL;
         mFeatureFlags = featureFlags;
+        if (mAudioManager != null) {
+            mIsScoManagedByAudio = mAudioManager.isScoManagedByAudio();
+        }
 
         createStates();
     }
@@ -1095,7 +1190,7 @@ public class CallAudioModeStateMachine extends StateMachine {
         // want tones since we actually hold focus during them, then the audio processing state
         // because that will release focus.
         if (args.isStreaming) {
-            return mSimCallFocusState;
+            return mStreamingFocusState;
         } else if (args.hasActiveOrDialingCalls) {
             if (args.foregroundCallIsVoip) {
                 return mVoipCallFocusState;
@@ -1108,6 +1203,8 @@ public class CallAudioModeStateMachine extends StateMachine {
             return mRingingFocusState;
         } else if (args.isTonePlaying) {
             return mOtherFocusState;
+        } else if (args.hasLocalVoicemailCalls) {
+            return mLocalVoicemailFocusState;
         } else if (args.hasAudioProcessingCalls) {
             return mAudioProcessingFocusState;
         }
@@ -1119,9 +1216,13 @@ public class CallAudioModeStateMachine extends StateMachine {
      */
     private void abandonAudioFocus() {
         if (mCurrentAudioFocusRequest != null) {
-            Log.i(this, "abandonAudioFocus: "
-                    + "AudioManager#abandonAudioFocusRequest(); now unfocused");
-            mAudioManager.abandonAudioFocusRequest(mCurrentAudioFocusRequest);
+            if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
+                Log.i(this, "abandonAudioFocus: "
+                        + "AudioManager#abandonAudioFocusRequest(); now unfocused");
+                mAudioManager.abandonAudioFocusRequest(mCurrentAudioFocusRequest);
+            } else {
+                Log.i(this, "abandonAudioFocus: skip abandonAudioFocusRequest for RF");
+            }
             mCurrentAudioFocusRequest = null;
         } else {
             Log.i(this, "abandonAudioFocus: already unfocused");
@@ -1129,10 +1230,14 @@ public class CallAudioModeStateMachine extends StateMachine {
     }
 
     private void setMode(int mode) {
-        if (!com.android.internal.telecom.flags.Flags.callAudioRouteRf()) {
+        if (!CallAudioManager.isCallAudioRouteRf(mIsScoManagedByAudio)) {
             mAudioManager.setMode(mode);
         } else {
-            mCallAudioManager.setAudioMode(mode);
+            if (CallAudioManager.isSessionPerCall()) {
+                Log.i(this, "setMode: skip global setMode for sessionPerCall");
+            } else {
+                mCallAudioManager.setAudioMode(mode);
+            }
         }
     }
 
@@ -1146,6 +1251,23 @@ public class CallAudioModeStateMachine extends StateMachine {
                 return "AUDIOFOCUS_REQUEST_DELAYED";
             default:
                 return "UNKNOWN";
+        }
+    }
+
+    private void refreshAudioMode(int callMode) {
+        Call foregroundCall = mCallAudioManager.getForegroundCall();
+        boolean isTethered = foregroundCall != null && foregroundCall.isTetheredCall();
+        if (isTethered) {
+            int targetMode = foregroundCall.isExternalCall()
+                    ? AudioManager.MODE_NORMAL
+                    : callMode;
+            if (mMostRecentMode != targetMode) {
+                Log.i(LOG_TAG, "refreshAudioMode: transition tethered call mode %d -> %d",
+                        mMostRecentMode, targetMode);
+                setMode(targetMode);
+                mMostRecentMode = targetMode;
+                mLocalLog.log("Mode " + targetMode + " for tethered transition");
+            }
         }
     }
 }

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/call_forwarding_confirmation_dialog"
+    style="@style/CallForwardingConfirmationDialog">
+
+    <LinearLayout
+        style="@style/CallForwardingConfirmationDialogBody">
+
+        <ImageView
+            android:src="@drawable/ic_safety_center_shield"
+            android:contentDescription="@null"
+            style="@style/CallForwardingConfirmationDialogHeaderIcon" />
+
+        <TextView
+            android:text="@string/call_forwarding_confirmation_dialog_subheader"
+            style="@style/CallForwardingConfirmationDialogSubheader" />
+
+        <TextView
+            android:text="@string/call_forwarding_confirmation_dialog_header"
+            style="@style/CallForwardingConfirmationDialogHeader" />
+
+        <TextView
+            android:text="@string/call_forwarding_confirmation_dialog_description"
+            style="@style/CallForwardingConfirmationDialogDescription" />
+
+        <!-- Ignore UseCompoundDrawables: Using compound drawables would vertically center the icon,
+             which is not the desired outcome. -->
+        <LinearLayout
+            style="@style/CallForwardingConfirmationDialogGuideline"
+            tools:ignore="UseCompoundDrawables">
+
+            <ImageView
+                android:src="@drawable/ic_android_security_privacy_alert"
+                android:contentDescription="@null"
+                style="@style/CallForwardingConfirmationDialogGuidelineIcon" />
+
+            <TextView
+                android:text="@string/call_forwarding_confirmation_dialog_guideline_1_text"
+                style="@style/CallForwardingConfirmationDialogGuidelineText" />
+
+        </LinearLayout>
+
+        <!-- Ignore UseCompoundDrawables: Using compound drawables would vertically center the icon,
+             which is not the desired outcome. -->
+        <LinearLayout
+            style="@style/CallForwardingConfirmationDialogGuideline"
+            tools:ignore="UseCompoundDrawables">
+
+            <ImageView
+                android:src="@drawable/ic_phone_disabled"
+                android:contentDescription="@null"
+                style="@style/CallForwardingConfirmationDialogGuidelineIcon" />
+
+            <TextView
+                android:text="@string/call_forwarding_confirmation_dialog_guideline_2_text"
+                style="@style/CallForwardingConfirmationDialogGuidelineText" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</ScrollView>

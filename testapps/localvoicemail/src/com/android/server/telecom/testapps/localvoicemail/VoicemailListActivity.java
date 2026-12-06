@@ -16,9 +16,12 @@ package com.android.server.telecom.testapps.localvoicemail;
  * limitations under the License
  */
 
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -51,6 +54,14 @@ public class VoicemailListActivity extends AppCompatActivity {
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         mAdapter = new VoicemailAdapter(mVoicemailFiles);
         mRecyclerView.setAdapter(mAdapter);
+
+        findViewById(R.id.toggle_localvoicemailservice).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        toggleServiceEnabledState();
+                    }
+                });
     }
 
     @java.lang.Override
@@ -88,5 +99,20 @@ public class VoicemailListActivity extends AppCompatActivity {
         }
 
         mAdapter.notifyDataSetChanged();
+    }
+
+    private void toggleServiceEnabledState() {
+        ComponentName serviceComponent = new ComponentName(
+                TestLocalVoicemailService.class.getPackage().getName(),
+                TestLocalVoicemailService.class.getName());
+        boolean isEnabled = getPackageManager().getComponentEnabledSetting(serviceComponent)
+                == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        getPackageManager().setComponentEnabledSetting(serviceComponent,
+                isEnabled ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP);
+        isEnabled = getPackageManager().getComponentEnabledSetting(serviceComponent)
+                == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        Toast.makeText(this, "Is LVM Service enabled? " + isEnabled, Toast.LENGTH_LONG).show();
     }
 }

@@ -64,6 +64,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Binder;
@@ -89,6 +90,7 @@ import java.util.Arrays;
 import com.android.server.telecom.LocalVoicemailController;
 import com.android.internal.telecom.ICallEventCallback;
 import com.android.internal.telecom.ITelecomService;
+import com.android.modules.utils.ParceledListSlice;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAudioManager;
@@ -126,6 +128,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatcher;
 import org.mockito.Mock;
 
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
@@ -141,29 +147,17 @@ import java.util.function.IntConsumer;
 @RunWith(JUnit4.class)
 public class TelecomServiceImplTest extends TelecomTestCase {
 
+    @org.junit.ClassRule
+    public static final SetFlagsRule.ClassRule mClassRule = new SetFlagsRule.ClassRule();
+
+    @org.junit.Rule
+    public final SetFlagsRule mSetFlagsRule = mClassRule.createSetFlagsRule();
+
     private static final String CALLING_PACKAGE = TelecomServiceImplTest.class.getPackageName();
     private static final String TEST_NAME = "Alan Turing";
     private static final Uri TEST_URI = Uri.fromParts("tel", "abc", "123");
     public static final String TEST_PACKAGE = "com.test";
     public static final String PACKAGE_NAME = "test";
-
-    public static class CallIntentProcessAdapterFake implements CallIntentProcessor.Adapter {
-        @Override
-        public void processOutgoingCallIntent(Context context, CallsManager callsManager,
-                Intent intent, String callingPackage, FeatureFlags flags) {
-
-        }
-
-        @Override
-        public void processIncomingCallIntent(CallsManager callsManager, Intent intent) {
-
-        }
-
-        @Override
-        public void processUnknownCallIntent(CallsManager callsManager, Intent intent) {
-
-        }
-    }
 
     public static class SubscriptionManagerAdapterFake
             implements TelecomServiceImpl.SubscriptionManagerAdapter {
@@ -192,8 +186,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
     @Mock private CallsManager mFakeCallsManager;
     @Mock private PhoneAccountRegistrar mFakePhoneAccountRegistrar;
     @Mock private TelecomManager mTelecomManager;
-    private CallIntentProcessor.Adapter mCallIntentProcessorAdapter =
-            spy(new CallIntentProcessAdapterFake());
+    @Mock private CallIntentProcessor mCallIntentProcessor;
     @Mock private DefaultDialerCache mDefaultDialerCache;
     private IntConsumer mDefaultDialerObserver;
     private TelecomServiceImpl.SubscriptionManagerAdapter mSubscriptionManagerAdapter =
@@ -288,7 +281,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 mContext,
                 mFakeCallsManager,
                 mFakePhoneAccountRegistrar,
-                mCallIntentProcessorAdapter,
+                mCallIntentProcessor,
                 new UserCallIntentProcessorFactory() {
                     @Override
                     public UserCallIntentProcessor create(Context context, UserHandle userHandle) {
@@ -511,7 +504,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
                 eq(TEL_PA_HANDLE_CURRENT), any(UserHandle.class));
 
-        mTSIBinder.addCall(mOutgoingCallAttributes, mICallEventCallback, "1", CALLING_PACKAGE);
+        mTSIBinder.addCall(mOutgoingCallAttributes, mICallEventCallback, "1", PACKAGE_NAME);
 
         // THEN
         verify(mTransactionManager, times(1))
@@ -539,7 +532,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 any(CallAttributes.class), any(Bundle.class), any(String.class)))
                 .thenReturn(CompletableFuture.completedFuture(mIncomingCallTransaction));
 
-        mTSIBinder.addCall(mIncomingCallAttributes, mICallEventCallback, "1", CALLING_PACKAGE);
+        mTSIBinder.addCall(mIncomingCallAttributes, mICallEventCallback, "1", PACKAGE_NAME);
 
         // THEN
         verify(mTransactionManager, times(1))
@@ -568,6 +561,35 @@ public class TelecomServiceImplTest extends TelecomTestCase {
             mTSIBinder.addCall(attributes, mICallEventCallback, "1", CALLING_PACKAGE);
             fail("should have thrown IllegalArgumentException");
         } catch (IllegalArgumentException e) {
+            // pass
+        }
+    }
+
+    @Test
+    public void testAddCallWithSecurityExceptionForSpoofedPackage() throws RemoteException {
+        // GIVEN
+        CallAttributes attributes = new CallAttributes.Builder(TEL_PA_HANDLE_CURRENT,
+                CallAttributes.DIRECTION_OUTGOING, TEST_NAME, TEST_URI).build();
+        PhoneAccount phoneAccount = makeMultiUserPhoneAccount(TEL_PA_HANDLE_CURRENT).build();
+        phoneAccount.setIsEnabled(true);
+
+        // WHEN
+        when(mFakePhoneAccountRegistrar.getPhoneAccountUnchecked(TEL_PA_HANDLE_CURRENT)).thenReturn(
+                phoneAccount);
+
+        doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
+                eq(TEL_PA_HANDLE_CURRENT), any(UserHandle.class));
+
+        // Let AppOpsManager throw SecurityException when checkPackage is called
+        // to simulate a mismatched PhoneAccountHandle package and calling UID.
+        doThrow(new SecurityException()).when(mAppOpsManager).checkPackage(anyInt(),
+                eq(TEL_PA_HANDLE_CURRENT.getComponentName().getPackageName()));
+
+        // THEN
+        try {
+            mTSIBinder.addCall(attributes, mICallEventCallback, "1", CALLING_PACKAGE);
+            fail("should have thrown SecurityException");
+        } catch (SecurityException e) {
             // pass
         }
     }
@@ -827,6 +849,103 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testGetPhoneAccountCleansesIcon() throws Exception {
+        // GIVEN
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "packageName", "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .setGroupId("testGroupId")
+                .build();
+        doReturn(phoneAccount).when(mFakePhoneAccountRegistrar).getPhoneAccount(
+                eq(phHandle), any(UserHandle.class), anyBoolean());
+        doNothing().when(mAppOpsManager).checkPackage(anyInt(), anyString());
+
+        // Grant UI_ACCESS
+        doReturn(PackageManager.PERMISSION_GRANTED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingPermission(anyString());
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        // WHEN
+        PhoneAccount result = mTSIBinder.getPhoneAccount(phHandle, "packageName");
+
+        // THEN
+        assertNull(result.getIcon());
+        assertEquals("testGroupId", result.getGroupId());
+    }
+
+    @SmallTest
+    @Test
+    public void testGetPhoneAccount_CrossUser_WithPermission() throws Exception {
+        // Mock UI access and modify phone state to avoid MockContext UnsupportedOperationException
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+
+        // Setup a PhoneAccount registered to a strictly different user
+        UserHandle callingUser = Binder.getCallingUserHandle();
+        UserHandle differentUser = new UserHandle(callingUser.getIdentifier() + 1);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(
+                new ComponentName("com.test", "TestClass"), "id", differentUser);
+        PhoneAccount targetAccount = new PhoneAccount.Builder(targetHandle, "Test").build();
+
+        // Grant the INTERACT_ACROSS_USERS permission
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.INTERACT_ACROSS_USERS);
+
+        // Mock the registrar to successfully return the account when queried for the different user
+        doReturn(targetAccount).when(mFakePhoneAccountRegistrar)
+                .getPhoneAccount(eq(targetHandle), eq(differentUser), eq(true));
+
+        // Call the method under test
+        PhoneAccount result = mTSIBinder.getPhoneAccount(targetHandle, mContext.getPackageName());
+
+        // Verify the registrar was queried with the different user's handle
+        assertEquals(targetAccount, result);
+        verify(mFakePhoneAccountRegistrar).getPhoneAccount(eq(targetHandle), eq(differentUser),
+                eq(true));
+    }
+
+    @SmallTest
+    @Test
+    public void testGetPhoneAccount_CrossUser_WithoutPermission() throws Exception {
+        // Mock UI access and modify phone state to avoid MockContext UnsupportedOperationException
+        doReturn(PackageManager.PERMISSION_DENIED).when(mContext)
+                .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+
+        // Setup a PhoneAccount registered to a strictly different user
+        UserHandle callingUser = Binder.getCallingUserHandle();
+        UserHandle differentUser = new UserHandle(callingUser.getIdentifier() + 1);
+        PhoneAccountHandle targetHandle = new PhoneAccountHandle(
+                new ComponentName("com.test", "TestClass"), "id", differentUser);
+
+        // Deny the INTERACT_ACROSS_USERS permission
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.INTERACT_ACROSS_USERS);
+
+        // Call the method under test
+        mTSIBinder.getPhoneAccount(targetHandle, mContext.getPackageName());
+
+        // Verify the registrar was NOT queried with the different user's handle
+        verify(mFakePhoneAccountRegistrar, never())
+                .getPhoneAccount(eq(targetHandle), eq(differentUser), eq(true));
+
+        // Verify it safely fell back to querying the calling user's handle instead
+        verify(mFakePhoneAccountRegistrar)
+                .getPhoneAccount(eq(targetHandle), eq(callingUser), eq(true));
+    }
+
+    @SmallTest
+    @Test
     public void testGetPhoneAccount_Granted() throws Exception {
         doReturn(PackageManager.PERMISSION_GRANTED).when(mContext)
                 .checkCallingOrSelfPermission(TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
@@ -864,6 +983,80 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
         assertThrows(SecurityException.class,
                 () -> mTSIBinder.getAllPhoneAccountsCount());
+    }
+
+    @SmallTest
+    @Test
+    public void testGetRegisteredPhoneAccountsCleansesIcon() throws RemoteException {
+        String packageNameToUse = "com.android.officialpackage";
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                packageNameToUse, "cs"), "test", Binder.getCallingUserHandle());
+        // Note: we use a TYPE_URI icon here to test cleansing, even though registration
+        // would now reject it. This covers already-registered accounts.
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .build();
+
+        when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(), anyString(),
+                anyBoolean(), any(), anyBoolean(), anyBoolean()))
+                .thenReturn(List.of(phoneAccount));
+
+        // Deny MODIFY_PHONE_STATE to trigger cleansing
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        // Deny UI_ACCESS
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
+        ParceledListSlice<PhoneAccount> result = mTSIBinder.getRegisteredPhoneAccounts(
+                CALLING_PACKAGE, null);
+
+        assertEquals(1, result.getList().size());
+        assertNull(result.getList().get(0).getIcon());
+    }
+
+    @SmallTest
+    @Test
+    public void testGetRegisteredPhoneAccountsCleansesIconWithPermission() throws RemoteException {
+        String packageNameToUse = "com.android.officialpackage";
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                packageNameToUse, "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .setGroupId("testGroupId")
+                .build();
+
+        when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(), anyString(),
+                anyBoolean(), any(), anyBoolean(), anyBoolean()))
+                .thenReturn(List.of(phoneAccount));
+
+        // Grant MODIFY_PHONE_STATE to skip cleansing
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        // Deny UI_ACCESS
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
+        ParceledListSlice<PhoneAccount> result = mTSIBinder.getRegisteredPhoneAccounts(
+                CALLING_PACKAGE, null);
+
+        assertEquals(1, result.getList().size());
+        assertNull(result.getList().get(0).getIcon());
+        assertEquals("testGroupId", result.getList().get(0).getGroupId());
     }
 
     @SmallTest
@@ -947,6 +1140,39 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
 
         registerPhoneAccountTestHelper(phoneAccount, true);
+    }
+
+    @SmallTest
+    @Test
+    public void testRegisterPhoneAccountWithUriIcon() throws RemoteException {
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "package", "cs"), "test", Binder.getCallingUserHandle());
+        Icon uriIcon = Icon.createWithContentUri("content://com.android.contacts/display_photo/1");
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(uriIcon)
+                .build();
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.registerPhoneAccount(phoneAccount, CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testRegisterPhoneAccountWithBitmapIcon() throws RemoteException {
+        PhoneAccountHandle phHandle = new PhoneAccountHandle(new ComponentName(
+                "package", "cs"), "test", Binder.getCallingUserHandle());
+        Icon bitmapIcon = Icon.createWithBitmap(
+                Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));
+        PhoneAccount phoneAccount = makePhoneAccount(phHandle)
+                .setIcon(bitmapIcon)
+                .build();
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+
+        mTSIBinder.registerPhoneAccount(phoneAccount, CALLING_PACKAGE);
+        verify(mFakePhoneAccountRegistrar).registerPhoneAccount(phoneAccount);
     }
 
     @SmallTest
@@ -1210,8 +1436,8 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         String currentUserUri = "content://" + callingUserId + "@media/external/images/media/";
         icon = Icon.createWithContentUri(currentUserUri);
         phoneAccount = makePhoneAccount(phHandle).setIcon(icon).build();
-        // This should succeed.
-        registerPhoneAccountTestHelper(phoneAccount, true);
+        // This should fail; security exception will be thrown.
+        registerPhoneAccountTestHelper(phoneAccount, false);
     }
 
     @SmallTest
@@ -1365,8 +1591,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         }
 
         // Verify that neither of these attempts got through
-        verify(mCallIntentProcessorAdapter, never())
-                .processIncomingCallIntent(any(CallsManager.class), any(Intent.class));
+        verify(mCallIntentProcessor, never()).processIncomingCallIntent(any(Intent.class));
     }
 
     @SmallTest
@@ -1403,8 +1628,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         }
 
         // Verify that neither of these attempts got through
-        verify(mCallIntentProcessorAdapter, never())
-                .processIncomingCallIntent(any(CallsManager.class), any(Intent.class));
+        verify(mCallIntentProcessor, never()).processIncomingCallIntent(any(Intent.class));
     }
 
     private void addCallTestHelper(String expectedAction, String extraCallKey,
@@ -1412,11 +1636,9 @@ public class TelecomServiceImplTest extends TelecomTestCase {
             boolean isUnknown) {
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         if (isUnknown) {
-            verify(mCallIntentProcessorAdapter).processUnknownCallIntent(any(CallsManager.class),
-                    intentCaptor.capture());
+            verify(mCallIntentProcessor).processUnknownCallIntent(intentCaptor.capture());
         } else {
-            verify(mCallIntentProcessorAdapter).processIncomingCallIntent(any(CallsManager.class),
-                    intentCaptor.capture());
+            verify(mCallIntentProcessor).processIncomingCallIntent(intentCaptor.capture());
         }
         Intent capturedIntent = intentCaptor.getValue();
         assertEquals(expectedAction, capturedIntent.getAction());
@@ -1916,6 +2138,22 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         assertEquals(Intent.ACTION_CALL, capturedIntent.getAction());
         assertEquals(handle, capturedIntent.getData());
         assertFalse(capturedIntent.hasExtra(TelecomServiceImpl.EXTRA_TRAMPOLINE_CALLING_PACKAGE));
+        assertTrue(capturedIntent.getBooleanExtra(
+                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false));
+    }
+
+    @SmallTest
+    @Test
+    public void testHandleCallIntent_setsStartedByCallIntent() throws Exception {
+        Intent intent = new Intent(Intent.ACTION_CALL, Uri.parse("tel:6505551234"));
+        doNothing().when(mContext).enforceCallingOrSelfPermission(anyString(), anyString());
+
+        mTSIBinder.handleCallIntent(intent, "com.calling.package");
+
+        assertTrue(intent.getBooleanExtra(
+                CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, false));
+        verify(mCallIntentProcessor).processOutgoingCallIntent(
+                eq(intent), eq("com.calling.package"));
     }
 
     /**
@@ -2380,6 +2618,64 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    public void testEndCall_AssociatedUserMismatch_NoCrossUserPermission() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(USER_HANDLE_16);
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Deny cross-user permission
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        // Verifies that endCall returns false when user mismatch occurs without
+        // cross-user permission
+        assertFalse(mTSIBinder.endCall(TEST_PACKAGE));
+
+        // Verifies that the call is not disconnected or rejected
+        verify(mFakeCallsManager, never()).disconnectCall(any());
+        verify(mFakeCallsManager, never()).rejectCall(any(), anyBoolean(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testEndCall_AssociatedUserMismatch_WithCrossUserPermission() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(USER_HANDLE_16);
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Grant cross-user permission
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        // Verifies that endCall succeeds when user mismatch occurs but cross-user
+        // permission is granted
+        assertTrue(mTSIBinder.endCall(TEST_PACKAGE));
+
+        verify(mFakeCallsManager).disconnectCall(eq(call));
+    }
+
+    @SmallTest
+    @Test
+    public void testEndCall_AssociatedUserMatches() throws Exception {
+        Call call = mock(Call.class);
+        when(call.getState()).thenReturn(CallState.ACTIVE);
+        when(call.getAssociatedUser()).thenReturn(Binder.getCallingUserHandle());
+        when(mFakeCallsManager.getForegroundCall()).thenReturn(call);
+
+        // Deny cross-user permission to ensure it passes solely based on user match
+        when(mContext.checkCallingOrSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        // Verifies that endCall succeeds when the associated user matches the calling user
+        assertTrue(mTSIBinder.endCall(TEST_PACKAGE));
+
+        verify(mFakeCallsManager).disconnectCall(eq(call));
+    }
+
+    @SmallTest
+    @Test
     public void testAcceptRingingCall() throws Exception {
         Call call = mock(Call.class);
         when(mFakeCallsManager.getFirstCallWithState(anyInt(), anyInt())).thenReturn(call);
@@ -2840,6 +3136,17 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 makePhoneAccount(TEL_PA_HANDLE_16).build(),
                 makePhoneAccount(SIP_PA_HANDLE_17).build());
 
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mContext).checkCallingOrSelfPermission(MODIFY_PHONE_STATE);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(
+                        TelecomManager.PERMISSION_TELECOM_UI_ACCESS);
+
         when(mFakePhoneAccountRegistrar.getPhoneAccounts(anyInt(), anyInt(), any(),
                 anyString(), anyBoolean(), any(UserHandle.class), anyBoolean(), anyBoolean()))
                 .thenReturn(phoneAccountList);
@@ -2954,6 +3261,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
 
     @SmallTest
     @Test
+    @DisableFlags(com.android.internal.telecom.flags.Flags.FLAG_OBTAIN_DEFAULT_ACCT_HANDLE_PIN_MMI)
     public void testHandlePinMmi() throws RemoteException {
         // GIVEN
         String dialString = "1234";
@@ -2966,6 +3274,32 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         // THEN
         assertTrue(result);
         verify(mockTelephonyManager).handlePinMmi(dialString);
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags.FLAG_OBTAIN_DEFAULT_ACCT_HANDLE_PIN_MMI)
+    public void testHandlePinMmi_withObtainDefaultAcctHandlePinMmi() throws RemoteException {
+        // GIVEN
+        String dialString = "1234";
+        int subId = 123;
+        TelephonyManager mockTelephonyManager = mComponentContextFixture.getTelephonyManager();
+        when(mFakePhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(
+                eq(PhoneAccount.SCHEME_TEL), eq(Binder.getCallingUserHandle())))
+                .thenReturn(TEL_PA_HANDLE_CURRENT);
+        when(mFakePhoneAccountRegistrar.getSubscriptionIdForPhoneAccount(TEL_PA_HANDLE_CURRENT))
+                .thenReturn(subId);
+        when(mockTelephonyManager.handlePinMmi(eq(dialString))).thenReturn(true);
+
+        // WHEN
+        boolean result = mTSIBinder.handlePinMmi(dialString, CALLING_PACKAGE);
+
+        // THEN
+        assertTrue(result);
+        verify(mockTelephonyManager).handlePinMmi(dialString);
+        verify(mFakePhoneAccountRegistrar).getOutgoingPhoneAccountForScheme(
+                eq(PhoneAccount.SCHEME_TEL), eq(Binder.getCallingUserHandle()));
+        verify(mFakePhoneAccountRegistrar).getSubscriptionIdForPhoneAccount(TEL_PA_HANDLE_CURRENT);
     }
 
     @SmallTest
@@ -3056,7 +3390,7 @@ public class TelecomServiceImplTest extends TelecomTestCase {
                 mock(LocalVoicemailController.class);
         when(mFakeCallsManager.getLocalVoicemailController())
                 .thenReturn(mockLocalVoicemailController);
-        when(mockLocalVoicemailController.getActiveLocalVoicemailService())
+        when(mockLocalVoicemailController.getActiveLocalVoicemailService(any(UserHandle.class)))
                 .thenReturn("pkg/cls");
         doReturn(PackageManager.PERMISSION_GRANTED).when(mContext).checkCallingOrSelfPermission(
                 eq(Manifest.permission.READ_PRIVILEGED_PHONE_STATE));
@@ -3091,6 +3425,10 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         // GIVEN
         doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
                 eq(Manifest.permission.INTERACT_ACROSS_USERS), nullable(String.class));
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingPermission(anyString());
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mContext).checkCallingOrSelfPermission(anyString());
 
         // WHEN
         mTSIBinder.getRegisteredPhoneAccounts(CALLING_PACKAGE, null);
@@ -3136,5 +3474,87 @@ public class TelecomServiceImplTest extends TelecomTestCase {
         // WHEN / THEN
         assertThrows(SecurityException.class,
                 () -> mTSIBinder.setTestPhoneAcctSuggestionComponent("pkg/cls", UserHandle.of(0)));
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceAvailable() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+
+        assertTrue(mTSIBinder.isOemCallScreeningServiceAvailable(CALLING_PACKAGE));
+        verify(mFakeCallsManager).isOemCallScreeningServiceAvailable();
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceAvailable_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(READ_PRIVILEGED_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceAvailable(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+        com.android.server.telecom.OemCallScreeningSettings mockSettings =
+                mock(com.android.server.telecom.OemCallScreeningSettings.class);
+        when(mFakeCallsManager.getOemCallScreeningSettings()).thenReturn(mockSettings);
+        when(mockSettings.isOemCallScreeningServiceEnabled()).thenReturn(true);
+
+        assertTrue(mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+        verify(mockSettings).isOemCallScreeningServiceEnabled();
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled_NotAvailable() {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(false);
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testIsOemCallScreeningServiceEnabled_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(READ_PRIVILEGED_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.isOemCallScreeningServiceEnabled(CALLING_PACKAGE));
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled() throws RemoteException {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(true);
+        com.android.server.telecom.OemCallScreeningSettings mockSettings =
+                mock(com.android.server.telecom.OemCallScreeningSettings.class);
+        when(mFakeCallsManager.getOemCallScreeningSettings()).thenReturn(mockSettings);
+
+        mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false);
+        verify(mockSettings).setOemCallScreeningServiceEnabled(false);
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled_NotAvailable() {
+        when(mFakeCallsManager.isOemCallScreeningServiceAvailable()).thenReturn(false);
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false));
+    }
+
+    @SmallTest
+    @Test
+    public void testSetOemCallScreeningServiceEnabled_NoPermission() {
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(MODIFY_PHONE_STATE), nullable(String.class));
+
+        assertThrows(SecurityException.class,
+                () -> mTSIBinder.setOemCallScreeningServiceEnabled(CALLING_PACKAGE, false));
     }
 }

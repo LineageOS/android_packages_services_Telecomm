@@ -223,7 +223,7 @@ public class CallsManagerCallSequencingAdapter {
                 removedCall.getLastCallStateBeforeDisconnect());
         boolean shouldAutoUnholdFgCall =
                 !com.android.internal.telecom.flags.Flags.preventAutoUnholdIfUserHeld()
-                        || foregroundCall.isHeldDueToNewCall();
+                        || (foregroundCall != null && foregroundCall.isHeldDueToNewCall());
         if (isLocallyDisconnecting) {
             // Auto-unhold the foreground call due to a locally disconnected call, except if the
             // call which was disconnected is a member of a conference (don't want to auto

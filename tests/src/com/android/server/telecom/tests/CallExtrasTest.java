@@ -19,18 +19,21 @@ package com.android.server.telecom.tests;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.telecom.Call;
 import android.telecom.Conference;
 import android.telecom.Connection;
+import android.telecom.ConnectionRequest;
 import android.telecom.InCallService;
 import android.telecom.ParcelableCall;
 
 import androidx.test.filters.FlakyTest;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
+import androidx.test.filters.SmallTest;
 
 import org.junit.After;
 import org.junit.Before;
@@ -40,6 +43,7 @@ import org.junit.runners.JUnit4;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 
 /**
  * Tests the {@link Connection} and {@link Call} extras functionality.
@@ -453,6 +457,7 @@ public class CallExtrasTest extends TelecomSystemTest {
         ParcelableCall call = makeConferenceCall(null, null);
         String conferenceId = call.getId();
         Conference conference = mConnectionServiceFixtureA.mLatestConference;
+        mConnectionServiceFixtureA.waitForExtras();
 
         Bundle someExtras = new Bundle();
         someExtras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
@@ -479,5 +484,204 @@ public class CallExtrasTest extends TelecomSystemTest {
         mConnectionServiceFixtureA.waitForExtras();
         conferenceExtras = conference.getExtras();
         assertFalse(conferenceExtras.containsKey(EXTRA_KEY_STR));
+    }
+
+    /**
+     * Tests that EXTRA_TELEMETRY_ID sent from Telecom is intercepted to populate telemetryId
+     * and stripped from Connection extras.
+     */
+    @MediumTest
+    @Test
+    public void testConnectionTelemetryIdStrippedFromExtras() throws Exception {
+        IdPair ids = startAndMakeActiveIncomingCall("650-555-1212",
+                mPhoneAccountA0.getAccountHandle(), mConnectionServiceFixtureA);
+
+        Connection connection = mConnectionServiceFixtureA.mLatestConnection;
+        assertNotNull(connection);
+        int initialTelemetryId = connection.getTelemetryId();
+        assertTrue(initialTelemetryId >= 0);
+
+        Bundle extras = new Bundle();
+        extras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
+        extras.putInt(Connection.EXTRA_TELEMETRY_ID, 777);
+
+        mInCallServiceFixtureX.mInCallAdapter.putExtras(ids.mCallId, extras);
+        mConnectionServiceFixtureA.waitForExtras();
+
+        // TelemetryId is immutable once set, so it remains the initialTelemetryId
+        assertEquals(initialTelemetryId, connection.getTelemetryId());
+        Bundle connectionExtras = connection.getExtras();
+        assertNotNull(connectionExtras);
+        assertTrue(connectionExtras.containsKey(EXTRA_KEY_STR));
+        assertEquals(initialTelemetryId, connectionExtras.getInt(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that EXTRA_TELEMETRY_ID sent from Telecom is intercepted to populate telemetryId
+     * and stripped from Conference extras.
+     */
+    @LargeTest
+    @Test
+    public void testConferenceTelemetryIdStrippedFromExtras() throws Exception {
+        ParcelableCall call = makeConferenceCall(null, null);
+        String conferenceId = call.getId();
+        Conference conference = mConnectionServiceFixtureA.mLatestConference;
+        mConnectionServiceFixtureA.waitForExtras();
+
+        int initialTelemetryId = conference.getTelemetryId();
+        assertTrue(initialTelemetryId >= 0);
+
+        Bundle extras = new Bundle();
+        extras.putString(EXTRA_KEY_STR, EXTRA_VALUE_STR);
+        extras.putInt(Connection.EXTRA_TELEMETRY_ID, 888);
+
+        mInCallServiceFixtureX.mInCallAdapter.putExtras(conferenceId, extras);
+        mConnectionServiceFixtureA.waitForExtras();
+
+        // TelemetryId is immutable once set, so it remains the initialTelemetryId
+        assertEquals(initialTelemetryId, conference.getTelemetryId());
+        Bundle conferenceExtras = conference.getExtras();
+        assertNotNull(conferenceExtras);
+        assertTrue(conferenceExtras.containsKey(EXTRA_KEY_STR));
+        assertEquals(initialTelemetryId, conferenceExtras.getInt(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that Connection.getExtras() returns EXTRA_TELEMETRY_ID when telemetryId is set,
+     * and does not return it when telemetryId is -1.
+     */
+    @SmallTest
+    @Test
+    public void testConnectionGetExtrasWithTelemetryId() {
+        Connection connection = new Connection() {};
+        // Initially telemetryId is -1 and extras is null
+        assertNull(connection.getExtras());
+        assertEquals(-1, connection.getTelemetryId());
+
+        // When telemetry extra is set
+        Bundle telemetryExtras = new Bundle();
+        telemetryExtras.putInt(Connection.EXTRA_TELEMETRY_ID, 101);
+        connection.setExtras(telemetryExtras);
+        Bundle extras = connection.getExtras();
+        assertNotNull(extras);
+        assertEquals(101, connection.getTelemetryId());
+        assertEquals(101, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+
+        // When additional extras are present
+        Bundle existingExtras = new Bundle();
+        existingExtras.putString("foo", "bar");
+        existingExtras.putInt(Connection.EXTRA_TELEMETRY_ID, 101);
+        connection.setExtras(existingExtras);
+        extras = connection.getExtras();
+        assertNotNull(extras);
+        assertEquals("bar", extras.getString("foo"));
+        assertEquals(101, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that Conference.getExtras() returns EXTRA_TELEMETRY_ID when telemetryId is set,
+     * and does not return it when telemetryId is -1.
+     */
+    @SmallTest
+    @Test
+    public void testConferenceGetExtrasWithTelemetryId() {
+        Conference conference = new Conference(null) {};
+        // Initially telemetryId is -1 and extras is null
+        assertNull(conference.getExtras());
+        assertEquals(-1, conference.getTelemetryId());
+
+        // Set telemetryId
+        conference.setTelemetryId(202);
+        Bundle extras = conference.getExtras();
+        assertNotNull(extras);
+        assertEquals(202, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+
+        // When existing extras are present
+        Bundle existingExtras = new Bundle();
+        existingExtras.putString("baz", "qux");
+        conference.setExtras(existingExtras);
+        extras = conference.getExtras();
+        assertNotNull(extras);
+        assertEquals("qux", extras.getString("baz"));
+        assertEquals(202, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that Call.Details.getExtras() returns EXTRA_TELEMETRY_ID when telemetryId is set.
+     */
+    @SmallTest
+    @Test
+    public void testCallDetailsGetExtrasWithTelemetryId() {
+        ParcelableCall parcelableCallWithoutTelemetryId =
+                new ParcelableCall.ParcelableCallBuilder()
+                        .setId("call1")
+                        .setConferenceableCallIds(Collections.emptyList())
+                        .setTelemetryId(-1)
+                        .createParcelableCall();
+        Call.Details detailsWithoutTelemetryId =
+                Call.Details.createFromParcelableCall(parcelableCallWithoutTelemetryId);
+        assertNull(detailsWithoutTelemetryId.getExtras());
+
+        ParcelableCall parcelableCallWithTelemetryId =
+                new ParcelableCall.ParcelableCallBuilder()
+                        .setId("call2")
+                        .setConferenceableCallIds(Collections.emptyList())
+                        .setTelemetryId(303)
+                        .createParcelableCall();
+        Call.Details detailsWithTelemetryId =
+                Call.Details.createFromParcelableCall(parcelableCallWithTelemetryId);
+        Bundle extras = detailsWithTelemetryId.getExtras();
+        assertNotNull(extras);
+        assertEquals(303, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+
+        Bundle existingExtras = new Bundle();
+        existingExtras.putString("key1", "val1");
+        ParcelableCall parcelableCallWithExistingExtras =
+                new ParcelableCall.ParcelableCallBuilder()
+                        .setId("call3")
+                        .setConferenceableCallIds(Collections.emptyList())
+                        .setExtras(existingExtras)
+                        .setTelemetryId(303)
+                        .createParcelableCall();
+        Call.Details detailsWithExistingExtras =
+                Call.Details.createFromParcelableCall(parcelableCallWithExistingExtras);
+        Bundle extrasWithExisting = detailsWithExistingExtras.getExtras();
+        assertNotNull(extrasWithExisting);
+        assertEquals("val1", extrasWithExisting.getString("key1"));
+        assertEquals(303, extrasWithExisting.getInt(Connection.EXTRA_TELEMETRY_ID));
+    }
+
+    /**
+     * Tests that ConnectionRequest.getExtras() returns EXTRA_TELEMETRY_ID when telemetryId is set.
+     */
+    @SmallTest
+    @Test
+    public void testConnectionRequestGetExtrasWithTelemetryId() {
+        ConnectionRequest requestWithoutTelemetryId = new ConnectionRequest.Builder()
+                .setTelemetryId(-1)
+                .build();
+        assertNull(requestWithoutTelemetryId.getExtras());
+
+        ConnectionRequest requestWithTelemetryId = new ConnectionRequest.Builder()
+                .setTelemetryId(404)
+                .build();
+        Bundle extras = requestWithTelemetryId.getExtras();
+        assertNotNull(extras);
+        assertEquals(404, extras.getInt(Connection.EXTRA_TELEMETRY_ID));
+
+        Bundle existingExtras = new Bundle();
+        existingExtras.putString("k1", "v1");
+        ConnectionRequest requestWithExistingExtras = new ConnectionRequest.Builder()
+                .setExtras(existingExtras)
+                .setTelemetryId(404)
+                .build();
+        Bundle extrasWithExisting = requestWithExistingExtras.getExtras();
+        assertNotNull(extrasWithExisting);
+        assertEquals("v1", extrasWithExisting.getString("k1"));
+        assertEquals(404, extrasWithExisting.getInt(Connection.EXTRA_TELEMETRY_ID));
+
+        // Test mutating extras returned by getExtras() is preserved
+        extrasWithExisting.putString("k2", "v2");
+        assertEquals("v2", requestWithExistingExtras.getExtras().getString("k2"));
     }
 }

@@ -17,9 +17,6 @@
 package com.android.server.telecom;
 
 import android.Manifest;
-import android.app.Activity;
-import android.app.BroadcastOptions;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -36,6 +33,7 @@ import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.callredirection.CallRedirectionProcessor;
 
@@ -55,7 +53,7 @@ import com.android.server.telecom.callredirection.CallRedirectionProcessor;
  * Calls to emergency numbers are still broadcast for informative purposes. The call is placed
  * prior to sending ACTION_NEW_OUTGOING_CALL and cannot be redirected nor prevented.
  */
-@VisibleForTesting
+@VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
 public class NewOutgoingCallIntentBroadcaster {
     /**
      * Legacy string constants used to retrieve gateway provider extras from intents. These still
@@ -72,7 +70,6 @@ public class NewOutgoingCallIntentBroadcaster {
     private final Intent mIntent;
     private final Context mContext;
     private final PhoneNumberUtilsAdapter mPhoneNumberUtilsAdapter;
-    private final TelecomSystem.SyncRoot mLock;
     private final DefaultDialerCache mDefaultDialerCache;
     private final MmiUtils mMmiUtils;
     private final FeatureFlags mFeatureFlags;
@@ -91,12 +88,14 @@ public class NewOutgoingCallIntentBroadcaster {
         public boolean sendBroadcast = true;
         // True for requesting call redirection, false for not requesting it.
         public boolean requestRedirection = true;
+        // True for call forwarding USSD codes.
+        public boolean showCallForwardingConfirmationDialog = false;
         public int disconnectCause = DisconnectCause.NOT_DISCONNECTED;
         String number;
         Uri callingAddress;
     }
 
-    @VisibleForTesting
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     public NewOutgoingCallIntentBroadcaster(Context context, CallsManager callsManager,
             Intent intent, PhoneNumberUtilsAdapter phoneNumberUtilsAdapter,
             boolean isDefaultPhoneApp, DefaultDialerCache defaultDialerCache, MmiUtils mmiUtils,
@@ -106,7 +105,6 @@ public class NewOutgoingCallIntentBroadcaster {
         mIntent = intent;
         mPhoneNumberUtilsAdapter = phoneNumberUtilsAdapter;
         mIsDefaultOrSystemPhoneApp = isDefaultPhoneApp;
-        mLock = mCallsManager.getLock();
         mDefaultDialerCache = defaultDialerCache;
         mMmiUtils = mmiUtils;
         mFeatureFlags = featureFlags;
@@ -125,7 +123,7 @@ public class NewOutgoingCallIntentBroadcaster {
      * @return {@link DisconnectCause#NOT_DISCONNECTED} if the call succeeded, and an appropriate
      *         {@link DisconnectCause} if the call did not, describing why it failed.
      */
-    @VisibleForTesting
+    @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     public CallDisposition evaluateCall() {
         CallDisposition result = new CallDisposition();
 
@@ -160,7 +158,7 @@ public class NewOutgoingCallIntentBroadcaster {
         }
 
         PhoneAccountHandle targetPhoneAccount = mIntent.getParcelableExtra(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE);
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class);
         boolean isSelfManaged = false;
         if (targetPhoneAccount != null) {
             PhoneAccount phoneAccount =
@@ -198,6 +196,7 @@ public class NewOutgoingCallIntentBroadcaster {
         intent.setAction(action);
 
         if (Intent.ACTION_CALL.equals(action)) {
+            Uri uri = Uri.fromParts(handle.getScheme(), number, null);
             if (isEmergencyNumber) {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this, "Cannot call potential emergency number %s with CALL Intent %s "
@@ -209,9 +208,7 @@ public class NewOutgoingCallIntentBroadcaster {
                     result.callImmediately = true;
                     result.requestRedirection = false;
                 }
-            } else if (mMmiUtils.isDangerousMmiOrVerticalCode(Uri.fromParts(
-                    handle.getScheme(),
-                    number, null))) {
+            } else if (mMmiUtils.isDangerousMmiOrVerticalCode(uri)) {
                 if (!mIsDefaultOrSystemPhoneApp) {
                     Log.w(this,
                             "Potentially dangerous MMI code %s with CALL Intent %s can only be "
@@ -221,6 +218,14 @@ public class NewOutgoingCallIntentBroadcaster {
                     launchSystemDialer(intent.getData());
                     result.disconnectCause = DisconnectCause.OUTGOING_CANCELED;
                     return result;
+                } else if (Flags.callForwardingConfirmationDialogEnabled()
+                        && MmiUtils.isCallForwardingMmiCode(uri)) {
+                    String mmiAction = MmiUtils.getMmiCodeAction(uri);
+                    if (!MmiUtils.ACTION_DEACTIVATE.equals(mmiAction)
+                            && !MmiUtils.ACTION_INTERROGATE.equals(mmiAction)
+                            && !MmiUtils.ACTION_ERASURE.equals(mmiAction)) {
+                        result.showCallForwardingConfirmationDialog = true;
+                    }
                 }
             }
         } else if (Intent.ACTION_CALL_EMERGENCY.equals(action)) {

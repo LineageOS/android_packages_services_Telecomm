@@ -202,6 +202,7 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
     public void onCreateConnectionFailed(Call call) {
         Log.i(this, "onCreateConnectionFailed: call=%s", call.toString());
         stopTrackingCall(call);
+        mMetricsController.getCallSessionStats().onCallEnd(call);
     }
 
     /**
@@ -219,6 +220,7 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
         if (mFeatureFlags.integratedCallLogs() && call.isTransactionalCall()) {
             mMetricsController.getEventStats().onCallEnd(call);
         }
+        mMetricsController.getCallSessionStats().onCallEnd(call);
     }
 
     /**
@@ -281,7 +283,9 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
     private void stopTrackingCall(Call call) {
         if (mScheduledFutureMap.containsKey(call)) {
             ScheduledFuture<?> existingTimeout = mScheduledFutureMap.get(call);
-            existingTimeout.cancel(false /* cancelIfRunning */);
+            if (existingTimeout != null) {
+                existingTimeout.cancel(false /* cancelIfRunning */);
+            }
             mScheduledFutureMap.remove(call);
         }
         if (mCallsPendingDestruction.contains(call)) {
@@ -313,7 +317,9 @@ public class CallAnomalyWatchdog extends CallsManagerListenerBase implements Cal
         // The call's state has changed, so we will remove any existing state cleanup tasks.
         if (mScheduledFutureMap.containsKey(call)) {
             ScheduledFuture<?> existingTimeout = mScheduledFutureMap.get(call);
-            existingTimeout.cancel(false /* cancelIfRunning */);
+            if (existingTimeout != null) {
+                existingTimeout.cancel(false /* cancelIfRunning */);
+            }
             mScheduledFutureMap.remove(call);
         }
 

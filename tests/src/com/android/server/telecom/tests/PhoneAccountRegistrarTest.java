@@ -57,10 +57,15 @@ import android.telecom.Log;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
+import android.telecom.flags.Flags;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.util.Xml;
+
+import com.android.modules.utils.BinaryXmlPullParser;
+import com.android.modules.utils.BinaryXmlSerializer;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.MediumTest;
@@ -204,6 +209,103 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 mContext, mTelephonyFeatureFlags, mFeatureFlags);
 
         assertPhoneAccountEquals(input, result);
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_InvalidBase64() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id0", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // Replace the valid icon base64 with a bad one to trigger fallback/error parsing logic
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon>Not Valid Base64!</icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_EmptyString() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id1", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon></icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_InvalidBitmap() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id2", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // "dGVzdA==" is "test" in base64, which is not a valid image/bitmap.
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "<icon>dGVzdA==</icon>");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountIconXmlParsing_MissingIconTag() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id3", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(createTestBitmapIcon(100, 100, Color.GREEN))
+                .build();
+        byte[] xmlData = toXml(input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        String xmlString = new String(xmlData);
+        // Completely remove the tag
+        xmlString = xmlString.replaceAll("<icon>[^<]+</icon>", "");
+
+        PhoneAccount result = fromXml(xmlString.getBytes(), PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getIcon());
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountNullIcon() throws Exception {
+        PhoneAccount input = makeQuickAccountBuilder("id4", 0, null)
+                .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                .setIcon(null)
+                .build();
+        PhoneAccount result = roundTripXml(this, input, PhoneAccountRegistrar.sPhoneAccountXml,
+                mContext, mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertPhoneAccountEquals(input, result);
+        assertNull(result.getIcon());
     }
 
     @MediumTest
@@ -465,6 +567,44 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
     @Test
     public void testSimCallManager() throws Exception {
         // TODO
+    }
+
+    @MediumTest
+    @Test
+    public void testGetSystemSimCallManagerComponent_noCarrierPrivilege_returnsNull()
+            throws Exception {
+        ComponentName simCallManagerComponent =
+                new ComponentName("com.carrier.app", "CarrierConnectionService");
+
+        // Set up CarrierConfig with the SIM call manager component
+        setSimCallManagerCarrierConfig(1, simCallManagerComponent);
+
+        // Mock checkCarrierPrivilegesForPackage to return NO ACCESS (0)
+        when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                simCallManagerComponent.getPackageName()))
+                .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_NO_ACCESS);
+
+        // Verify getSystemSimCallManagerComponent returns null since it lacks carrier privilege
+        assertNull(mRegistrar.getSystemSimCallManagerComponent(1));
+    }
+
+    @MediumTest
+    @Test
+    public void testGetSystemSimCallManagerComponent_hasCarrierPrivilege_returnsComponent()
+            throws Exception {
+        ComponentName simCallManagerComponent =
+                new ComponentName("com.carrier.app", "CarrierConnectionService");
+
+        // Set up CarrierConfig with the SIM call manager component
+        setSimCallManagerCarrierConfig(1, simCallManagerComponent);
+
+        // Mock checkCarrierPrivilegesForPackage to return HAS ACCESS (1)
+        when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                simCallManagerComponent.getPackageName()))
+                .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS);
+
+        // Verify getSystemSimCallManagerComponent returns the correct ComponentName
+        assertEquals(simCallManagerComponent, mRegistrar.getSystemSimCallManagerComponent(1));
     }
 
     @MediumTest
@@ -1923,9 +2063,11 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
         List<PhoneAccount> accountsAcrossUser = mRegistrar.getPhoneAccounts(0, 0,
                 null, null, false, USER_HANDLE_10, true, false);
 
-        // Return the account exactly matching the user if it exists
-        assertEquals(1, accountsForUser.size());
+        // Return the account exactly matching the user if it exists.
+        // Multi-user accounts are also considered a match.
+        assertEquals(2, accountsForUser.size());
         assertTrue(accountsForUser.contains(accountForWorkProfile));
+        assertTrue(accountsForUser.contains(accountForAll));
         // The accounts visible to the user without across user permission
         assertEquals(2, accountsVisibleUser.size());
         assertTrue(accountsVisibleUser.containsAll(accountsForUser));
@@ -2020,6 +2162,67 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 mTelephonyFeatureFlags, mFeatureFlags);
         assertPhoneAccountHandleEquals(input.phoneAccountHandle, result.phoneAccountHandle);
         assertEquals(input.timeout, result.timeout);
+    }
+
+    @Test
+    public void testEmptyAddress() {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount.Builder builder = makeBuilderWithBindCapabilities(handle)
+                .setAddress(Uri.parse(""));
+        try {
+            mRegistrar.registerPhoneAccount(builder.build());
+            fail("failed to throw IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // pass test
+        } finally {
+            mRegistrar.unregisterPhoneAccount(handle);
+        }
+    }
+
+    @Test
+    public void testEmptySubscriptionAddress() {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount.Builder builder = makeBuilderWithBindCapabilities(handle)
+                .setSubscriptionAddress(Uri.parse(""));
+        try {
+            mRegistrar.registerPhoneAccount(builder.build());
+            fail("failed to throw IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // pass test
+        } finally {
+            mRegistrar.unregisterPhoneAccount(handle);
+        }
+    }
+
+    @MediumTest
+    @Test
+    public void testPhoneAccountXml_EmptyAddressBinary() throws Exception {
+        PhoneAccountHandle handle = makeQuickAccountHandle(TEST_ID);
+        PhoneAccount input = makeBuilderWithBindCapabilities(handle)
+                .setAddress(Uri.parse(""))
+                .build();
+
+        // Serialize using BinaryXmlSerializer
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        BinaryXmlSerializer serializer = new BinaryXmlSerializer();
+        serializer.setOutput(baos, "utf-8");
+        serializer.startDocument(null, true);
+        PhoneAccountRegistrar.sPhoneAccountXml.writeToXml(input, serializer, mContext,
+                mTelephonyFeatureFlags, mFeatureFlags);
+        serializer.endDocument();
+        serializer.flush();
+        byte[] data = baos.toByteArray();
+
+        // Deserialize using BinaryXmlPullParser
+        BinaryXmlPullParser parser = new BinaryXmlPullParser();
+        parser.setInput(new ByteArrayInputStream(data), "utf-8");
+        parser.nextTag();
+        PhoneAccount result = PhoneAccountRegistrar.sPhoneAccountXml.readFromXml(parser,
+                PhoneAccountRegistrar.EXPECTED_STATE_VERSION, mContext,
+                mTelephonyFeatureFlags, mFeatureFlags);
+
+        assertNotNull(result);
+        assertNull(result.getAddress());
     }
 
     private static PhoneAccount.Builder makeBuilderWithBindCapabilities(PhoneAccountHandle handle) {
@@ -2119,6 +2322,11 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 simCallManagerComponent != null ? simCallManagerComponent.flattenToString() : null);
         when(mComponentContextFixture.getCarrierConfigManager().getConfigForSubId(subscriptionId))
                 .thenReturn(config);
+        if (simCallManagerComponent != null) {
+            when(mComponentContextFixture.getTelephonyManager().checkCarrierPrivilegesForPackage(
+                    simCallManagerComponent.getPackageName()))
+                    .thenReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS);
+        }
     }
 
     private static void roundTripPhoneAccount(PhoneAccount original) throws Exception {
@@ -2308,6 +2516,62 @@ public class PhoneAccountRegistrarTest extends TelecomTestCase {
                 .put(userHandle, new DefaultPhoneAccountHandle(userHandle, phoneAccountHandle,
                         "testGroup"));
         return s;
+    }
+
+    @SmallTest
+    @Test
+    public void testAddSamePhoneAccount_FlagEnabled_NoCallbacks() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        mComponentContextFixture.addConnectionService(makeQuickConnectionServiceComponentName(),
+                Mockito.mock(IConnectionService.class));
+
+        PhoneAccountRegistrar.Listener listener = mock(PhoneAccountRegistrar.Listener.class);
+        mRegistrar.addListener(listener);
+
+        PhoneAccount account = makeQuickAccountBuilder("id0", 0, null)
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build();
+
+        // First registration
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountRegistered(
+                eq(mRegistrar), eq(account.getAccountHandle()));
+        clearInvocations(listener);
+
+        // Second registration of exact same account
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, never()).onAccountsChanged(any());
+        verify(listener, never()).onPhoneAccountChanged(any(), any());
+        verify(listener, never()).onPhoneAccountRegistered(any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testAddSamePhoneAccount_FlagDisabled_CallbacksTriggered() throws Exception {
+        mSetFlagsRule.disableFlags(Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        mComponentContextFixture.addConnectionService(makeQuickConnectionServiceComponentName(),
+                Mockito.mock(IConnectionService.class));
+
+        PhoneAccountRegistrar.Listener listener = mock(PhoneAccountRegistrar.Listener.class);
+        mRegistrar.addListener(listener);
+
+        PhoneAccount account = makeQuickAccountBuilder("id0", 0, null)
+                .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                .build();
+
+        // First registration
+        mRegistrar.registerPhoneAccount(account);
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountRegistered(
+                eq(mRegistrar), eq(account.getAccountHandle()));
+        clearInvocations(listener);
+
+        // Second registration of exact same account
+        mRegistrar.registerPhoneAccount(account);
+        // When flag is disabled, it should still trigger callbacks
+        verify(listener, times(1)).onAccountsChanged(mRegistrar);
+        verify(listener, times(1)).onPhoneAccountChanged(eq(mRegistrar), eq(account));
     }
 
     private Icon createTestBitmapIcon(int width, int height, int color) {

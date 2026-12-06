@@ -170,7 +170,7 @@ public class PendingAudioRoute {
 
     public Set<Pair<Integer, String>> getPendingMessages() {
         synchronized (mLock) {
-            return mPendingMessages;
+            return new ArraySet<>(mPendingMessages);
         }
     }
 

@@ -90,12 +90,15 @@ public class CallEndpointStats extends TelecomPulledAtom {
 
     int mUid = -1;
     long mTimeRequested;
-    private Map<CallEndpointStatsKey, CallEndpointStatsData> mCallEndpointStatsMap;
+    private Map<CallEndpointStatsKey, CallEndpointStatsData> mCallEndpointStatsMap =
+            new HashMap<>();
     private final Map<String, Integer> mBluetoothDevices = new HashMap<>();
     private int mTypeRequested;
     private String mBluetoothAddressRequested;
-    public CallEndpointStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode) {
-        super(context, looper, isTestMode);
+    public CallEndpointStats(@NonNull Context context, @NonNull Looper looper, boolean isTestMode,
+            boolean isGoogleModule) {
+        super(context, looper, isTestMode, isGoogleModule);
+        loadAtoms();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -125,7 +128,6 @@ public class CallEndpointStats extends TelecomPulledAtom {
 
     @Override
     protected synchronized void onLoad() {
-        mCallEndpointStatsMap = new HashMap<>();
         if (mPulledAtoms.callEndpointStats != null) {
             for (PulledAtomsClass.CallEndPointStats v : mPulledAtoms.callEndpointStats) {
                 mCallEndpointStatsMap.put(new CallEndpointStatsKey(v.getUid(),
@@ -133,8 +135,8 @@ public class CallEndpointStats extends TelecomPulledAtom {
                                 v.getResult(), v.getTimeout()),
                         new CallEndpointStatsData(v.getCount(), v.getAverageLatencyMs()));
             }
-            mLastPulledTimestamps = mPulledAtoms.getCallEndpointStatsPullTimestampMillis();
         }
+        mLastPulledTimestamps = mPulledAtoms.getCallEndpointStatsPullTimestampMillis();
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -160,6 +162,7 @@ public class CallEndpointStats extends TelecomPulledAtom {
             mPulledAtoms.callEndpointStats[index[0]].setTimeout(k.mIsTimeout);
             mPulledAtoms.callEndpointStats[index[0]].setCount(v.mCount);
             mPulledAtoms.callEndpointStats[index[0]].setAverageLatencyMs(v.mAverageLatency);
+            mPulledAtoms.callEndpointStats[index[0]].setIsGoogleModule(mIsGoogleModule);
             index[0]++;
         });
         save(DELAY_FOR_PERSISTENT_MILLIS);
@@ -168,47 +171,53 @@ public class CallEndpointStats extends TelecomPulledAtom {
     public void log(int uid, @EndpointType int requested, @EndpointType int notified,
                     int result, boolean isTimeout, int latency) {
         post(() -> {
-            CallEndpointStatsKey key = new CallEndpointStatsKey(
-                    uid, requested, notified, result, isTimeout);
-            CallEndpointStatsData data = mCallEndpointStatsMap.computeIfAbsent(key,
-                    k -> new CallEndpointStatsData(0, 0));
-            data.add(latency);
-            onAggregate();
+            synchronized (this) {
+                CallEndpointStatsKey key = new CallEndpointStatsKey(
+                        uid, requested, notified, result, isTimeout);
+                CallEndpointStatsData data = mCallEndpointStatsMap.computeIfAbsent(key,
+                        k -> new CallEndpointStatsData(0, 0));
+                data.add(latency);
+                onAggregate();
+            }
         });
     }
 
     public void onRequested(int uid, int type, String bluetoothAddress) {
         long curTime = SystemClock.elapsedRealtime();
         post(() -> {
-            if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
-                int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
-                int notified = getEndpointType(type, bluetoothAddress);
-                int interval = (int) (curTime - mTimeRequested);
-                boolean isTimeout = interval > THRESHOLD_TIMEOUT_MS;
-                log(mUid, requested, notified, ENDPOINT_RESULT_OVERRIDDEN, isTimeout, interval);
+            synchronized (this) {
+                if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
+                    int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
+                    int notified = getEndpointType(type, bluetoothAddress);
+                    int interval = (int) (curTime - mTimeRequested);
+                    boolean isTimeout = interval > THRESHOLD_TIMEOUT_MS;
+                    log(mUid, requested, notified, ENDPOINT_RESULT_OVERRIDDEN, isTimeout, interval);
+                }
+                mUid = uid;
+                mTypeRequested = type;
+                mBluetoothAddressRequested = bluetoothAddress;
+                mTimeRequested = curTime;
             }
-            mUid = uid;
-            mTypeRequested = type;
-            mBluetoothAddressRequested = bluetoothAddress;
-            mTimeRequested = curTime;
         });
     }
 
     public void onNotified(int type, String bluetoothAddress) {
         int interval = (int) (SystemClock.elapsedRealtime() - mTimeRequested);
         post(() -> {
-            if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
-                int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
-                int notified = getEndpointType(type, bluetoothAddress);
-                boolean isTimeout = interval > THRESHOLD_TIMEOUT_MS;
-                boolean isSame = (mTypeRequested & type) != 0
-                        && TextUtils.equals(mBluetoothAddressRequested, bluetoothAddress);
-                int result = isSame ? ENDPOINT_RESULT_SAME : ENDPOINT_RESULT_DIFFERENT;
-                log(mUid, requested, notified, result, isTimeout, interval);
-                //clear the request when receiving the same notification type, or timeout.
-                if (isSame || isTimeout) {
-                    mTypeRequested = 0;
-                    mBluetoothAddressRequested = null;
+            synchronized (this) {
+                if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
+                    int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
+                    int notified = getEndpointType(type, bluetoothAddress);
+                    boolean isTimeout = interval > THRESHOLD_TIMEOUT_MS;
+                    boolean isSame = (mTypeRequested & type) != 0
+                            && TextUtils.equals(mBluetoothAddressRequested, bluetoothAddress);
+                    int result = isSame ? ENDPOINT_RESULT_SAME : ENDPOINT_RESULT_DIFFERENT;
+                    log(mUid, requested, notified, result, isTimeout, interval);
+                    //clear the request when receiving the same notification type, or timeout.
+                    if (isSame || isTimeout) {
+                        mTypeRequested = 0;
+                        mBluetoothAddressRequested = null;
+                    }
                 }
             }
         });
@@ -217,15 +226,17 @@ public class CallEndpointStats extends TelecomPulledAtom {
     public void onException(boolean success) {
         long curTime = SystemClock.elapsedRealtime();
         post(() -> {
-            if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
-                int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
-                int interval = (int) (curTime - mTimeRequested);
+            synchronized (this) {
+                if (mTypeRequested != ENDPOINT_TYPE_UNSPECIFIED) {
+                    int requested = getEndpointType(mTypeRequested, mBluetoothAddressRequested);
+                    int interval = (int) (curTime - mTimeRequested);
 
-                log(mUid, requested, ENDPOINT_TYPE_UNSPECIFIED,
-                        success ? ENDPOINT_RESULT_SAME : ENDPOINT_RESULT_UNKNOWN,
-                        false, interval);
-                mTypeRequested = 0;
-                mBluetoothAddressRequested = null;
+                    log(mUid, requested, ENDPOINT_TYPE_UNSPECIFIED,
+                            success ? ENDPOINT_RESULT_SAME : ENDPOINT_RESULT_UNKNOWN,
+                            false, interval);
+                    mTypeRequested = 0;
+                    mBluetoothAddressRequested = null;
+                }
             }
         });
     }
@@ -245,16 +256,18 @@ public class CallEndpointStats extends TelecomPulledAtom {
 
     public void updateBluetoothDevices(Map<AudioRoute, BluetoothDevice> btRoute) {
         post(() -> {
-            if (btRoute != null) {
-                btRoute.forEach((route, device) -> {
-                    int type = switch (route.getType()) {
-                        case TYPE_BLUETOOTH_HA -> ENDPOINT_TYPE_HEARING_AID;
-                        case TYPE_BLUETOOTH_LE -> ENDPOINT_TYPE_BLUETOOTH_LE;
-                        default -> BluetoothRouteManager.isWatch(device)
-                                ? ENDPOINT_TYPE_WATCH_SPEAKER : ENDPOINT_TYPE_BLUETOOTH;
-                    };
-                    mBluetoothDevices.put(device.getAddress(), type);
-                });
+            synchronized (this) {
+                if (btRoute != null) {
+                    btRoute.forEach((route, device) -> {
+                        int type = switch (route.getType()) {
+                            case TYPE_BLUETOOTH_HA -> ENDPOINT_TYPE_HEARING_AID;
+                            case TYPE_BLUETOOTH_LE -> ENDPOINT_TYPE_BLUETOOTH_LE;
+                            default -> BluetoothRouteManager.isWatch(device)
+                                    ? ENDPOINT_TYPE_WATCH_SPEAKER : ENDPOINT_TYPE_BLUETOOTH;
+                        };
+                        mBluetoothDevices.put(device.getAddress(), type);
+                    });
+                }
             }
         });
     }

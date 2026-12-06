@@ -16,7 +16,6 @@
 
 package android.telecom.service;
 
-import android.annotation.FlaggedApi;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -44,7 +43,6 @@ import android.os.UserManager;
 import android.provider.BlockedNumbersManager;
 import android.telecom.Log;
 import android.telecom.TelecomServiceInitializerRepository.Initializer;
-import android.telecom.flags.Flags;
 import android.view.accessibility.AccessibilityManager;
 
 import com.android.server.telecom.AsyncRingtonePlayer;
@@ -82,6 +80,7 @@ import com.android.server.telecom.util.CallerInfoAsyncQuery;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
@@ -92,11 +91,8 @@ import java.util.stream.Collectors;
  * attribution in permissions and other system services. Therefore, there must be a Telecom
  * shim app signed with the platform certificate that initializes the updatable Telecom code
  * using this Initializer implementation that runs in the system process and UID.
- *
- * @hide
  */
 @SystemApi(client=SystemApi.Client.SYSTEM_SERVER)
-@FlaggedApi(Flags.FLAG_TELECOM_MAINLINE_API)
 public final class TelecomServiceInitializer implements Initializer {
     private static final String TAG = "TelecomSInitializer";
     private static final String TELEPHONYCORE_PACKAGE_NAME = "com.android.telephonycore";
@@ -105,6 +101,7 @@ public final class TelecomServiceInitializer implements Initializer {
     private static final String TELEPHONYCORE_APEX_PATH =
             new File("/apex", TELEPHONYCORE_PACKAGE_NAME).getAbsolutePath();
     private final String mSysUiPackage;
+    private final ExecutorService mBackgroundExecutor = Executors.newSingleThreadExecutor();
 
     public TelecomServiceInitializer(@NonNull String sysUiPackage) {
         mSysUiPackage = sysUiPackage;
@@ -115,12 +112,24 @@ public final class TelecomServiceInitializer implements Initializer {
         final String telecomUiPackage = getTelecomUiPackageName(context);
         Log.i(TAG, "initialize, telecomUi: " + telecomUiPackage);
         UserManager userManager = context.getSystemService(UserManager.class);
-        if (userManager != null) {
-            for (UserHandle userHandle : userManager.getUserHandles(true)) {
-                enableTelecomUiForUser(context, userHandle, telecomUiPackage);
-            }
+        if (com.android.internal.telecom.flags.Flags.asyncTelecomUiEnablement()) {
+            mBackgroundExecutor.execute(() -> {
+                if (userManager != null) {
+                    for (UserHandle userHandle : userManager.getUserHandles(true)) {
+                        enableTelecomUiForUser(context, userHandle, telecomUiPackage);
+                    }
+                } else {
+                    Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+                }
+            });
         } else {
-            Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+            if (userManager != null) {
+                for (UserHandle userHandle : userManager.getUserHandles(true)) {
+                    enableTelecomUiForUser(context, userHandle, telecomUiPackage);
+                }
+            } else {
+                Log.w(TAG, "UserManager is null, can't enable TelecomUi.");
+            }
         }
 
         BroadcastReceiver userAddedReceiver = new BroadcastReceiver() {
@@ -129,7 +138,12 @@ public final class TelecomServiceInitializer implements Initializer {
                 if (Intent.ACTION_USER_ADDED.equals(intent.getAction())) {
                     UserHandle userHandle = intent.getParcelableExtra(Intent.EXTRA_USER,
                         UserHandle.class);
-                    enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage);
+                    if (com.android.internal.telecom.flags.Flags.asyncTelecomUiEnablement()) {
+                        mBackgroundExecutor.execute(() ->
+                            enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage));
+                    } else {
+                        enableTelecomUiForUser(receiverContext, userHandle, telecomUiPackage);
+                    }
                 }
             }
         };
@@ -308,11 +322,8 @@ public final class TelecomServiceInitializer implements Initializer {
                                 public boolean shouldShowEmergencyCallNotification(Context
                                         context) {
 
-                                    return featureFlags.telecomMainlineBlockedNumbersManager()
-                                            ? context.getSystemService(BlockedNumbersManager.class)
-                                            .shouldShowEmergencyCallNotification()
-                                            : SystemBlockedNumberContract
-                                                    .shouldShowEmergencyCallNotification(context);
+                                    return context.getSystemService(BlockedNumbersManager.class)
+                                            .shouldShowEmergencyCallNotification();
                                 }
 
                                 @Override

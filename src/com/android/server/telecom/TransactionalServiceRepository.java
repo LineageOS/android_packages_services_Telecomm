@@ -35,13 +35,10 @@ public class TransactionalServiceRepository {
     private static final Map<PhoneAccountHandle, TransactionalServiceWrapper> mServiceLookupTable =
             new HashMap<>();
     private final FeatureFlags mFlags;
-    private final AnomalyReporterAdapter mAnomalyReporter;
 
     public TransactionalServiceRepository(
-            FeatureFlags flags,
-            AnomalyReporterAdapter anomalyReporter) {
+            FeatureFlags flags) {
         mFlags = flags;
-        mAnomalyReporter = anomalyReporter;
     }
 
     public TransactionalServiceWrapper addNewCallForTransactionalServiceWrapper
@@ -55,7 +52,7 @@ public class TransactionalServiceRepository {
             service = new TransactionalServiceWrapper(callEventCallback,
                     callsManager, phoneAccountHandle, call, this,
                     TransactionManager.getInstance(),
-                    mFlags, mAnomalyReporter);
+                    mFlags);
         } else {
             Log.d(TAG, "add a new call to an existing TSW; handle=[%s]", phoneAccountHandle);
             service = getTransactionalServiceWrapper(phoneAccountHandle);

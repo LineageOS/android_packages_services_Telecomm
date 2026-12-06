@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Legg til nummer"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Vil du oppheve blokkeringen av <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Opphev blokkering"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Opphev blokkeringen av <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Blokker anrop og meldinger fra"</string>
     <string name="block_button" msgid="2455086271060345610">"Blokkér"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Bare enhetseieren kan se og administrere blokkerte numre."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Samtalen din i <xliff:g id="OTHER_APP">%1$s</xliff:g> avsluttes hvis du foretar dette anropet."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Anrop kan ikke utføres av <xliff:g id="OTHER_APP">%1$s</xliff:g>. Prøv å bruke en annen app for viderekobling av anrop eller ta kontakt med utvikleren for å få hjelp."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Nødanrop utført"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Vil du viderekoble anrop til et annet telefonnummer?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Sikkerhet og personvern"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Hvis du viderekobler anrop, blir innkommende anrop automatisk viderekoblet til et annet telefonnummer"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Hvis noen har bedt deg om å taste inn dette nummeret, er det sannsynligvis svindel"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Svindlere bruker viderekobling av anrop for å stjele sikkerhetskoder og overta kontoer"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Viderekoble anrop"</string>
 </resources>

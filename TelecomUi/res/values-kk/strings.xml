@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Нөмір қосу"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"<xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> блоктан шығарылсын ба?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Блоктан шығару"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> нөмірін блоктан шығару"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Қоңыраулары мен мәтіндік хабарлары блокталатын нөмір"</string>
     <string name="block_button" msgid="2455086271060345610">"Блоктау"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Блокталған нөмірлерді тек құрылғы иесі көре алады және басқара алады."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Бұл қоңырау шалынса, <xliff:g id="OTHER_APP">%1$s</xliff:g> қоңырауы тоқтайды."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> арқылы қоңырау шалу мүмкін емес. Қоңырау бағыттайтын басқа қолданбаны пайдаланып көріңіз немесе әзірлеушіден көмек сұраңыз."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Құтқару қызметіне қоңырау шалынды"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Қоңырауларды басқа телефон нөміріне бағыттау керек пе?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Қауіпсіздік және құпиялық"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Қоңырауларды бағыттасаңыз, кіріс қоңыраулар басқа телефон нөміріне автоматты түрде бағытталады"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Біреу сізден осы нөмірді теруді сұраса, бұл алаяқтық болуы мүмкін."</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Алаяқтар қауіпсіздік кодтарын ұрлау және аккаунттарды иелену үшін қоңырауды басқа нөмірге бағыттау функциясын пайдаланады."</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Қоңырауларды басқа нөмірге бағыттау"</string>
 </resources>

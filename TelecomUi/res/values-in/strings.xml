@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Tambahkan nomor"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Berhenti memblokir <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g>?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Berhenti memblokir"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"Berhenti memblokir <xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g>"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Blokir panggilan telepon dan SMS dari"</string>
     <string name="block_button" msgid="2455086271060345610">"Blokir"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Hanya pemilik perangkat yang dapat melihat dan mengelola nomor yang diblokir."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Jika Anda memulai panggilan ini, panggilan di <xliff:g id="OTHER_APP">%1$s</xliff:g> akan diakhiri."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"Panggilan melalui <xliff:g id="OTHER_APP">%1$s</xliff:g> tidak dapat dimulai. Coba gunakan aplikasi lain untuk mengalihkan panggilan atau hubungi developer untuk meminta bantuan."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Panggilan darurat dimulai"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Teruskan panggilan Anda ke nomor telepon lain?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Keamanan &amp; privasi"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Jika Anda meneruskan panggilan, panggilan masuk akan otomatis dialihkan ke nomor telepon lain"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Jika seseorang meminta Anda untuk menghubungi nomor ini, kemungkinan besar itu adalah scam"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Scammer menggunakan penerusan panggilan untuk mencuri kode keamanan dan mengambil alih akun"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Teruskan panggilan"</string>
 </resources>

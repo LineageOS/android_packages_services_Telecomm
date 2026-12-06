@@ -21,6 +21,7 @@
     <string name="add_vm_number_str" msgid="7980945268907340849">"Nummer toevoegen"</string>
     <string name="unblock_dialog_body" msgid="6409669116679064706">"Blokkering van <xliff:g id="NUMBER_TO_BLOCK">%1$s</xliff:g> opheffen?"</string>
     <string name="unblock_button" msgid="2085988753097438725">"Blokkering opheffen"</string>
+    <string name="unblock_number_description" msgid="4775123301799725844">"<xliff:g id="UNBLOCKED_NUMBER">%1$s</xliff:g> deblokkeren"</string>
     <string name="add_blocked_dialog_body" msgid="3646939382577972663">"Gesprekken en sms\'jes blokkeren van"</string>
     <string name="block_button" msgid="2455086271060345610">"Blokkeren"</string>
     <string name="non_primary_user" msgid="2435380778851874271">"Alleen de eigenaar van het apparaat kan geblokkeerd nummers bekijken en beheren."</string>
@@ -31,4 +32,10 @@
     <string name="alert_outgoing_call" msgid="762286363406537247">"Als je dit gesprek start, wordt je <xliff:g id="OTHER_APP">%1$s</xliff:g>-gesprek beëindigd."</string>
     <string name="alert_redirect_outgoing_call_timeout" msgid="7563578831876981546">"<xliff:g id="OTHER_APP">%1$s</xliff:g> kan geen gesprek plaatsen. Probeer een andere app om gesprekken om te leiden of neem voor hulp contact op met de ontwikkelaar."</string>
     <string name="phone_strings_emergency_call_made_dialog_title_txt" msgid="1535746249366437841">"Noodoproep geplaatst"</string>
+    <string name="call_forwarding_confirmation_dialog_header" msgid="579952341398356031">"Je gesprekken doorschakelen naar een ander telefoonnummer?"</string>
+    <string name="call_forwarding_confirmation_dialog_subheader" msgid="4059272953335072313">"Beveiliging en privacy"</string>
+    <string name="call_forwarding_confirmation_dialog_description" msgid="8497576776439805530">"Als je je gesprekken doorschakelt, worden inkomende gesprekken automatisch omgeleid naar een ander telefoonnummer"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_1_text" msgid="2292607790350484567">"Als iemand je heeft gevraagd dit nummer te bellen, is dit waarschijnlijk een scam"</string>
+    <string name="call_forwarding_confirmation_dialog_guideline_2_text" msgid="5018605940286626032">"Oplichters gebruiken gesprek doorschakelen om beveiligingscodes te stelen en accounts over te nemen"</string>
+    <string name="call_forwarding_confirmation_dialog_proceed_button" msgid="8716558161278991831">"Gesprekken doorschakelen"</string>
 </resources>

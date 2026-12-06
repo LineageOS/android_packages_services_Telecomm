@@ -24,12 +24,14 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.media.AudioModeSession;
 import android.os.Process;
 import android.os.RemoteException;
 import android.telecom.CallAudioState;
@@ -330,10 +332,43 @@ public class VideoCallTests extends TelecomSystemTest {
         final boolean[] success = {true};
         CallAudioRouteController audioRouteController = (CallAudioRouteController) cara;
         if (audioRouteController.isActive()) {
-            // If the routing is already active, we need to explicitly send SPEAKER_ON as it will be
-            // a pending message in the routing.
-            cara.sendMessageWithSessionInfo(SPEAKER_ON);
-            waitForHandlerActionDelayed(cara.getAdapterHandler(), TEST_TIMEOUT, TEST_TIMEOUT);
+            if (audioRouteController.isCallAudioRouteRf()) {
+                // Check whether setDisplayActiveUseCase is called with correct parameters.
+                ArgumentCaptor<AudioModeSession.Request> requestCaptor = ArgumentCaptor.forClass(
+                        AudioModeSession.Request.class);
+                verify(mComponentContextFixture.getAudioManager(), timeout(TEST_TIMEOUT)
+                        .atLeastOnce()).createAudioModeSession(
+                        requestCaptor.capture(), any(), any());
+                List<AudioModeSession.Request> requests = requestCaptor.getAllValues();
+                boolean isSpeaker = requests.get(requests.size() - 1).isDisplayActiveUseCase();
+
+                ArgumentCaptor<Boolean> setDisplayActiveUseCaseCaptor = ArgumentCaptor.forClass(
+                        Boolean.class);
+                try {
+                    verify(mComponentContextFixture.getAudioModeSession(), atLeastOnce())
+                            .setDisplayActiveUseCase(setDisplayActiveUseCaseCaptor.capture());
+                    List<Boolean> capturedValues = setDisplayActiveUseCaseCaptor.getAllValues();
+                    if (!capturedValues.isEmpty()) {
+                        isSpeaker = capturedValues.get(capturedValues.size() - 1);
+                    }
+                } catch (AssertionError ignored) {
+                    // setDisplayActiveUseCase was not called if displayActiveUseCase was
+                    // set at session creation.
+                }
+
+                boolean isSpeakerExpected = expectedRoute == CallAudioState.ROUTE_SPEAKER;
+                assertEquals(isSpeakerExpected, isSpeaker);
+
+                // Trigger the callback instead of injecting the message
+                AudioRoute resultRoute = audioRouteController.getAudioRouteForTesting(
+                        isSpeaker ? AudioRoute.TYPE_SPEAKER : AudioRoute.TYPE_EARPIECE);
+                audioRouteController.setAudioRouteResult(resultRoute);
+            } else {
+                // If the routing is already active, we need to explicitly send SPEAKER_ON as
+                // it will be a pending message in the routing.
+                cara.sendMessageWithSessionInfo(SPEAKER_ON);
+                waitForHandlerActionDelayed(cara.getAdapterHandler(), TEST_TIMEOUT, TEST_TIMEOUT);
+            }
         }
         cara.sendMessage(CallAudioRouteController.RUN_RUNNABLE, (Runnable) () -> {
             ArgumentCaptor<CallAudioState> callAudioStateArgumentCaptor = ArgumentCaptor.forClass(

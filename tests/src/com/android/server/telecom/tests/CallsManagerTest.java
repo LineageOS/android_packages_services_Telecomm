@@ -17,10 +17,9 @@
 package com.android.server.telecom.tests;
 
 import static android.provider.CallLog.Calls.MISSED_REASON_NOT_MISSED;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_UNKNOWN;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_VOICEMAIL;
-import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_CALL_SCREENING;
 import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_ASK_TO_HOLD;
+import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_CALL_SCREENING;
+import static android.telecom.Call.AUDIO_PROCESSING_USE_CASE_VOICEMAIL;
 
 import static com.android.server.telecom.CallsManager.USER_MISSED_NOT_RUNNING;
 
@@ -39,7 +38,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -61,6 +59,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -74,6 +73,11 @@ import android.os.ResultReceiver;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.BlockedNumbersManager;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
@@ -93,13 +97,18 @@ import android.telephony.PhoneCapability;
 import android.telephony.TelephonyManager;
 import android.util.ArraySet;
 import android.util.Pair;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.annotations.DisableFlags;
+import com.android.server.telecom.CallLogManager;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import com.android.internal.telecom.IConnectionService;
+import com.android.internal.telecom.flags.Flags;
 import com.android.server.telecom.AnomalyReporterAdapter;
 import com.android.server.telecom.AsyncRingtonePlayer;
+import com.android.server.telecom.DtmfLocalTonePlayer;
 import com.android.server.telecom.Call;
 import com.android.server.telecom.CallAnomalyWatchdog;
 import com.android.server.telecom.CallAudioManager;
@@ -108,12 +117,10 @@ import com.android.server.telecom.CallAudioRouteController;
 import com.android.server.telecom.CallDiagnosticServiceController;
 import com.android.server.telecom.CallEndpointController;
 import com.android.server.telecom.CallEndpointControllerFactory;
+import com.android.server.telecom.CallIntentProcessor;
 import com.android.server.telecom.CallState;
 import com.android.server.telecom.CallerInfoLookupHelper;
 import com.android.server.telecom.CallsManager;
-import com.android.server.telecom.TransactionalServiceWrapper;
-import com.android.server.telecom.callsequencing.CallSequencingController;
-import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
 import com.android.server.telecom.ClockProxy;
 import com.android.server.telecom.ConnectionServiceFocusManager;
 import com.android.server.telecom.ConnectionServiceFocusManager.ConnectionServiceFocusManagerFactory;
@@ -132,6 +139,7 @@ import com.android.server.telecom.InCallWakeLockController;
 import com.android.server.telecom.InCallWakeLockControllerFactory;
 import com.android.server.telecom.LowBatteryAlertListener;
 import com.android.server.telecom.MissedCallNotifier;
+import com.android.server.telecom.metrics.CallSessionMetrics;
 import com.android.server.telecom.PhoneAccountRegistrar;
 import com.android.server.telecom.PhoneNumberUtilsAdapter;
 import com.android.server.telecom.ProximitySensorManager;
@@ -139,17 +147,22 @@ import com.android.server.telecom.ProximitySensorManagerFactory;
 import com.android.server.telecom.Ringer;
 import com.android.server.telecom.RoleManagerAdapter;
 import com.android.server.telecom.SystemStateHelper;
+import com.android.server.telecom.TelecomBroadcastIntentProcessor;
 import com.android.server.telecom.TelecomResourceId;
 import com.android.server.telecom.TelecomSystem;
 import com.android.server.telecom.Timeouts;
+import com.android.server.telecom.TransactionalServiceWrapper;
 import com.android.server.telecom.WiredHeadsetManager;
 import com.android.server.telecom.bluetooth.BluetoothDeviceManager;
 import com.android.server.telecom.bluetooth.BluetoothRouteManager;
 import com.android.server.telecom.bluetooth.BluetoothStateReceiver;
 import com.android.server.telecom.callfiltering.BlockedNumbersAdapter;
 import com.android.server.telecom.callfiltering.CallFilteringResult;
-import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.callfiltering.IncomingCallFilterGraph;
+import com.android.server.telecom.callsequencing.CallSequencingController;
+import com.android.server.telecom.callsequencing.CallsManagerCallSequencingAdapter;
+import com.android.server.telecom.callsequencing.TransactionManager;
+import com.android.server.telecom.flags.FeatureFlags;
 import com.android.server.telecom.metrics.ApiStats;
 import com.android.server.telecom.metrics.AudioRouteStats;
 import com.android.server.telecom.metrics.CallEndpointStats;
@@ -162,13 +175,11 @@ import com.android.server.telecom.ui.AudioProcessingNotification;
 import com.android.server.telecom.ui.CallStreamingNotification;
 import com.android.server.telecom.ui.DisconnectedCallNotifier;
 import com.android.server.telecom.ui.ToastFactory;
-import com.android.server.telecom.callsequencing.TransactionManager;
 import com.android.server.telecom.util.CallerInfo;
-
-import com.google.common.base.Predicate;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -189,12 +200,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import com.android.server.telecom.LogUtils;
-import com.android.server.telecom.TelecomBroadcastIntentProcessor;
-import android.content.res.Resources;
 
 @RunWith(JUnit4.class)
 public class CallsManagerTest extends TelecomTestCase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final int TEST_TIMEOUT = 5000;  // milliseconds
     private static final long STATE_TIMEOUT = 5000L;
     private static final int SECONDARY_USER_ID = 12;
@@ -350,6 +364,7 @@ public class CallsManagerTest extends TelecomTestCase {
     @Mock private FeatureFlags mFeatureFlags;
     @Mock private com.android.internal.telephony.flags.FeatureFlags mTelephonyFlags;
     @Mock private IncomingCallFilterGraph mIncomingCallFilterGraph;
+    @Mock private CallLogManager mCallLogManagerMock;
     @Mock private Context mMockCreateContextAsUser;
     @Mock private UserManager mMockCurrentUserManager;
     @Mock private IConnectionService mIConnectionService;
@@ -367,6 +382,7 @@ public class CallsManagerTest extends TelecomTestCase {
     private CallsManager mCallsManager;
     private TestScheduledExecutorService mTestScheduledExecutorService;
 
+
     @Override
     @Before
     public void setUp() throws Exception {
@@ -376,14 +392,13 @@ public class CallsManagerTest extends TelecomTestCase {
                 .getApplicationContext());
         when(mComponentContextFixture.getTestDouble().getApplicationContext().getResources())
                 .thenReturn(mMockResources);
-        when(mMockResources.getString(anyInt())).thenReturn("");
-        when(mMockResources.getString(eq(com.android.server.telecom.R.string
-                .skip_incoming_caller_info_account_package)))
-                .thenReturn("");
-        when(mMockResources.getIdentifier(eq("skip_incoming_caller_info_account_package"),
-                eq("string"), anyString()))
-                .thenReturn(com.android.server.telecom.R.string
-                        .skip_incoming_caller_info_account_package);
+        doReturn("").when(mMockResources).getString(anyInt());
+        doReturn("").when(mMockResources).getString(eq(com.android.server.telecom.R.string
+                .skip_incoming_caller_info_account_package));
+        doReturn(com.android.server.telecom.R.string
+                .skip_incoming_caller_info_account_package).when(mMockResources)
+                .getIdentifier(eq("skip_incoming_caller_info_account_package"),
+                        eq("string"), anyString());
         when(mInCallWakeLockControllerFactory.create(any(), any())).thenReturn(
                 mInCallWakeLockController);
         when(mHeadsetMediaButtonFactory.create(any(), any(), any())).thenReturn(
@@ -496,8 +511,8 @@ public class CallsManagerTest extends TelecomTestCase {
         when(mPhoneAccountRegistrar.getPhoneAccount(
                 eq(WORK_HANDLE), any(), anyBoolean())).thenReturn(WORK_ACCOUNT);
         when(mFeatureFlags.telecomResolveHiddenDependencies()).thenReturn(true);
-        when(mContext.createContextAsUser(any(UserHandle.class), eq(0)))
-                .thenReturn(mMockCreateContextAsUser);
+        doReturn(mMockCreateContextAsUser).when(mContext)
+                .createContextAsUser(any(UserHandle.class), eq(0));
         when(mMockCreateContextAsUser.getSystemService(UserManager.class))
                 .thenReturn(mMockCurrentUserManager);
         when(mIConnectionService.asBinder()).thenReturn(mock(IBinder.class));
@@ -509,6 +524,13 @@ public class CallsManagerTest extends TelecomTestCase {
     @Override
     @After
     public void tearDown() throws Exception {
+        if (mCallsManager != null && mCallsManager.getCallSequencingAdapter() != null) {
+            CallSequencingController controller = mCallsManager
+                    .getCallSequencingAdapter().getSequencingController();
+            if (controller != null && controller.getHandler() != null) {
+                controller.getHandler().removeCallbacksAndMessages(null);
+            }
+        }
         TelecomResourceId.setTelecomContext(null);
         mComponentContextFixture.removeConnectionService(
                 SIM_1_ACCOUNT.getAccountHandle().getComponentName(), mIConnectionService);
@@ -541,7 +563,8 @@ public class CallsManagerTest extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
         ongoingCall.setState(CallState.ACTIVE, "just cuz");
         return ongoingCall;
     }
@@ -912,9 +935,6 @@ public class CallsManagerTest extends TelecomTestCase {
     @MediumTest
     @Test
     public void testUseSuggestionServiceProvidedAccount() throws Exception {
-        if(!com.android.internal.telecom.flags.Flags.delayRequestedHandleSelection()) {
-            return;
-        }
         setupCallerInfoLookupHelper();
         when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
                 any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
@@ -938,6 +958,69 @@ public class CallsManagerTest extends TelecomTestCase {
         assertEquals(SIM_2_HANDLE, accounts.get(0));
     }
 
+    @MediumTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags
+            .FLAG_HONOR_AUTO_SELECT_MULTI_SIM_SUGGESTIONS)
+    public void testUseSuggestionServiceProvidedAccount_multiSim_honorAutoSelect()
+            throws Exception {
+        setupCallerInfoLookupHelper();
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        List<PhoneAccountSuggestion> suggestions = new ArrayList<>();
+        suggestions.add(new PhoneAccountSuggestion(SIM_2_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        suggestions.add(new PhoneAccountSuggestion(SIM_1_HANDLE,
+                PhoneAccountSuggestion.REASON_NONE, false));
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture =
+                CompletableFuture.completedFuture(suggestions);
+        CallsManager spyCallsManager = Mockito.spy(mCallsManager);
+        doReturn(suggestionFuture).when(spyCallsManager).getAccountSuggestions(any(), any());
+
+        List<PhoneAccountHandle> accounts = spyCallsManager.findOutgoingCallPhoneAccount(
+                        null /* phoneAcct */, TEST_ADDRESS, false /* isVideo */,
+                        false /* isEmergency */, null /* userHandle */).get();
+
+        assertEquals(1, accounts.size());
+        assertEquals(SIM_2_HANDLE, accounts.get(0));
+    }
+
+    @MediumTest
+    @Test
+    @EnableFlags(com.android.internal.telecom.flags.Flags
+            .FLAG_HONOR_AUTO_SELECT_MULTI_SIM_SUGGESTIONS)
+    public void testUseSuggestionServiceProvidedAccount_multiSim_honorAutoSelect_multipleMatches()
+            throws Exception {
+        setupCallerInfoLookupHelper();
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        List<PhoneAccountSuggestion> suggestions = new ArrayList<>();
+        suggestions.add(new PhoneAccountSuggestion(SIM_2_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        suggestions.add(new PhoneAccountSuggestion(SIM_1_HANDLE,
+                PhoneAccountSuggestion.REASON_USER_SET, true));
+        CompletableFuture<List<PhoneAccountSuggestion>> suggestionFuture =
+                CompletableFuture.completedFuture(suggestions);
+        CallsManager spyCallsManager = Mockito.spy(mCallsManager);
+        doReturn(suggestionFuture).when(spyCallsManager).getAccountSuggestions(any(), any());
+
+        List<PhoneAccountHandle> accounts = spyCallsManager.findOutgoingCallPhoneAccount(
+                        null /* phoneAcct */, TEST_ADDRESS, false /* isVideo */,
+                        false /* isEmergency */, null /* userHandle */).get();
+
+        assertEquals(1, accounts.size());
+        assertEquals(SIM_1_HANDLE, accounts.get(0));
+    }
+
+
     /**
      * Verifies that an active call will result in playing a DTMF tone when requested.
      * @throws Exception
@@ -948,6 +1031,22 @@ public class CallsManagerTest extends TelecomTestCase {
         Call callSpy = addSpyCall();
         mCallsManager.playDtmfTone(callSpy, '1');
         verify(callSpy).playDtmfTone(anyChar());
+    }
+
+    /**
+     * Verifies that network DTMF transmission still occurs when local DTMF tones are silenced.
+     * @throws Exception
+     */
+    @MediumTest
+    @Test
+    public void testPlayDtmfWhenLocalToneSilenced() throws Exception {
+        Call callSpy = addSpyCall();
+        Bundle extras = new Bundle();
+        extras.putBoolean(DtmfLocalTonePlayer.EXTRA_SILENCE_LOCAL_DTMF_TONES, true);
+        doReturn(extras).when(callSpy).getExtras();
+
+        mCallsManager.playDtmfTone(callSpy, '1');
+        verify(callSpy).playDtmfTone(eq('1'));
     }
 
     /**
@@ -1444,7 +1543,8 @@ public class CallsManagerTest extends TelecomTestCase {
 
     @SmallTest
     @Test
-    public void testDisconnectDialingCallOnIncoming() {
+    @RequiresFlagsDisabled(com.android.internal.telecom.flags.Flags.FLAG_DIALING_CALL_ERROR_DIALOG)
+    public void testDisconnectDialingCallOnIncoming_FlagDisabled() {
         // GIVEN a CallsManager with a self-managed call which is dialing, and this call can be held
         Call ongoingCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.DIALING);
         ongoingCall.setState(CallState.DIALING, "test");
@@ -1482,6 +1582,47 @@ public class CallsManagerTest extends TelecomTestCase {
         assertEquals(CallState.ANSWERED, newCall.getState());
     }
 
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(com.android.internal.telecom.flags.Flags.FLAG_DIALING_CALL_ERROR_DIALOG)
+    public void testDisconnectDialingCallOnIncoming_FlagEnabled() {
+        // GIVEN a CallsManager with a self-managed call which is dialing, and this call can be held
+        Call ongoingCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.DIALING);
+        ongoingCall.setState(CallState.DIALING, "test");
+        doReturn(true).when(ongoingCall).can(Connection.CAPABILITY_HOLD);
+        doReturn(true).when(ongoingCall).can(Connection.CAPABILITY_SUPPORT_HOLD);
+        doReturn(true).when(ongoingCall).isSelfManaged();
+        doReturn(ongoingCall).when(mConnectionSvrFocusMgr).getCurrentFocusCall();
+        // Emulate not being able to hold self-managed call and awaiting disconnect instead
+        doAnswer(invocation -> {
+            ongoingCall.setState(CallState.DISCONNECTED, "test");
+            return CompletableFuture.completedFuture(true);
+        }).when(ongoingCall).disconnect(anyString());
+
+        // and a new incoming managed call
+        Call newCall = addSpyCall();
+        doReturn(false).when(newCall).isRespondViaSmsCapable();
+        newCall.setState(CallState.RINGING, "test");
+
+        // WHEN answering the new call
+        mCallsManager.answerCall(newCall, VideoProfile.STATE_AUDIO_ONLY);
+
+        // THEN the ongoing call is disconnected
+        verify(ongoingCall, timeout(TEST_TIMEOUT)).disconnect(anyString());
+        assertEquals(CallState.DISCONNECTED, ongoingCall.getState());
+
+        // AND focus is requested for the new call
+        ArgumentCaptor<CallsManager.RequestCallback> requestCaptor =
+                ArgumentCaptor.forClass(CallsManager.RequestCallback.class);
+        verify(mConnectionSvrFocusMgr, timeout(TEST_TIMEOUT))
+                .requestFocus(eq(newCall), requestCaptor.capture());
+        // since we're mocking the focus manager, we'll just pretend it did its thing.
+        requestCaptor.getValue().onRequestFocusDone(newCall);
+
+        // and the new call is marked answered
+        assertEquals(CallState.ANSWERED, newCall.getState());
+    }
+
     /**
      * Verify the ability to skip call filtering when Telephony reports we are in emergency SMS mode
      * and also verify that when Telephony is not available we will not try to skip filtering.
@@ -1501,6 +1642,97 @@ public class CallsManagerTest extends TelecomTestCase {
                 mComponentContextFixture.getTelephonyManager()).isInEmergencySmsMode();
         mCallsManager.onSuccessfulIncomingCall(incomingCall2);
         verify(incomingCall2).setIsUsingCallFiltering(eq(true));
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterAdded() {
+        mCallsManager.getOemCallScreeningSettings().setOemCallScreeningServiceEnabled(true);
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertTrue("OEM call screening filter not added", foundOemFilter);
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterNotAddedWhenDisabled() {
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        mCallsManager.getOemCallScreeningSettings().setOemCallScreeningServiceEnabled(false);
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertFalse("OEM call screening filter should not be added when disabled", foundOemFilter);
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsDisabled(android.telecom.flags.Flags.FLAG_OEM_CALL_SCREENING_HOOK)
+    public void testOemCallScreeningFilterNotAddedWhenFlagDisabled() {
+        int resId = 12345;
+        when(mMockResources.getIdentifier(
+                eq("config_oem_call_screening_package"), eq("string"), anyString()))
+                .thenReturn(resId);
+        when(mMockResources.getString(eq(resId))).thenReturn("com.oem.callscreening");
+
+        Call incomingCall = addSpyCall(CallState.NEW);
+        mCallsManager.onSuccessfulIncomingCall(incomingCall);
+
+        ArgumentCaptor<com.android.server.telecom.callfiltering.CallFilter> captor =
+                ArgumentCaptor.forClass(
+                        com.android.server.telecom.callfiltering.CallFilter.class);
+        verify(mIncomingCallFilterGraph, atLeastOnce()).addFilter(captor.capture());
+
+        List<com.android.server.telecom.callfiltering.CallFilter> filters = captor.getAllValues();
+        boolean foundOemFilter = false;
+        for (com.android.server.telecom.callfiltering.CallFilter filter : filters) {
+            if (filter != null && filter.toString().contains("com.oem.callscreening")) {
+                foundOemFilter = true;
+                break;
+            }
+        }
+        assertFalse("OEM call screening filter should not be added when flag is disabled",
+                foundOemFilter);
     }
 
     @SmallTest
@@ -2975,6 +3207,70 @@ public class CallsManagerTest extends TelecomTestCase {
     }
 
     /**
+     * Verifies that a call is not added to CallsManager if it is a potential MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri mmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "*#06#", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                mmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
+     * Verifies that a call is not added to CallsManager if it is a potential in-call MMI code.
+     */
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_PotentialInCallMMICode_NotAdded() throws Exception {
+        // Ensure contact info lookup succeeds
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture = new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+
+        // Ensure we have candidate phone account handle info.
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Uri inCallMmiUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, "2", null);
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                inCallMmiUri, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, new Intent(), "com.test.stuff");
+        Call outgoingCall = callFuture.get();
+
+        assertNotNull(outgoingCall);
+        assertFalse(mCallsManager.getCalls().contains(outgoingCall));
+    }
+
+    /**
      * Verifies that target phone account is set before call filtering occurs.
      * @throws Exception
      */
@@ -3071,6 +3367,26 @@ public class CallsManagerTest extends TelecomTestCase {
         verify(service, timeout(TEST_TIMEOUT)).createConnectionFailed(any());
         assertFalse(newCall.isInECBM());
         assertEquals(USER_MISSED_NOT_RUNNING, newCall.getMissedReason());
+    }
+
+    @SmallTest
+    @Test
+    public void testAcceptIncomingCall_AdminUser_ProfileNotPaused() throws Exception {
+        ConnectionServiceWrapper service = mock(ConnectionServiceWrapper.class);
+        doReturn(WORK_HANDLE.getComponentName()).when(service).getComponentName();
+        mCallsManager.addConnectionServiceRepositoryCache(WORK_HANDLE.getComponentName(),
+                WORK_HANDLE.getUserHandle(), service);
+
+        when(mMockCurrentUserManager.isAdminUser()).thenReturn(true);
+        when(mMockCurrentUserManager.isQuietModeEnabled(eq(WORK_HANDLE.getUserHandle())))
+                .thenReturn(false);
+        when(mPhoneAccountRegistrar.getPhoneAccountUnchecked(eq(WORK_HANDLE)))
+                .thenReturn(WORK_ACCOUNT);
+        Call newCall = mCallsManager.processIncomingCallIntent(
+                WORK_HANDLE, new Bundle(), false);
+
+        verify(service, never()).createConnectionFailed(any());
+        assertEquals(MISSED_REASON_NOT_MISSED, newCall.getMissedReason());
     }
 
     @SmallTest
@@ -4283,7 +4599,8 @@ public class CallsManagerTest extends TelecomTestCase {
                 false /* isConference */,
                 mClockProxy,
                 mToastFactory,
-                mFeatureFlags);
+                mFeatureFlags,
+                -1 /* telemetryId */);
         ongoingCall.setState(initialState, "just cuz");
         if (targetPhoneAccount == SELF_MANAGED_HANDLE
                 || targetPhoneAccount == SELF_MANAGED_2_HANDLE) {
@@ -4470,6 +4787,90 @@ public class CallsManagerTest extends TelecomTestCase {
         verify(call).setState(eq(CallState.DISCONNECTED), anyString());
     }
 
+    @SmallTest
+    @Test
+    public void testPhoneAccountSelectedSecurityRejection() {
+        Call call = addSpyCall();
+        String callId = call.getId();
+        CompletableFuture<Pair<Call, PhoneAccountHandle>> future = new CompletableFuture<>();
+        mCallsManager.getPendingAccountSelection().put(callId, future);
+
+        // Security rejection: account not visible to user
+        when(mPhoneAccountRegistrar.getPhoneAccount(eq(SIM_2_HANDLE), any(UserHandle.class)))
+                .thenReturn(null);
+
+        mCallsManager.phoneAccountSelected(call, SIM_2_HANDLE, false);
+
+        assertTrue(future.isDone());
+        assertNull(future.join());
+        verify(call).setDisconnectCause(eq(new DisconnectCause(DisconnectCause.CANCELED)));
+        verify(call).setState(eq(CallState.DISCONNECTED), anyString());
+        assertFalse(mCallsManager.getCalls().contains(call));
+    }
+
+    @SmallTest
+    @Test
+    public void testPhoneAccountChangedBroadcastsIntent_FlagDisabled() {
+        mSetFlagsRule.disableFlags(
+                android.telecom.flags.Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        PhoneAccountRegistrar.Listener listener = mCallsManager.getPhoneAccountListener();
+        assertNotNull(listener);
+
+        PhoneAccount phoneAccount = SIM_1_ACCOUNT;
+        listener.onPhoneAccountChanged(mPhoneAccountRegistrar, phoneAccount);
+
+        verify(mContext, never()).sendBroadcastAsUser(
+                any(Intent.class),
+                any(UserHandle.class),
+                nullable(String.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testPhoneAccountChangedBroadcastsIntent_FlagEnabled() {
+        mSetFlagsRule.enableFlags(
+                android.telecom.flags.Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST);
+        PhoneAccountRegistrar.Listener listener = mCallsManager.getPhoneAccountListener();
+        assertNotNull(listener);
+
+        when(mDefaultDialerCache.getDefaultDialerApplication(any(UserHandle.class)))
+                .thenReturn(TEST_PACKAGE_NAME);
+
+        PhoneAccount phoneAccount = SIM_1_ACCOUNT;
+        listener.onPhoneAccountChanged(mPhoneAccountRegistrar, phoneAccount);
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        ArgumentCaptor<UserHandle> userCaptor = ArgumentCaptor.forClass(UserHandle.class);
+
+        verify(mContext, atLeastOnce()).sendBroadcastAsUser(
+                intentCaptor.capture(),
+                userCaptor.capture(),
+                nullable(String.class));
+
+        List<Intent> capturedIntents = intentCaptor.getAllValues();
+        List<UserHandle> capturedUsers = userCaptor.getAllValues();
+
+        boolean foundGeneral = false;
+        boolean foundDirected = false;
+
+        for (int i = 0; i < capturedIntents.size(); i++) {
+            Intent intent = capturedIntents.get(i);
+            UserHandle user = capturedUsers.get(i);
+            if (TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED.equals(intent.getAction())) {
+                if (TEST_PACKAGE_NAME.equals(intent.getPackage())) {
+                    foundDirected = true;
+                    assertEquals(phoneAccount.getAccountHandle().getUserHandle(), user);
+                } else if (intent.getPackage() == null) {
+                    foundGeneral = true;
+                    assertEquals(UserHandle.ALL, user);
+                }
+            }
+        }
+
+        assertTrue("General broadcast not found", foundGeneral);
+        assertTrue("Directed broadcast to default dialer not found", foundDirected);
+    }
+
     private boolean waitForFutureResult(CompletableFuture<Boolean> future, boolean defaultValue) {
         boolean result = defaultValue;
         try {
@@ -4478,6 +4879,367 @@ public class CallsManagerTest extends TelecomTestCase {
             // Pass through
         }
         return result;
+    }
+
+    @SmallTest
+    @Test
+    public void testPostCallScreeningIntentSuppressedFromAudioProcessing() {
+        Call call = addSpyCall(CallState.AUDIO_PROCESSING);
+        when(call.getPostCallPackageName()).thenReturn("com.foo.call_screen_app");
+        when(call.isEmergencyCall()).thenReturn(false);
+        when(call.isNetworkIdentifiedEmergencyCall()).thenReturn(false);
+        doReturn(true).when(call).setState(anyInt(), anyString());
+
+        mCallsManager.markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.LOCAL));
+
+        verify(mContext, never()).startActivityAsUser(any(Intent.class), any(UserHandle.class));
+    }
+
+    @SmallTest
+    @Test
+    public void testPostCallScreeningIntentSentFromActive() {
+        Call call = addSpyCall(CallState.ACTIVE);
+        when(call.getPostCallPackageName()).thenReturn("com.foo.call_screen_app");
+        when(call.isEmergencyCall()).thenReturn(false);
+        when(call.isNetworkIdentifiedEmergencyCall()).thenReturn(false);
+        doReturn(true).when(call).setState(anyInt(), anyString());
+
+        mCallsManager.markCallAsDisconnected(call, new DisconnectCause(DisconnectCause.LOCAL));
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mContext).startActivityAsUser(intentCaptor.capture(), any(UserHandle.class));
+        Intent intent = intentCaptor.getValue();
+        assertEquals(TelecomManager.ACTION_POST_CALL, intent.getAction());
+        assertEquals("com.foo.call_screen_app", intent.getPackage());
+    }
+
+    @SmallTest
+    @Test
+    public void testProcessIncomingTransactionalCall() {
+        Bundle extras = new Bundle();
+        extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_123");
+        extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, TEST_ADDRESS);
+
+        when(mPhoneAccountRegistrar.getPhoneAccountUnchecked(SELF_MANAGED_HANDLE))
+                .thenReturn(SELF_MANAGED_ACCOUNT);
+
+        Call newCall = mCallsManager.processIncomingCallIntent(
+                SELF_MANAGED_HANDLE, extras, false);
+
+        assertTrue(newCall.isTransactionalCall());
+        assertEquals(CallState.RINGING, newCall.getState());
+        assertTrue(newCall.isCreateConnectionComplete());
+        assertTrue(mCallsManager.getCalls().contains(newCall));
+    }
+
+    @SmallTest
+    @Test
+    public void testHoldActiveCallForNewCall_SameSourceHoldCase() {
+        // Setup an active call that cannot be held normally but supports hold
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        doReturn(false).when(activeCall).can(Connection.CAPABILITY_HOLD);
+        doReturn(true).when(activeCall).can(Connection.CAPABILITY_SUPPORT_HOLD);
+        when(mConnectionSvrFocusMgr.getCurrentFocusCall()).thenReturn(activeCall);
+
+        // Setup a held call from the same connection service
+        Call heldCall = addSpyCall(SIM_1_HANDLE, CallState.ON_HOLD);
+
+        // Setup a new incoming call from the same source
+        Call newCall = createSpyCall(SIM_1_HANDLE, CallState.RINGING);
+
+        boolean result = mCallsManager.holdActiveCallForNewCall(newCall);
+
+        assertTrue(result);
+        // Verify the held call is disconnected
+        verify(heldCall).disconnect();
+        // Verify the active call is held
+        verify(activeCall).hold();
+    }
+
+    @SmallTest
+    @Test
+    public void testDisconnectSelfManagedCallsOnEmergencyCall() {
+        // Add a self-managed call
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.ACTIVE);
+        when(selfManagedCall.isSelfManaged()).thenReturn(true);
+
+        // Add a managed call
+        Call managedCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        when(managedCall.isSelfManaged()).thenReturn(false);
+
+        // Create an emergency outgoing call
+        Call emergencyCall = createSpyCall(SIM_1_HANDLE, CallState.NEW);
+        when(emergencyCall.isEmergencyCall()).thenReturn(true);
+
+        // Place the emergency call
+        mCallsManager.placeOutgoingCall(emergencyCall, TEST_ADDRESS, null, false, VideoProfile.STATE_AUDIO_ONLY);
+
+        // Verify self-managed call is disconnected
+        verify(selfManagedCall).disconnect(anyString());
+        // Verify managed call is NOT disconnected
+        verify(managedCall, never()).disconnect(anyString());
+        verify(managedCall, never()).disconnect();
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(android.telecom.flags.Flags.FLAG_REJECT_AS_MISSED_API)
+    public void testCallScreeningServiceRejectAsMissed_FlagEnabled() throws Exception {
+        mCallsManager.setCallLogManager(mCallLogManagerMock);
+
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallScreeningComponentName("com.foo/.Blah")
+                .setCallScreeningAppName("Blah")
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .setShouldRejectAsMissed(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        verify(mCallLogManagerMock).logCallIfNotSelfManaged(eq(callSpy),
+                eq(android.provider.CallLog.Calls.MISSED_TYPE),
+                eq(true), eq(result));
+    }
+
+    @SmallTest
+    @Test
+    @DisableFlags(android.telecom.flags.Flags.FLAG_REJECT_AS_MISSED_API)
+    public void testCallScreeningServiceRejectAsMissed_FlagDisabled() throws Exception {
+        mCallsManager.setCallLogManager(mCallLogManagerMock);
+
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallScreeningComponentName("com.foo/.Blah")
+                .setCallScreeningAppName("Blah")
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .setShouldRejectAsMissed(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        verify(mCallLogManagerMock).logCallIfNotSelfManaged(eq(callSpy),
+                eq(android.provider.CallLog.Calls.BLOCKED_TYPE),
+                eq(true), eq(result));
+    }
+
+    @SmallTest
+    @Test
+    @EnableFlags(Flags.FLAG_SKIP_SELF_MANAGED_IN_GET_FIRST_CALL_WITH_STATE)
+    public void testHasManagedRingingOrSimulatedRingingCall_SkipsSelfManaged() {
+        // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
+
+        // Verify it is the foreground call
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 2. Search for managed ringing call.
+        // The foreground call (selfManagedCall) should be skipped, so it should return false.
+        assertFalse(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+
+        // 3. Add a managed call in RINGING state. It will be second in mRingingCalls.
+        Call managedCall = addSpyCall(SIM_1_HANDLE, CallState.RINGING);
+
+        // Verify self-managed call is still the foreground call (due to LinkedHashSet
+        // insertion order)
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 4. Search again.
+        // The foreground call (selfManagedCall) is skipped, but it should find the
+        // managedCall in the list and return true.
+        assertTrue(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+    }
+
+    @SmallTest
+    @Test
+    @DisableFlags(Flags.FLAG_SKIP_SELF_MANAGED_IN_GET_FIRST_CALL_WITH_STATE)
+    public void testHasManagedRingingOrSimulatedRingingCall_FlagDisabled() {
+        // 1. Add a self-managed call in RINGING state. It will be the first in mRingingCalls.
+        Call selfManagedCall = addSpyCall(SELF_MANAGED_HANDLE, CallState.RINGING);
+
+        // Verify it is the foreground call
+        assertEquals(selfManagedCall, mCallsManager.getForegroundCall());
+
+        // 2. Search for managed ringing call.
+        // With flag disabled, the foreground call (selfManagedCall) is NOT skipped,
+        // so it matches and returns true.
+        assertTrue(mCallsManager.hasManagedRingingOrSimulatedRingingCall());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallFilteringCompletedUsesRemoteConnectionService() {
+        mSetFlagsRule.enableFlags(
+                com.android.internal.telecom.flags.Flags
+                        .FLAG_USE_REMOTE_CONNECTION_SERVICE_FOR_FILTERING_RESULTS);
+        Call call = addSpyCall();
+        when(call.isUsingCallFiltering()).thenReturn(true);
+        ConnectionServiceWrapper localService = mock(ConnectionServiceWrapper.class);
+        ConnectionServiceWrapper remoteService = mock(ConnectionServiceWrapper.class);
+        when(call.getConnectionService()).thenReturn(localService);
+        when(call.getRemoteConnectionService()).thenReturn(remoteService);
+
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(true)
+                .setShouldReject(false)
+                .setShouldAddToCallLog(true)
+                .setShouldShowNotification(true)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(call, result, false /* timeout */);
+
+        verify(remoteService).onCallFilteringCompleted(eq(call), any());
+        verify(localService, never()).onCallFilteringCompleted(any(), any());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallHoldFailed_DoesNotRevertAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallHoldFailed(activeCall);
+
+        activeCall.setState(CallState.DISCONNECTED, "remote disconnect");
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was not reverted if the active call was disconnected.
+        assertEquals(CallState.ANSWERED, answeredCall.getState());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallHoldFailed_RevertsAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallHoldFailed(activeCall);
+
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was reverted if the active call was not disconnected.
+        assertEquals(CallState.RINGING, answeredCall.getState());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallSwitchFailed_DoesNotRevertAnsweredCallToRinging() {
+        long timeoutMs = 1000, delayMs = 600;
+        Call activeCall = addSpyCall(SIM_1_HANDLE, CallState.ACTIVE);
+        Call answeredCall = addSpyCall(SIM_1_HANDLE, CallState.ANSWERED);
+
+        mCallsManager.onCallSwitchFailed(activeCall);
+        activeCall.setState(CallState.DISCONNECTED, "remote disconnect");
+
+        waitForHandlerActionDelayed(new Handler(Looper.getMainLooper()), timeoutMs, delayMs);
+        // Verify that the incoming call state was not reverted if the active call was disconnected.
+        assertEquals(CallState.ANSWERED, answeredCall.getState());
+   }
+
+
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_startedByCallIntent() throws Exception {
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture =
+                    new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Intent intent = new Intent(Intent.ACTION_CALL);
+        intent.putExtra(CallIntentProcessor.KEY_IS_STARTED_BY_CALL_INTENT, true);
+
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                TEST_ADDRESS, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, intent, "com.test.stuff");
+
+        Call call = callFuture.get();
+        assertNotNull(call);
+        assertNotNull(call.getCallSessionMetrics());
+        assertTrue(call.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    public void testStartOutgoingCall_placeCall_notStartedByCallIntent() throws Exception {
+        doAnswer(invocation -> {
+            Uri handle = invocation.getArgument(0);
+            CallerInfo info = new CallerInfo();
+            CompletableFuture<Pair<Uri, CallerInfo>> callerInfoFuture =
+                    new CompletableFuture<>();
+            callerInfoFuture.complete(new Pair<>(handle, info));
+            return callerInfoFuture;
+        }).when(mCallerInfoLookupHelper).startLookup(any(Uri.class));
+        when(mPhoneAccountRegistrar.getOutgoingPhoneAccountForScheme(any(), any())).thenReturn(
+                SIM_1_HANDLE);
+        when(mPhoneAccountRegistrar.getCallCapablePhoneAccounts(any(), anyBoolean(),
+                any(), anyInt(), anyInt(), anyBoolean())).thenReturn(
+                new ArrayList<>(Arrays.asList(SIM_1_HANDLE, SIM_2_HANDLE)));
+
+        Intent intent = new Intent(Intent.ACTION_CALL);
+
+        CompletableFuture<Call> callFuture = mCallsManager.startOutgoingCall(
+                TEST_ADDRESS, SIM_1_HANDLE, new Bundle(),
+                UserHandle.CURRENT, intent, "com.test.stuff");
+
+        Call call = callFuture.get();
+        assertNotNull(call);
+        assertNotNull(call.getCallSessionMetrics());
+        assertFalse(call.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    public void testProcessIncomingCallIntent_notStartedByCallIntent() throws Exception {
+        Bundle extras = new Bundle();
+        extras.putString(TelecomManager.TRANSACTION_CALL_ID_KEY, "tx_call_incoming");
+        extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, TEST_ADDRESS);
+
+        when(mPhoneAccountRegistrar.getPhoneAccountUnchecked(SELF_MANAGED_HANDLE))
+                .thenReturn(SELF_MANAGED_ACCOUNT);
+
+        Call newCall = mCallsManager.processIncomingCallIntent(
+                SELF_MANAGED_HANDLE, extras, false);
+
+        assertNotNull(newCall);
+        assertNotNull(newCall.getCallSessionMetrics());
+        assertFalse(newCall.getCallSessionMetrics().isStartedByCallIntent());
+    }
+
+    @SmallTest
+    @Test
+    public void testOnCallFilteringComplete_preservesCarrierBlock() throws Exception {
+        Call callSpy = addSpyCall(CallState.NEW);
+        CallSessionMetrics sessionMetrics = new CallSessionMetrics();
+        sessionMetrics.setCallFilteringResult(
+                CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER);
+        when(callSpy.getCallSessionMetrics()).thenReturn(sessionMetrics);
+
+        CallFilteringResult result = new CallFilteringResult.Builder()
+                .setShouldAllowCall(false)
+                .setShouldReject(true)
+                .setCallBlockReason(
+                        android.provider.CallLog.Calls.BLOCK_REASON_CALL_SCREENING_SERVICE)
+                .build();
+
+        mCallsManager.onCallFilteringComplete(callSpy, result, false /* timeout */);
+
+        assertEquals(CallSessionMetrics.CALL_FILTERING_RESULT_BLOCKED_BY_CARRIER,
+                sessionMetrics.getCallFilteringResult());
     }
 
     protected interface Condition {

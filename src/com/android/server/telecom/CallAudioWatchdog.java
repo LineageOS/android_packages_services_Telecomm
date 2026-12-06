@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Monitors {@link AudioRecord}, {@link AudioTrack}, and {@link AudioManager#getMode()} to determine
@@ -60,11 +61,6 @@ import java.util.UUID;
 public class CallAudioWatchdog extends CallsManagerListenerBase
         implements AudioModeTracker.AudioModeListener {
 
-    public static final UUID WATCHDOG_SUPPRESSED_SELF_MANAGED_CALL_UUID =
-            UUID.fromString("51307b0c-45fb-4972-8d77-6cb5f6063e7c");
-    public static final String WATCHDOG_SUPPRESSED_SELF_MANAGED_CALL_MSG =
-            "A self-managed call was suppressed due to a platform action (e.g. losing foreground "
-                    + "service)";
     /**
      * Bit flag set on a {@link CommunicationSession#sessionAttr} to indicate that the session has
      * audio recording resources.
@@ -126,7 +122,7 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
         @SessionAttribute
         private int sessionAttr;
         private ArrayMap<Integer, Set<Integer>> audioResourcesByType = new ArrayMap<>();
-        private EventManager.Loggable telecomCall;
+        private volatile EventManager.Loggable telecomCall;
         private long sessionStartMillis;
         private long sessionStartClockMillis;
 
@@ -251,6 +247,9 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
 
         public void setTelecomCall(EventManager.Loggable telecomCall) {
             this.telecomCall = telecomCall;
+            if (telecomCall != null) {
+                resetLoggedAudioEventsCount();
+            }
         }
 
         /**
@@ -275,6 +274,20 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
 
         public void setSessionStartClockMillis(long sessionStartClockMillis) {
             this.sessionStartClockMillis = sessionStartClockMillis;
+        }
+
+        private final AtomicInteger mLoggedAudioEventsCount = new AtomicInteger(0);
+
+        public int getLoggedAudioEventsCount() {
+            return mLoggedAudioEventsCount.get();
+        }
+
+        public int incrementLoggedAudioEventsCount() {
+            return mLoggedAudioEventsCount.incrementAndGet();
+        }
+
+        public void resetLoggedAudioEventsCount() {
+            mLoggedAudioEventsCount.set(0);
         }
     }
 
@@ -357,26 +370,6 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
                     maybeTrackAudioRecord(config.getClientUid(), config.getClientAudioSessionId(),
                             true);
 
-                    // Note: This is a temporary measure. We are using the isClientSilenced
-                    // API to detect when the platform has suppressed a transactional call's
-                    // audio recording (for example, if the app loses its foreground service
-                    // or permission). We report an anomaly so we can track the frequency
-                    // of these occurrences.
-                    if (config.isClientSilenced()) {
-                        CommunicationSession session;
-                        synchronized (mCommunicationSessionsLock) {
-                            session = getSession(config.getClientUid());
-                        }
-                        if (session != null && session.getTelecomCall() instanceof Call
-                                && ((Call) session.getTelecomCall()).isTransactionalCall()
-                                && ((Call) session.getTelecomCall()).isActive()) {
-                            Log.i(CallAudioWatchdog.this, "onRecordingConfigChanged: transactional "
-                                    + "call for uid=%d was silenced by platform", config.getClientUid());
-                            mAnomalyReporter.reportAnomaly(
-                                    WATCHDOG_SUPPRESSED_SELF_MANAGED_CALL_UUID,
-                                    WATCHDOG_SUPPRESSED_SELF_MANAGED_CALL_MSG);
-                        }
-                    }
                 }
             }
             // The listener stops reporting audio sessions that go away, so we need to clean up the
@@ -394,7 +387,7 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
     private final WatchdogAudioPlaybackCallback mWatchdogAudioPlayback =
             new WatchdogAudioPlaybackCallback();
     private final WatchdogAudioRecordCallback
-            mWatchdogAudioRecordCallack = new WatchdogAudioRecordCallback();
+            mWatchdogAudioRecordCallback = new WatchdogAudioRecordCallback();
     private final AudioManager mAudioManager;
     private final Handler mHandler;
 
@@ -411,7 +404,6 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
     private final LocalLog mLocalLog = new LocalLog(30);
 
     private final TelecomMetricsController mMetricsController;
-    private AnomalyReporterAdapter mAnomalyReporter = new AnomalyReporterAdapterImpl();
 
     // The current audio mode as reported by audio manager.
     private int mCurrentAudioMode = AudioManager.MODE_NORMAL;
@@ -424,7 +416,7 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
         mAudioManager = audioManager;
         mHandler = handler;
         mAudioManager.registerAudioPlaybackCallback(mWatchdogAudioPlayback, mHandler);
-        mAudioManager.registerAudioRecordingCallback(mWatchdogAudioRecordCallack, mHandler);
+        mAudioManager.registerAudioRecordingCallback(mWatchdogAudioRecordCallback, mHandler);
         mMetricsController = metricsController;
     }
 
@@ -457,8 +449,8 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
     }
 
     @VisibleForTesting
-    public WatchdogAudioRecordCallback getWatchdogAudioRecordCallack() {
-        return mWatchdogAudioRecordCallack;
+    public WatchdogAudioRecordCallback getWatchdogAudioRecordCallback() {
+        return mWatchdogAudioRecordCallback;
     }
 
     @VisibleForTesting
@@ -496,8 +488,8 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
      * @param isPlaying {@code true} if audio is starting for the client.
      */
     private void maybeTrackAudioPlayback(int uid, int playerInterfaceId, boolean isPlaying) {
-        CommunicationSession session;
         synchronized (mCommunicationSessionsLock) {
+            CommunicationSession session;
             if (!isPlaying) {
                 // A session can start in an idle state and never go active; in this case we will
                 // not proactively add a new session; we'll just get one if it's already there.
@@ -507,37 +499,36 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
                 // The playback is active, so we need to get or add a new communication session.
                 session = getOrAddSession(uid);
             }
-        }
-        if (session == null) {
-            return;
-        }
+            if (session == null) {
+                return;
+            }
 
-        // First track individual player interface id playing status.
-        if (isPlaying) {
-            putOrDefault(session.getAudioResourcesByType(), SESSION_ATTR_HAS_AUDIO_PLAYBACK,
-                    new ArraySet<>()).add(playerInterfaceId);
-        } else {
-            putOrDefault(session.getAudioResourcesByType(), SESSION_ATTR_HAS_AUDIO_PLAYBACK,
-                    new ArraySet<>()).remove(playerInterfaceId);
-        }
+            // First track individual player interface id playing status.
+            if (isPlaying) {
+                putOrDefault(session.getAudioResourcesByType(), SESSION_ATTR_HAS_AUDIO_PLAYBACK,
+                        new ArraySet<>()).add(playerInterfaceId);
+            } else {
+                putOrDefault(session.getAudioResourcesByType(), SESSION_ATTR_HAS_AUDIO_PLAYBACK,
+                        new ArraySet<>()).remove(playerInterfaceId);
+            }
 
-        // Keep the bitmask up to date so that we have quicker access to the audio playback state.
-        int originalAttrs = session.getSessionAttr();
-        // If there are active audio playback clients, then the session has playback.
-        if (!session.getAudioResourcesByType().get(SESSION_ATTR_HAS_AUDIO_PLAYBACK).isEmpty()) {
-            session.setBit(SESSION_ATTR_HAS_AUDIO_PLAYBACK);
-        } else {
-            session.clearBit(SESSION_ATTR_HAS_AUDIO_PLAYBACK);
-        }
+            // Keep the bitmask up to date so that we have quicker access to the audio
+            // playback state.
+            int originalAttrs = session.getSessionAttr();
+            // If there are active audio playback clients, then the session has playback.
+            if (!session.getAudioResourcesByType()
+                    .get(SESSION_ATTR_HAS_AUDIO_PLAYBACK).isEmpty()) {
+                session.setBit(SESSION_ATTR_HAS_AUDIO_PLAYBACK);
+            } else {
+                session.clearBit(SESSION_ATTR_HAS_AUDIO_PLAYBACK);
+            }
 
-        // If there was a change, log to a call if set.
-        if (originalAttrs != session.getSessionAttr() && session.getTelecomCall() != null) {
-            Log.addEvent(session.getTelecomCall(), LogUtils.Events.AUDIO_ATTR,
-                    CommunicationSession.sessionAttrToString(originalAttrs)
-                            + " -> " + CommunicationSession.sessionAttrToString(
-                            session.getSessionAttr()));
+            // If there was a change, log to a call if set.
+            if (originalAttrs != session.getSessionAttr()) {
+                logAudioAttrEvent(session, originalAttrs, session.getSessionAttr());
+            }
+            Log.d(this, "maybeTrackAudioPlayback: %s", session);
         }
-        Log.d(this, "maybeTrackAudioPlayback: %s", session);
     }
 
     /**
@@ -567,11 +558,8 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
                 session.clearBit(SESSION_ATTR_HAS_AUDIO_RECORD);
             }
 
-            if (originalAttrs != session.getSessionAttr() && session.getTelecomCall() != null) {
-                Log.addEvent(session.getTelecomCall(), LogUtils.Events.AUDIO_ATTR,
-                        CommunicationSession.sessionAttrToString(originalAttrs)
-                        + " -> " + CommunicationSession.sessionAttrToString(
-                                session.getSessionAttr()));
+            if (originalAttrs != session.getSessionAttr()) {
+                logAudioAttrEvent(session, originalAttrs, session.getSessionAttr());
             }
 
             Log.d(this, "maybeTrackAudioRecord: %s", session);
@@ -586,14 +574,12 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
     private void maybeTrackTelecomCall(Call call) {
         int uid = mPhoneAccountRegistrarProxy.getUidForPhoneAccountHandle(
                 call.getTargetPhoneAccount());
-        CommunicationSession session;
         synchronized (mCommunicationSessionsLock) {
-            session = getOrAddSession(uid);
+            CommunicationSession session = getOrAddSession(uid);
+            session.setTelecomCall(call);
+            Log.d(this, "maybeTrackTelecomCall: %s", session);
+            logAudioAttrEvent(session, session.getSessionAttr());
         }
-        session.setTelecomCall(call);
-        Log.d(this, "maybeTrackTelecomCall: %s", session);
-        Log.addEvent(session.getTelecomCall(), LogUtils.Events.AUDIO_ATTR,
-                CommunicationSession.sessionAttrToString(session.getSessionAttr()));
     }
 
     /**
@@ -626,12 +612,8 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
                 for (CommunicationSession session : mCommunicationSessions.values()) {
                     int originalAttrs = session.getSessionAttr();
                     session.setBit(SESSION_ATTR_IS_IN_COMMUNICATION);
-                    if (originalAttrs != session.getSessionAttr()
-                            && session.getTelecomCall() != null) {
-                        Log.addEvent(session.getTelecomCall(), LogUtils.Events.AUDIO_ATTR,
-                                CommunicationSession.sessionAttrToString(originalAttrs)
-                                        + " -> " + CommunicationSession.sessionAttrToString(
-                                        session.getSessionAttr()));
+                    if (originalAttrs != session.getSessionAttr()) {
+                        logAudioAttrEvent(session, originalAttrs, session.getSessionAttr());
                     }
                 }
             }
@@ -758,6 +740,48 @@ public class CallAudioWatchdog extends CallsManagerListenerBase
 
         map.put(key, theDefault);
         return theDefault;
+    }
+
+    @VisibleForTesting
+    public static final int MAX_LOGGED_AUDIO_EVENTS = 10;
+
+    @VisibleForTesting
+    public String logAudioAttrEvent(CommunicationSession session, String message) {
+        if (session == null) {
+            return null;
+        }
+        EventManager.Loggable call = session.getTelecomCall();
+        if (call == null) {
+            return null;
+        }
+        int count = session.incrementLoggedAudioEventsCount();
+        if (count > MAX_LOGGED_AUDIO_EVENTS) {
+            return null;
+        }
+        if (count == MAX_LOGGED_AUDIO_EVENTS) {
+            message += " (throttled)";
+        }
+        Log.addEvent(call, LogUtils.Events.AUDIO_ATTR, message);
+        return message;
+    }
+
+    private void logAudioAttrEvent(CommunicationSession session, int originalAttrs, int newAttrs) {
+        if (session == null || session.getTelecomCall() == null
+                || session.getLoggedAudioEventsCount() >= MAX_LOGGED_AUDIO_EVENTS) {
+            return;
+        }
+        String message = CommunicationSession.sessionAttrToString(originalAttrs)
+                + " -> " + CommunicationSession.sessionAttrToString(newAttrs);
+        logAudioAttrEvent(session, message);
+    }
+
+    private void logAudioAttrEvent(CommunicationSession session, int currentAttrs) {
+        if (session == null || session.getTelecomCall() == null
+                || session.getLoggedAudioEventsCount() >= MAX_LOGGED_AUDIO_EVENTS) {
+            return;
+        }
+        String message = CommunicationSession.sessionAttrToString(currentAttrs);
+        logAudioAttrEvent(session, message);
     }
 
     /**
